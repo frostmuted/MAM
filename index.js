@@ -35876,6 +35876,73 @@ async function ppAutoBackupRestore(key) {
  if (!v) return ppToast('ไม่พบชุดสำรองนี้');
  ppRestore({ text: async () => JSON.stringify({ app: 'pocket-phone', cfg: v.cfg, threads: v.threads, media: {} }) });
 }
+// ══ ★ [2.63.0] ฝังทั้งมือถือลงการ์ด ══
+// เก็บทุกอย่างของมือถือ (ตั้งค่า ธีม คอนแทกต์ แชท โพสต์ ไฮไลท์ ฯลฯ + รูปจากเครื่องถ้าเลือก) ไว้ที่ data.extensions['pocket-phone-full'] ของการ์ดตัวละคร
+// แยกจากช่องโปรไฟล์ 'pocket-phone' เดิม จึงไม่ทับกัน · ไม่เข้า prompt ไม่กินโทเคน · ไม่รวม API Key (อยู่ใน localStorage ไม่อยู่ใน cfg)
+const PP_FULL_KEY = 'pocket-phone-full';
+function ppFullCharIndex() {
+ const c = ctx();
+ const i = Number(c && c.characterId);
+ return (c && Number.isInteger(i) && i >= 0 && c.characters && c.characters[i]) ? i : -1;
+}
+async function ppFullSnapshot(withMedia) {
+ const cfg = getCfg();
+ const media = {};
+ if (withMedia) {
+  const store = mediaStore();
+  if (store) for (const k of await store.keys()) media[k] = await store.getItem(k);
+  Object.keys(localStorage).filter(k => k.startsWith('ppmedia_')).forEach(k => { media[k.slice(8)] ??= localStorage.getItem(k); });
+ }
+ return {
+  v: 1, app: 'pocket-phone', by: 'pocket-phone ' + PP_VERSION, at: Date.now(), withMedia: !!withMedia,
+  cfg: JSON.parse(JSON.stringify(cfg)),                    // threads เป็น property ซ่อน (โหมด IndexedDB) จึงเก็บแยกด้านล่าง
+  threads: JSON.parse(JSON.stringify(cfg.threads || {})),
+  media,
+ };
+}
+function ppFullFromCard() {
+ const c = ctx(), i = ppFullCharIndex();
+ if (i < 0) return null;
+ const ch = c.characters[i];
+ const ext = (ch && ch.data && ch.data.extensions) || (ch && ch.extensions) || null;
+ const p = ext && ext[PP_FULL_KEY];
+ return (p && typeof p === 'object' && p.app === 'pocket-phone' && p.cfg) ? p : null;
+}
+async function ppFullToCard(withMedia) {
+ const c = ctx(), i = ppFullCharIndex();
+ if (i < 0 || typeof c.writeExtensionField !== 'function') {
+  return ppAlert('ฝังไม่ได้', 'ต้องเปิดแชทกับตัวละครเดี่ยวก่อน (แชทกลุ่มใช้ไม่ได้) และ SillyTavern ต้องมี writeExtensionField');
+ }
+ islandStatus('กำลังรวมข้อมูลมือถือ…');
+ let snap;
+ try { snap = await ppFullSnapshot(withMedia); } catch (e) { islandCollapse(); console.warn('[pocket-phone] full snapshot', e); return ppAlert('รวมข้อมูลไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ')); }
+ islandCollapse();
+ const bytes = ppCardBytes(snap);
+ const rooms = Object.keys(snap.threads || {}).length, imgs = Object.keys(snap.media || {}).length;
+ const big = bytes > 10 * 1048576 ? '\n\nใหญ่เกิน 10 MB การ์ดจะโหลดช้าและอาจเขียนไม่ผ่าน ลองเลือกฝังไม่รวมรูป' : '';
+ ppConfirm('ฝังทั้งมือถือลงการ์ด',
+  `เขียนข้อมูลขนาด ${ppBytesLabel(bytes)} ลงการ์ด ${c.characters[i].name}\n\nแชท ${rooms} ห้อง · รูปจากเครื่อง ${imgs} รูป${withMedia ? '' : ' (ไม่รวมรูป)'}\nของที่ฝังไว้ก่อนหน้าในช่องนี้จะถูกแทนที่ · ไม่แตะช่องโปรไฟล์เดิมและส่วนอื่นของการ์ด${big}`,
+  async () => {
+   islandStatus('กำลังเขียนลงการ์ด…');
+   try {
+    await c.writeExtensionField(i, PP_FULL_KEY, snap);
+    await ppRefreshCharacters();
+    const back = ppFullFromCard();
+    islandCollapse();
+    if (back && back.at === snap.at) ppAlert('ฝังลงการ์ดแล้ว', `ตรวจย้อนแล้วข้อมูลเข้าครบ · ${esc(ppBytesLabel(bytes))}<br><br>เปิดเมนูเดิมแล้วกด "โหลดจากการ์ด" เพื่อกู้ทั้งมือถือกลับมา`);
+    else ppAlert('ฝังแล้วแต่ตรวจย้อนไม่ผ่าน', 'ลองกดฝังอีกครั้ง หรือฝังแบบไม่รวมรูป');
+   } catch (e) {
+    islandCollapse(); console.warn('[pocket-phone] full write', e);
+    ppAlert('ฝังไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ'));
+   }
+  }, 'ฝังเลย');
+}
+async function ppFullLoadFromCard() {
+ await ppRefreshCharacters();
+ const p = ppFullFromCard();
+ if (!p) return ppAlert('ไม่พบข้อมูลในการ์ด', 'การ์ดตัวละครที่เปิดอยู่ยังไม่เคยฝังทั้งมือถือ หรือเปิดแชทกลุ่มอยู่');
+ ppRestore({ text: async () => JSON.stringify(p) }); // ใช้ตัวกู้คืนเดิม มีกล่องยืนยันก่อนแทนที่
+}
 function ppExtraDialog() {
  const x = ppExtra();
  const num = (id, label, v) => `<label class="pp-hint">${label}<input class="pp-input-line" id="${id}" type="number" min="0" value="${v}"></label>`;
@@ -35884,8 +35951,13 @@ function ppExtraDialog() {
   ${getContacts().map(c => `<label class="pp-hint"><input type="checkbox" class="pp-who" value="${esc(c.id)}"${x.who.includes(c.id) ? ' checked' : ''}> ${esc(dname(c))}</label>`).join('')}
   ${num('pp-x-hours', 'เว้นอย่างน้อย (ชั่วโมง)', x.hours)}${num('pp-x-max', 'สูงสุดต่อวัน (ครั้ง)', x.max)}
   ${num('pp-x-cap', `เพดานโทเคนต่อวัน (0 = ไม่จำกัด) · วันนี้ใช้ประมาณ ${ppDay().tok}`, x.cap)}
+  <div class="pp-hint">ฝังทั้งมือถือลงการ์ด (แชท โพสต์ ตั้งค่า ธีม ทุกอย่าง) · ใช้กับแชทตัวละครเดี่ยว</div>
+  <div class="pp-dlg-row"><button class="pp-btn pp-fc-w">ฝังรวมรูป</button><button class="pp-btn pp-fc-w2">ฝังไม่รวมรูป</button><button class="pp-btn pp-fc-r">โหลดจากการ์ด</button></div>
   <div class="pp-dlg-row"><button class="pp-btn pp-bk">สำรอง</button><label class="pp-btn">กู้คืน<input type="file" accept=".json" class="pp-rs" hidden></label><button class="pp-btn primary pp-yes">บันทึก</button></div></div>`);
  ov.querySelector('.pp-bk').onclick = () => ppBackup().catch(() => ppToast('สำรองไม่สำเร็จ'));
+ ov.querySelector('.pp-fc-w').onclick = () => { ov.remove(); ppFullToCard(true); };
+ ov.querySelector('.pp-fc-w2').onclick = () => { ov.remove(); ppFullToCard(false); };
+ ov.querySelector('.pp-fc-r').onclick = () => { ov.remove(); ppFullLoadFromCard(); };
  ppAutoBackupList().then(list => {
   if (!list.length) return;
   const box = document.createElement('div'); box.className = 'pp-hint';
