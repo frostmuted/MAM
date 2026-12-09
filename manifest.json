@@ -1,0 +1,11 @@
+{
+  "display_name": "MAM",
+  "loading_order": 10,
+  "requires": [],
+  "optional": [],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "frostmuted",
+  "version": "2.62.0",
+  "homePage": "https://github.com/frostmuted/MAM"
+}
