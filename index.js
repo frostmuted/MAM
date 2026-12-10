@@ -515,11 +515,11 @@ const DEFAULTS = {
  bridgeMods: {
   msg: true,       // ข้อความ/แชท (dm, voice, sticker, location, gift, unsend, story_reply)
   groupcall: true, // กลุ่ม + โทร
-  feed: false,     // ฟีด/โพสต์/คอมเมนต์/ไลก์/รีโพสต์/โพล
-  story: false,    // สตอรี่
+  feed: true,     // ฟีด/โพสต์/คอมเมนต์/ไลก์/รีโพสต์/โพล
+  story: true,    // สตอรี่
   wallet: true,    // กระเป๋าเงิน
-  social: false,   // ติดตาม/สเตตัส/ชื่อเล่น
-  news: false,     // ข่าว
+  social: true,   // ติดตาม/สเตตัส/ชื่อเล่น
+  news: true,     // ข่าว
   board: true,     // ★ 2.46.0 เปิดเป็นค่าเริ่มต้น เว็บบอร์ด (คนแปลกหน้าไม่ระบุตัวตน)
   inv_contacts: true,  // ส่งรายชื่อคอนแทกต์
   inv_posts: false,    // ส่งโพสต์/สตอรี่ล่าสุด
@@ -826,6 +826,8 @@ function getCfg() {
  // ★ 1.3.0 backfill ระดับลูกของ bridgeMods (ผู้ใช้เก่าที่มี object แล้วแต่ขาดคีย์ใหม่)
  if (!cfg.bridgeMods || typeof cfg.bridgeMods !== 'object') cfg.bridgeMods = structuredClone(DEFAULTS.bridgeMods);
  else for (const k of Object.keys(DEFAULTS.bridgeMods)) if (cfg.bridgeMods[k] === undefined) cfg.bridgeMods[k] = DEFAULTS.bridgeMods[k];
+ // [2.64.0] เปิดฟีด สตอรี่ ข่าว สเตตัส เป็นค่าเริ่มต้น (ครั้งเดียว ผู้ใช้เดิมที่เคยปิดไว้จะถูกเปิดให้ รอบต่อไปปิดเองได้ตามปกติ)
+ if (!cfg._bm2640) { ['feed', 'story', 'social', 'news'].forEach(k => { cfg.bridgeMods[k] = true; }); cfg._bm2640 = 1; }
  if (!Array.isArray(cfg.syncEventLog)) cfg.syncEventLog = [];
  if (!Array.isArray(cfg.botLog)) cfg.botLog = []; // ★ 1.9.0
  // ★ กวาดคีย์ที่เลิกใช้ (0.9.8 → 0.9.9)
@@ -5308,6 +5310,7 @@ function ppDeco() {
  if (!PP_ICONSETS.some(x => x.id === d.iconSet)) d.iconSet = 'default';
  if (!Array.isArray(d.dock)) d.dock = [];
  d.dock = d.dock.filter(n => APPS.some(a => a.nav === n)).slice(0, 4);
+ if (!d.dockAuto640) { d.dockAuto640 = 1; if (!d.dock.length) d.dock = ['messages', 'feed', 'calllog', 'settings'].filter(n => APPS.some(a => a.nav === n)); } // [2.64.0]
  if (!PP_PATTERNS.some(x => x.id === d.pattern)) d.pattern = 'none';
  if (!PP_CLOCKS.some(x => x.id === d.clock)) d.clock = 'std';
  if (!PP_WIDGETS.some(x => x.id === d.widgetStyle)) d.widgetStyle = 'card';
@@ -8870,6 +8873,12 @@ input[type=range]{accent-color:var(--pp-accent);}
 @keyframes pp-app-back{ from{ opacity:0; transform:translateX(24px); } to{ opacity:1; transform:none; } }
 .pp-anim-in{ animation:pp-app-in .30s var(--pp-ease-out) both; }
 .pp-anim-back{ animation:pp-app-back .26s var(--pp-ease-out) both; }
+.pp-anim-in,.pp-anim-back{ will-change:transform,opacity; }
+/* [2.64.0] ระหว่างสลับหน้า ปิดเบลอกระจกชั่วคราว (backdrop-filter คิดใหม่ทุกเฟรม ทำให้กระตุกบนมือถือ) */
+#pp-frame.pp-moving .pp-screen, #pp-frame.pp-moving .pp-screen *{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
+@media (pointer:coarse){ #pp-msgs.gx-bg-mesh, #pp-chat-bgl.gx-bg-mesh{ animation:none !important; } }
+#pp-gamehub:not(.show), #pp-gamehub:not(.show) *{ animation-play-state:paused !important; }
+.pp-body, .pp-list{ overscroll-behavior:contain; }
 @media (prefers-reduced-motion: reduce){
  .pp-anim-in, .pp-anim-back{ animation:none !important; }
  #pp-lock, #pp-cc, .pp-cc-sheet{ transition:none !important; }
@@ -9840,8 +9849,9 @@ input[type=range]{accent-color:var(--pp-accent);}
 function ppAppGridHTML() {
  const dco = ppDeco();
  // ★ 2.13.0 แสดงเฉพาะแอพที่อยู่หน้าปัจจุบัน
- const pg = ppHomePage;
- return APPS.filter(a => !dco.dock.includes(a.nav) && (dco.appPage[a.nav] || 0) === pg).map(a => {
+ const pg = Math.min(ppHomePage, ppHomePages() - 1);
+ const auto = ppAutoAppPages();
+ return APPS.filter(a => !dco.dock.includes(a.nav) && (auto.map[a.nav] || 0) === pg).map(a => {
   const cov = dco.appCovers[a.nav];
   const cust = dco.appIcons[a.nav];
   let face;
@@ -9893,7 +9903,21 @@ function ppRenderDock() {
 
 /** ★ 2.13.0 หน้าจอหลักหลายหน้า ปัดซ้ายขวาเปลี่ยนหน้า */
 let ppHomePage = 0;
-function ppHomePages() { return Math.max(1, Math.min(6, ppDeco().pages || 1)); }
+/** [2.64.0] แบ่งแอพเป็นหลายหน้าเท่า ๆ กันอัตโนมัติ (ไม่ต้องตั้งเอง) · แอพในแถบทางลัดไม่นับ */
+function ppAutoAppPages() {
+ const dco = ppDeco();
+ const list = APPS.filter(a => !dco.dock.includes(a.nav));
+ const cols = ((typeof PP_LAYOUTS !== 'undefined' && PP_LAYOUTS.find(x => x.id === dco.layout)) || { cols: 4 }).cols || 4;
+ const cap = Math.max(4, cols * 2);
+ let pages = Math.ceil(list.length / cap);
+ if (list.length >= 6) pages = Math.max(2, pages);
+ pages = Math.max(1, Math.min(6, pages));
+ const per = Math.max(1, Math.ceil(list.length / pages));
+ const map = {};
+ list.forEach((a, i) => { map[a.nav] = Math.min(pages - 1, Math.floor(i / per)); });
+ return { pages, map };
+}
+function ppHomePages() { return ppAutoAppPages().pages; }
 function ppGoHomePage(n) {
  const total = ppHomePages();
  const prev = ppHomePage;
@@ -10136,6 +10160,7 @@ function ppOpenSpotlight() {
 function ppRenderApps() {
  const g = document.getElementById('pp-appgrid');
  if (!g) return;
+ if (ppHomePage >= ppHomePages()) ppHomePage = ppHomePages() - 1; // [2.64.0]
  const d = ppDeco();
  // ★ 2.11.0 การจัดวางสำเร็จรูป
  /* ★ 2.11.1 ใช้คลาสแทน inline style
@@ -11430,12 +11455,14 @@ function ppAppOpenAnim(screen) {
  try {
   const from = ppNavPrev;
   ppNavPrev = null;
-  if (screen === 'home' || !from || from === screen) return;
+  if (screen === 'home' || !from || from === screen || from !== 'home') return; // [2.64.0] push/pop จัดการโดยตัวห่อ WAAPI
   const el = document.getElementById('pp-scr-' + screen) || (screen === 'home' ? document.getElementById('pp-home') : null);
   if (!el) return;
   el.classList.remove('pp-anim-in', 'pp-anim-back', 'pp-anim-zoom');
+  el.classList.remove('pp-enter'); // [2.63.1] กัน pp-enter เล่นซ้ำตอน pp-anim-* ถูกถอดหลัง 460ms
   void el.offsetWidth;   // บังคับให้เริ่มอนิเมชันใหม่ ไม่งั้นเปิดซ้ำจะไม่เล่น
   el.classList.add(from === 'home' ? ppLkOpenClass(el) : 'pp-anim-back'); // ★ [2.57.0] ซูมจากไอคอน
+  const _fr = document.getElementById('pp-frame'); if (_fr) { _fr.classList.add('pp-moving'); setTimeout(() => _fr.classList.remove('pp-moving'), 470); }
   setTimeout(() => el.classList.remove('pp-anim-in', 'pp-anim-back', 'pp-anim-zoom'), 460);
  } catch {}
 }
@@ -11711,7 +11738,7 @@ function ppNav(screen) {
  const el = document.getElementById(id);
  if (!el) { ppCurrentScreen = 'home'; document.getElementById('pp-home')?.classList.add('show'); ppToast('เร็ว ๆ นี้: ' + screen); return; }
  el.classList.add('show');
- if (screen !== 'home') el.classList.add('pp-enter');
+ // [2.64.0] เลิกใช้ pp-enter — การสลับหน้าใช้ระบบเดียว (ซูมจากไอคอน หรือ push/pop)
  ppRenderScreen(screen, true);
 }
 function ppViewing(tid) {
@@ -13770,6 +13797,7 @@ function ppApplyLargeTitles() {
  try {
   document.querySelectorAll('.pp-screen').forEach(scr => {
    if (PP_NO_LARGETITLE.includes(scr.id)) return;
+    if (!scr.classList.contains('show')) return; // [2.63.1] ข้ามหน้าที่ซ่อนอยู่
    const nav = scr.querySelector(':scope > .pp-nav');
    const body = scr.querySelector(':scope > .pp-body');
    if (!nav || !body) return;
@@ -16993,6 +17021,48 @@ async function ppBoardAsk() {
  }
 }
 
+/** [2.63.1] ให้คนแปลกหน้ามาตั้งกระทู้ใหม่ — ยิง 1 ครั้งต่อการกด (เดิมกระทู้เกิดได้ทางเดียวคือโมเดลหลักแทรกมาเอง และ prompt สั่งให้ใช้ "นาน ๆ ครั้ง") */
+let ppBoardSeedBusy = false;
+async function ppBoardSeed() {
+ if (ppBoardSeedBusy) return;
+ ppBoardSeedBusy = true;
+ islandStatus('กำลังให้คนมาตั้งกระทู้…');
+ try {
+  const roomIds = PP_BOARD_ROOMS.filter(r => r.id !== 'all').map(r => r.id);
+  const cur = getCfg().boardRoom;
+  const room = roomIds.includes(cur) ? cur : '';
+  const recent = ppBoard().slice(-12).map(t => '- ' + t.title).join('\n');
+  const prompt = [
+   '[ระบบสร้างกระทู้ในเว็บบอร์ดนิรนาม ไม่ใช่การสวมบทบาทตัวละครหลัก]',
+   'เว็บบอร์ดไทยแบบกระทู้ถามตอบ ผู้ตั้งกระทู้ทุกคนเป็นคนแปลกหน้า ไม่รู้จักใครในเรื่อง',
+   'ห้ามใช้ชื่อคนในคอนแทกต์หรือบุคคลที่ผูกไว้ในเรื่อง คิดนามแฝงใหม่แบบคนไทยใช้ในเว็บบอร์ด สั้น ๆ',
+   'หมวดที่ใช้ได้: ask=ถามตอบ vent=ระบายใจ talk=ซุบซิบ review=รีวิว love=ความรัก',
+   room ? `ทุกกระทู้ให้อยู่ในหมวด ${room}` : 'กระจายหมวดให้หลากหลาย',
+   recent ? 'กระทู้ที่มีอยู่แล้ว ห้ามซ้ำหัวข้อ:\n' + recent : '',
+   'สร้างกระทู้ใหม่ 3 อัน แต่ละอันบรรทัดเดียว รูปแบบ: [POST]หมวด|นามแฝง|หัวข้อ|เนื้อหา 1-3 ประโยค',
+   'ห้ามใส่เครื่องหมาย | ในหัวข้อหรือเนื้อหา ห้ามบรรยายฉาก ตอบภาษาไทยธรรมชาติเหมือนคนตั้งกระทู้จริง',
+  ].filter(Boolean).join('\n');
+  const raw = String(await genWithRetry(prompt, 1) || '');
+  islandCollapse();
+  let n = 0;
+  raw.split(/\r?\n/).forEach(line => {
+   const g = line.match(/^\s*\[POST\]\s*(ask|vent|talk|review|love)\s*\|\s*([^|]{1,24}?)\s*\|\s*([^|]{2,90}?)\s*\|\s*(.{0,700})$/i);
+   if (!g) return;
+   ppBoard().push({ id: newId(), title: g[3].trim().slice(0, 90), body: g[4].trim().slice(0, 900), author: 'ghost', ghostName: g[2].trim(), room: g[1].toLowerCase(), ts: Date.now(), replies: [], likes: Math.floor(Math.random() * 20), views: Math.floor(5 + Math.random() * 60) });
+   n++;
+  });
+  if (n) saveCfg();
+  renderBoard();
+  ppToast(n ? `มี ${n} กระทู้ใหม่` : 'ยังไม่ได้กระทู้ ลองกดอีกครั้ง');
+ } catch (e) {
+  islandCollapse();
+  console.error('[pocket-phone] board seed', e);
+  ppToast('สร้างกระทู้ไม่สำเร็จ · ' + ppGenerationError(e));
+ } finally {
+  ppBoardSeedBusy = false;
+ }
+}
+
 /** ★ 2.36.0 แอพค้นหา พร้อมเกมวิ่งหลบสิ่งกีดขวาง */
 function renderBrowser() {
  const body = document.getElementById('pp-browser-body');
@@ -18298,6 +18368,9 @@ function renderBoard() {
   <span class="pp-bstat"><b>${totalReplies}</b><i>ความเห็น</i></span>
   <span class="pp-bstat"><b>${todayN}</b><i>วันนี้</i></span>
  </div>
+
+ <button class="pp-btn" id="pp-board-seed" style="width:100%;margin:0 0 10px;display:flex;align-items:center;justify-content:center;gap:6px">${ICON.regen}<span>ให้คนแปลกหน้ามาตั้งกระทู้ใหม่</span></button>
+
 
  <div class="pp-brooms">
   ${PP_BOARD_ROOMS.map(r => `<button class="pp-broom${room === r.id ? ' on' : ''}" data-broom="${esc(r.id)}">${esc(r.name)}</button>`).join('')}
@@ -23398,20 +23471,6 @@ function renderSetPage() {
   </div>
   <div class="pp-hint">พื้นหลังห้องแชทแบบ "ไล่เฉดเคลื่อนไหว" เลือกได้ในหน้าสไตล์แชทของแต่ละคน (สัญลักษณ์ลายทแยง)</div>
 
-  <div class="pp-sec-label">หน้าจอหลัก</div>
-  <div class="pp-card">
-  <div class="pp-cell">
-  <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
-  <span>จำนวนหน้า</span>
-  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">มีหลายหน้าแล้วปัดซ้ายขวาสลับได้ เหมือนมือถือจริง</span></span>
-  <input class="pp-num" type="number" min="1" max="6" value="${d.pages}" id="pp-deco-pages"></div>
-  </div>
-  ${d.pages > 1 ? `<div class="pp-card">
-  ${APPS.map(a2 => `<div class="pp-cell tap" data-apppage="${a2.nav}"><span class="pp-cell-lb">${esc(a2.label)}</span>
-  <span class="pp-cell-val">หน้า ${(d.appPage[a2.nav] || 0) + 1}${ICON.chevron}</span></div>`).join('')}
-  </div>
-  <div class="pp-hint">แตะเพื่อย้ายแอพไปหน้าอื่น · หน้าที่ไม่มีแอพเลยจะว่างเปล่า เอาไว้โชว์วอลเปเปอร์กับภาพตกแต่งได้</div>` : ''}
-
   <div class="pp-sec-label">แถบทางลัดด้านล่าง</div>
   <div class="pp-hint">เลือกได้สูงสุดสี่แอพ อยู่ครบทุกหน้า แตะซ้ำเพื่อเอาออก · แอพที่อยู่แถบล่างจะไม่ซ้ำในตะแกรง</div>
   <div class="pp-poschips">
@@ -28194,6 +28253,7 @@ function injectPhone() {
  if (_br) { e.stopPropagation(); getCfg().boardRoom = _br.dataset.broom; saveCfg(); return renderBoard(); }
  if (t.closest('#pp-board-new')) { e.stopPropagation(); return ppBoardNew(); }
  if (t.closest('#pp-board-ask')) { e.stopPropagation(); return ppBoardAsk(); }
+ if (t.closest('#pp-board-seed')) { e.stopPropagation(); return ppBoardSeed(); }
  if (t.closest('#pp-board-like')) {
   e.stopPropagation();
   const th = ppBoardFind(ppActiveBoard);
@@ -34698,8 +34758,8 @@ function ppLkChange(e) {
 }
 
 const PP_LK_CSS = `
-@keyframes pp-app-zoom{from{opacity:.25;transform:scale(.14);border-radius:44px;}60%{opacity:1;}to{opacity:1;transform:none;border-radius:0;}}
-#pp-frame .pp-screen.pp-anim-zoom{animation:pp-app-zoom .42s cubic-bezier(.2,.9,.25,1.02) both;transform-origin:var(--pp-zx,50%) var(--pp-zy,50%);overflow:hidden;}
+@keyframes pp-app-zoom{from{opacity:.25;transform:scale(.14);}60%{opacity:1;}to{opacity:1;transform:none;}}
+#pp-frame .pp-screen.pp-anim-zoom{animation:pp-app-zoom .42s cubic-bezier(.2,.9,.25,1.02) both;transform-origin:var(--pp-zx,50%) var(--pp-zy,50%);overflow:hidden;will-change:transform,opacity;}
 @media (prefers-reduced-motion: reduce){#pp-frame .pp-screen.pp-anim-zoom{animation:none !important;}}
 #pp-island.pp-island-compact{width:min(212px,62%);cursor:pointer;padding:0 12px;justify-content:space-between;}
 .pp-lk-la{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;font-size:12px;font-weight:600;animation:pp-lk-in .4s .1s both;}
@@ -35553,15 +35613,18 @@ window.PP_LOADED = 'parsed';
   if (!old || !now || old === now || from === 'home' || calm()) return;
   old.classList.add('pp-leaving');
   const toHome = ppCurrentScreen === 'home';
+  const _fr = document.getElementById('pp-frame'); _fr?.classList.add('pp-moving');
+  const _done = () => _fr?.classList.remove('pp-moving');
   const out = old.animate([
    { opacity: 1, transform: 'none' },
    { opacity: 0, transform: toHome ? 'scale(.6)' : `translateX(${back ? 60 : -25}%)` }
-  ], { duration: toHome ? 300 : 220, easing: EASE, fill: 'forwards' });
+  ], { duration: toHome ? 260 : 240, easing: EASE, fill: 'forwards' });
   out.onfinish = () => { old.classList.remove('pp-leaving'); out.cancel(); };
   now.animate([
    { opacity: 0, transform: toHome ? 'scale(1.06)' : `translateX(${back ? -25 : 60}%)` },
    { opacity: 1, transform: 'none' }
-  ], { duration: 420, easing: EASE });
+  ], { duration: 340, easing: EASE }).onfinish = _done;
+  setTimeout(_done, 600); // กันค้าง: ถ้าอนิเมชันถูกยกเลิกกลางทาง คืนเบลอให้เสมอ
  };
 
  // ปิดชีต/ไดอะล็อก: ลบตัวจริงทันที แล้วเล่นอนิเมชันบนสำเนา
@@ -35654,15 +35717,6 @@ function ppOwnApiDialog() {
  const render = renderPhoneSettings;
  renderPhoneSettings = function (...args) {
   const out = render(...args);
-  const scr = document.getElementById('pp-scr-settings');
-  if (scr && !scr.querySelector('#pp-oa-open')) {
-   const b = document.createElement('button');
-   b.id = 'pp-oa-open'; b.className = 'pp-btn'; b.style.cssText = 'margin:8px 16px;flex-shrink:0';
-   b.textContent = 'โมเดลของมือถือ';
-   b.onclick = ppOwnApiDialog;
-   const nav = scr.querySelector('.pp-nav');
-   nav ? nav.after(b) : scr.prepend(b);
-  }
   return out;
  };
  // ธีม C ดำเรียบหรู
@@ -35725,7 +35779,7 @@ function ppGuideFirstRun() {
   contacts: 'รายชื่อ: เลือกตัวละครมาเพิ่มเป็นคนคุย',
   feed: 'ฟีด: โพสต์และดูความเคลื่อนไหวของตัวละคร',
   news: 'ข่าว: อ่านข่าวที่เกิดขึ้นในโลกของเรื่อง',
-  settings: 'ตั้งค่า: ปรับการคุยและหน้าตา กด "ขั้นสูง" เพื่อดูทั้งหมด'
+  settings: 'ตั้งค่า: ปรับการคุย หน้าตา และอื่น ๆ'
  };
  const nav = ppNav;
  ppNav = function (screen) {
@@ -35736,31 +35790,26 @@ function ppGuideFirstRun() {
   ppFlag('pp_tip_' + screen, true);
   ppCard(TIPS[screen], [['เข้าใจแล้ว', () => document.getElementById('pp-guide')?.remove()]]);
  };
- // ตั้งค่า: พื้นฐาน / ขั้นสูง (ตอนค้นหาจะแสดงทั้งหมด)
- const BASIC = ['chat', 'glass', 'deco', 'sound', 'me'];
+ // [2.64.0] เอาโหมดขั้นสูงออก แสดงทุกหมวดเสมอ · ปุ่มล่างทั้งหมดย้ายมาเป็นแถวในการ์ด "อื่น ๆ" ให้เหมือนหมวดอื่น
  const render = renderPhoneSettings;
  renderPhoneSettings = function (...args) {
   const out = render(...args);
   const body = document.getElementById('pp-settings-body');
   if (!body || ppSetFilter.trim()) return out;
-  if (!ppSetAdvanced) {
-   body.querySelectorAll('.pp-setrow[data-setpage]').forEach(r => { if (!BASIC.includes(r.dataset.setpage)) r.style.display = 'none'; });
-   body.querySelectorAll('.pp-card').forEach(card => {
-    if ([...card.children].some(r => r.style.display !== 'none')) return;
-    card.style.display = 'none';
-    if (card.previousElementSibling?.classList.contains('pp-sec-label')) card.previousElementSibling.style.display = 'none';
-   });
-  }
-  const add = (label, fn) => {
-   const b = document.createElement('button');
-   b.className = 'pp-btn'; b.textContent = label; b.onclick = fn;
-   b.style.cssText = 'display:block;width:100%;margin-top:10px';
-   body.append(b);
-  };
-  add(ppSetAdvanced ? 'ซ่อนการตั้งค่าขั้นสูง' : 'ขั้นสูง', () => { ppSetAdvanced = !ppSetAdvanced; renderPhoneSettings(); });
-  add('ดูวิธีเริ่มใช้อีกครั้ง', () => ppGuide(0));
-  add('ชีวิตตัวละคร', ppLifeDialog);
-  add('ทักก่อน · โทเคน · สำรองข้อมูล', ppExtraDialog);
+  const items = [
+   [ICON.eye, '#0a84ff', 'โมเดลของมือถือ', 'เลือกโมเดล / API ที่มือถือใช้', () => ppOwnApiDialog()],
+   [ICON.person || ICON.eye, '#34c759', 'ดูวิธีเริ่มใช้อีกครั้ง', 'ขั้นตอนเริ่มต้นแบบสั้น', () => ppGuide(0)],
+   [ICON.heart || ICON.eye, '#ff375f', 'ชีวิตตัวละคร', '', () => ppLifeDialog()],
+   [ICON.chart || ICON.eye, '#8e8e93', 'ทักก่อน · โทเคน · สำรองข้อมูล', 'ทักก่อน โทเคนรายวัน สำรองข้อมูล', () => ppExtraDialog()],
+  ];
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<div class="pp-sec-label">อื่น ๆ</div><div class="pp-card">${items.map((it, i) => `<div class="pp-setrow" data-xrow="${i}">
+   <span class="pp-seticon" style="background:linear-gradient(158deg,${it[1]},${it[1]}cc);color:#fff">${it[0]}</span>
+   <span class="pp-setmeta"><span class="pp-setname">${esc(it[2])}</span>${it[3] ? `<span class="pp-setsub">${esc(it[3])}</span>` : ''}</span>
+   <span class="pp-setval">${ICON.chevron}</span></div>`).join('')}</div>`;
+  wrap.querySelectorAll('[data-xrow]').forEach(r => r.addEventListener('click', e => { e.stopPropagation(); items[+r.dataset.xrow][4](); }));
+  const tail = body.lastElementChild && body.lastElementChild.classList.contains('pp-hint') ? body.lastElementChild : null;
+  while (wrap.firstChild) body.insertBefore(wrap.firstChild, tail);
   return out;
  };
 })();
@@ -36283,25 +36332,7 @@ function ppSettingsFilter(body, q) {
   if (g.label) g.label.hidden = !!q && !labelHit && !any;
  });
 }
-(() => {
- const prev = renderPhoneSettings;
- renderPhoneSettings = function (...args) {
-  const out = prev(...args);
-  try {
-   const body = document.getElementById('pp-settings-body');
-   if (body && !body.querySelector('.pp-set-search')) {
-    const w = document.createElement('div'); w.className = 'pp-set-search';
-    w.innerHTML = '<input type="search" class="pp-input-line" placeholder="ค้นหาการตั้งค่า" aria-label="ค้นหาการตั้งค่า" autocomplete="off">';
-    body.prepend(w);
-    w.querySelector('input').addEventListener('input', e => ppSettingsFilter(body, e.target.value));
-   }
-  } catch (e) { console.warn('[pocket-phone] settings search', e); }
-  return out;
- };
- const st = document.createElement('style');
- st.textContent = '.pp-set-search{padding:4px 2px 8px;position:sticky;top:0;z-index:2}.pp-set-search input{width:100%;box-sizing:border-box}[hidden].pp-cell,.pp-card[hidden],.pp-sec-label[hidden]{display:none!important}';
- document.head.append(st);
-})();
+// [2.64.0] ลบช่องค้นหาตั้งค่าตัวที่สอง เหลือช่อง #pp-set-search อันเดียวในหน้าตั้งค่า
 
 // ══════════════════════════════════════════════════════════
 // ★ [2.59.0] เติม aria-label ให้ปุ่มที่เป็นไอคอนล้วน (ใช้ title ถ้ามี ไม่งั้นใช้ชื่อ action) — เรียกหลังเปลี่ยนหน้าจอทุกครั้ง
