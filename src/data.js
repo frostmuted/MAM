@@ -1,6 +1,6 @@
 // MAM · ตารางข้อมูลคงที่ (ธีม ฟอนต์ ของในเกม รูปแบบต่าง ๆ)
 
-const PP_VERSION = '2.67.0';
+const PP_VERSION = '2.69.0';
 const MODULE_NAME = 'pocket-phone';
 // ── พื้นหลัง ──
 const WALLPAPERS = {
@@ -105,7 +105,51 @@ function _ppTheme(id, name, sub, h, sat, mode) {
   sh: `0 2px 8px ${L(60, .22)}`,
  };
 }
+// ธีมภาพ: ฉากวาดด้วยโค้ดล้วน + สีคู่ (a,b) ที่ใช้แต่งหน้าในแอพ
+const _scene = (body, h = 34) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200' preserveAspectRatio='none'>${body}</svg>`)}") center bottom / 100% ${h}% no-repeat`;
+const _dot = (x, y, r, c) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0 ${r}px, transparent ${r + 1}px)`;
+const _stars = c => [[12,8,1.5],[78,6,1],[55,14,1],[90,22,1.5],[25,27,1],[68,34,1],[8,46,1],[94,52,1],[40,4,1]].map(s => _dot(...s, c));
+const _art = (id, name, sub, dark, a, b, ink, cl, layers) => ({
+ id, name, sub, dark, ink, cl, art: { a, b }, bg: layers.join(','),
+ surf: dark ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.85)',
+ soft: dark ? 'rgba(10,10,24,.34)' : 'rgba(255,255,255,.55)',
+ sh: `0 6px 16px ${a}55`,
+});
+const PP_ART_THEMES = [
+ _art('art-aurora', 'แสงเหนือ', 'ภูเขาใต้ม่านแสง', 1, '#0f9f8f', '#6b4fd8', '#cfeee8', '#eafffb', [
+  ..._stars('#fff'),
+  _scene("<path d='M0 200V120L70 60l55 55 70-90 80 100 55-50 70 70v55z' fill='#0b2233'/><path d='M0 200v-50l90-40 80 55 100-60 130 70v25z' fill='#061420'/>"),
+  'radial-gradient(90% 34% at 20% 20%, rgba(46,230,190,.42), transparent 70%)',
+  'radial-gradient(80% 30% at 85% 36%, rgba(140,90,255,.45), transparent 70%)',
+  'linear-gradient(180deg,#050a1c,#0c2038 60%,#123349)']),
+ _art('art-synth', 'ซินธ์เวฟ', 'พระอาทิตย์ยุค 80', 1, '#e0338f', '#7a3cf0', '#ffd3ee', '#fff0fa', [
+  _scene("<path d='M0 40H400M0 62H400M0 92H400M0 132H400M0 184H400M200 40V200M160 40L60 200M240 40l100 160M120 40L-80 200M280 40l200 160' stroke='#ff4fc3' stroke-width='1.5' fill='none' opacity='.7'/>", 30),
+  'repeating-linear-gradient(180deg, transparent 0 9px, rgba(32,8,62,.55) 9px 12px) center 62% / 46% 14% no-repeat',
+  'radial-gradient(circle at 50% 66%, #ffd36b 0 12%, #ff5fa2 19%, transparent 19.5%)',
+  ..._stars('#ffd3ee'),
+  'linear-gradient(180deg,#120628,#2c0c52 52%,#6b1d68 70%,#14041f 70.2%)']),
+ _art('art-ink', 'จันทร์หมึก', 'จันทร์แดงกับขุนเขา', 1, '#c23b3b', '#8a5a2b', '#ecdcc8', '#fff6e8', [
+  _scene("<path d='M0 200v-70q50-10 85-70 30 60 75 75 45-20 70-45 50 70 100 55 40-5 70-35v90z' fill='#2a2630'/><path d='M0 200v-35q90-40 180 0t220-15v50z' fill='#141218'/>", 36),
+  'radial-gradient(circle at 76% 17%, #e2574c 0 34px, rgba(226,87,76,.28) 36px, transparent 90px)',
+  'linear-gradient(180deg,#17151c,#2b222a 55%,#4a3236)']),
+ _art('art-deep', 'ใต้สมุทร', 'ลำแสงและฟองอากาศ', 1, '#0e8fc4', '#0b7a75', '#cdeeff', '#eefaff', [
+  _dot(14,70,7,'rgba(255,255,255,.22)'), _dot(84,62,11,'rgba(255,255,255,.14)'), _dot(70,82,5,'rgba(255,255,255,.25)'), _dot(30,44,4,'rgba(255,255,255,.2)'), _dot(92,34,3,'rgba(255,255,255,.3)'),
+  _scene("<path d='M0 200v-45q40-30 70 5 20-90 34 0 40-20 80 15 50-35 100-5 25-80 42-5 40-30 74-5v40z' fill='#04202c'/>", 24),
+  'repeating-linear-gradient(104deg, transparent 0 44px, rgba(150,230,255,.09) 44px 78px)',
+  'linear-gradient(180deg,#0d6f96,#084264 45%,#041a2e)']),
+ _art('art-candy', 'ลูกกวาด', 'ฟองหวานสีพาสเทล', 0, '#e0528a', '#8a63d8', '#7a2e55', '#a12f68', [
+  _dot(10,12,26,'#ffd1e3'), _dot(92,20,40,'#d9ccff'), _dot(6,58,34,'#c6f0e4'), _dot(88,72,22,'#ffe6a8'), _dot(48,92,58,'#ffc4da'),
+  'radial-gradient(rgba(224,82,138,.22) 2px, transparent 3px) 0 0 / 24px 24px',
+  'linear-gradient(170deg,#fff5f9,#ffe9f3 50%,#efe8ff)']),
+ _art('art-note', 'สมุดบันทึก', 'กระดาษเส้นติดเทป', 0, '#b9642c', '#4f7a5a', '#5a4534', '#3f2d20', [
+  'linear-gradient(-8deg, transparent 46%, rgba(240,180,90,.55) 46% 54%, transparent 54%) 100% 3% / 34% 7% no-repeat',
+  'linear-gradient(8deg, transparent 46%, rgba(120,170,140,.5) 46% 54%, transparent 54%) 0 96% / 38% 7% no-repeat',
+  'linear-gradient(90deg, transparent 26px, rgba(214,90,90,.5) 26px 27.5px, transparent 27.5px)',
+  'repeating-linear-gradient(180deg, transparent 0 27px, rgba(80,110,160,.2) 27px 28px)',
+  'linear-gradient(180deg,#fbf5e8,#f3e9d4)']),
+];
 const PP_THEMES = [
+ ...PP_ART_THEMES,
  // ── โทนสว่าง ──
  _ppTheme('snow', 'หิมะเช้า', 'ฟ้าอ่อนนวลตา', 210, 62, 'light'),
  _ppTheme('milk', 'นมสตรอว์เบอร์รี', 'ชมพูหวาน', 342, 70, 'light'),
