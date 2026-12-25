@@ -3846,3 +3846,28 @@ body #pp-frame#pp-frame:not(.pp-art):not(.light) :is(.pp-card,.pp-wcard,.pp-bcar
 body #pp-frame#pp-frame:not(.pp-art):not(.light) :is(.pp-nav,.pp-chat-hdr,.pp-tabbar,.pp-inputbar){ background:rgba(0,0,0,.82); border-color:transparent; box-shadow:none; }
 body #pp-frame#pp-frame:not(.pp-art):not(.light) .pp-inputbar .pp-input{ background:#161618 !important; border:0 !important; box-shadow:none !important; border-radius:99px; }
 body #pp-frame#pp-frame:not(.pp-art):not(.light) .pp-brow .pp-bubble{ border:0 !important; box-shadow:none; border-radius:22px; }
+
+/* ★ [2.70.0] ชั้นความลึก ใช้กับทุกหน้า ทั้ง 4 ธีม */
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]){ --pp-txt:var(--ppt-cl); --pp-txt2:var(--ppt-ink); --pp-txt3:var(--ppt-ink); --pp-surface:var(--v4-base); --pp-glass:var(--v4-top);
+ --v4-edge:inset 0 1px 0 rgba(255,255,255,.09), inset 0 0 0 1px rgba(255,255,255,.05);
+ --v4-face:linear-gradient(165deg,var(--v4-top),var(--v4-low)); background:var(--ppt-bg) !important; color:var(--pp-txt); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]).light{ --v4-edge:inset 0 1px 0 #fff, inset 0 0 0 1px rgba(30,30,70,.07); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]).pp-wp-default #pp-home-wp{ filter:none !important; background:var(--ppt-bg) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(.pp-card,.pp-wcard,.pp-bcard,.pp-bhotcard,.pp-note-card,.pp-pcard,.pp-post,.pp-set-group,.pp-sumcard,.pp-contactcard,.pp-cardcard,.pp-setme,.pp-home-greet,.pp-home-widgets .pp-widget,.pp-themecard,.pp-dlg){
+ background:var(--v4-face) !important; color:var(--pp-txt) !important; border:0 !important; box-shadow:var(--v4-edge), var(--ppt-sh) !important; border-radius:22px; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(.pp-card,.pp-setme){ margin-bottom:6px; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-sec-label{ color:var(--pp-accent); font-size:12px; font-weight:700; padding-top:18px; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-setrow + .pp-setrow::before{ background:rgba(128,128,150,.18); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(.pp-seticon,.pp-app .pp-icon:not(.has-cover)){ box-shadow:inset 0 1px 0 rgba(255,255,255,.28), 0 6px 14px rgba(0,0,0,.28) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-app .pp-icon:not(.has-cover){ background:var(--v4-face) !important; color:var(--pp-accent) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-app[data-nav="messages"] .pp-icon:not(.has-cover){ background:var(--pp-accent) !important; color:var(--v4-base) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-label{ color:var(--pp-txt2); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(.pp-home-clock,#pp-home-date){ color:var(--pp-txt); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(#pp-dock,.pp-tabbar){ background:var(--v4-face) !important; box-shadow:var(--v4-edge), 0 -6px 24px rgba(0,0,0,.22) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(.pp-nav,.pp-chat-hdr,.pp-inputbar){ background:color-mix(in srgb,var(--v4-base) 88%,transparent) !important; border:0 !important; box-shadow:0 4px 18px rgba(0,0,0,.18) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) :is(.pp-inputbar .pp-input,.pp-setsearch){ background:var(--v4-low) !important; box-shadow:inset 0 2px 6px rgba(0,0,0,.2), var(--v4-edge) !important; border:0 !important; border-radius:99px; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-setsearch input{ background:transparent !important; box-shadow:none !important; color:var(--pp-txt); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-body .pp-row{ background:var(--v4-face); box-shadow:var(--v4-edge), var(--ppt-sh); border-radius:22px; margin:0 12px 10px; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-brow .pp-bubble{ box-shadow:0 4px 12px rgba(0,0,0,.2) !important; }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-btn:not(.primary){ background:var(--v4-face); color:var(--pp-txt); box-shadow:var(--v4-edge), 0 3px 8px rgba(0,0,0,.16); }
+body #pp-frame#pp-frame#pp-frame.pp-v4:not([class*="pp-era-"]) .pp-btn.primary{ background:var(--pp-accent) !important; color:var(--v4-base) !important; box-shadow:0 6px 14px rgba(0,0,0,.25); }

@@ -4868,22 +4868,16 @@ function ppApplyDeco() {
   chat.style.setProperty('--pp-chatbg-dim', String((d.chatBgDim || 0) / 100));
  }
  // ★ 2.11.0 ทาชุดสีสำเร็จรูป
- const th = PP_THEMES.find(x => x.id === d.theme);
+ const th = PP_THEMES.find(x => x.id === d.theme) || PP_THEMES[0];
+ d.theme = th.id;
  f.classList.toggle('pp-themed', !!th);
- f.classList.toggle('pp-art', !!th?.art);
- ['a', 'b'].forEach(k => th?.art ? f.style.setProperty('--art-' + k, th.art[k]) : f.style.removeProperty('--art-' + k));
- f.style.setProperty('--pp-accent', th?.art?.a || getCfg().accent || '#0a84ff');
- if (th) {
-  f.style.setProperty('--ppt-bg', th.bg);
-  f.style.setProperty('--ppt-ink', th.ink);
-  f.style.setProperty('--ppt-cl', th.cl);
-  f.style.setProperty('--ppt-surf', d.glassy ? 'rgba(255,255,255,.3)' : th.surf);
-  f.style.setProperty('--ppt-soft', th.soft);
-  f.style.setProperty('--ppt-sh', d.iconShadow ? th.sh : 'none');
- } else {
-  ['--ppt-bg', '--ppt-ink', '--ppt-cl', '--ppt-surf', '--ppt-soft', '--ppt-sh']
-   .forEach(k => f.style.removeProperty(k));
- }
+ f.classList.remove('pp-art');
+ f.classList.add('pp-themed', 'pp-v4');
+ f.classList.toggle('light', !th.dark);
+ getCfg().theme = th.dark ? 'dark' : 'light';
+ f.style.setProperty('--pp-accent', th.acc);
+ ['bg', 'ink', 'cl', 'surf', 'soft', 'sh'].forEach(k => f.style.setProperty('--ppt-' + k, th[k]));
+ ['top', 'low', 'base'].forEach(k => f.style.setProperty('--v4-' + k, th[k]));
  const sp = PP_SHAPES.find(x => x.id === d.shape) || PP_SHAPES[0];
  f.style.setProperty('--ppt-icon-r', sp.css);
  f.classList.toggle('ic-bare', d.shape === 'bare');
@@ -5599,7 +5593,7 @@ function injectCSS() {
   const own = [...document.getElementsByTagName('script')].map(x => x.src).find(u => /(pocket|MAM)[^?]*\/index\.js/i.test(u))
     || [...document.getElementsByTagName('script')].reverse().map(x => x.src).find(u => /third-party\/.*\/index\.js/.test(u));
   if (!own) console.error('[pocket-phone] หา injected.css ไม่เจอ');
-  else s.href = own.replace(/index\.js(\?.*)?$/, 'injected.css') + '?v=' + PP_VERSION + '-ui6';
+  else s.href = own.replace(/index\.js(\?.*)?$/, 'injected.css') + '?v=' + PP_VERSION + '-ui7';
  document.head.appendChild(s);
 }
 
@@ -6785,8 +6779,10 @@ function applyTheme() {
  const frame = document.getElementById('pp-frame');
  if (!frame) return;
  const cfg = getCfg();
- frame.classList.toggle('light', cfg.theme === 'light');
- frame.style.setProperty('--pp-accent', PP_THEMES.find(x => x.id === ppDeco().theme)?.art?.a || cfg.accent || '#0a84ff');
+ const th = PP_THEMES.find(x => x.id === ppDeco().theme) || PP_THEMES[0];
+ cfg.theme = th.dark ? 'dark' : 'light';
+ frame.classList.toggle('light', !th.dark);
+ frame.style.setProperty('--pp-accent', th.acc);
 }
 function applyIsland() {
  const island = document.getElementById('pp-island');
@@ -7002,7 +6998,7 @@ function ppOpenControl() {
   // ★ [2.50.0] ปุ่มชาร์จ โฟกัส สัญญาณ และห้ามรบกวนที่มีผลจริง
   const pxDone = ppPxCcClick(k);
   if (pxDone) { saveCfg(); ppApplyCtrl(); close(); if (pxDone !== 'close') setTimeout(ppOpenControl, 180); return; }
-  if (k === 'theme') { cfg.theme = cfg.theme === 'light' ? 'dark' : 'light'; applyTheme(); }
+  if (k === 'theme') { ppDeco().theme = cfg.theme === 'light' ? 'onyx' : 'porcelain'; saveCfg(); applyTheme(); ppApplyDeco(); }
   else if (k === 'sb') { cfg.statusBar = cfg.statusBar === false; ppApplyStatusBar(); }
   else if (k === 'air') { c.air = !c.air; if (c.air) { c.wifi = false; c.bt = false; } ppLog('phone', c.air ? `${getUserDisplayName()} เปิดโหมดเครื่องบิน ติดต่อไม่ได้` : `${getUserDisplayName()} ปิดโหมดเครื่องบินแล้ว`); setTimeout(ppPxApplyStatus, 30); }
   else { if (c.air) { ppToast('ปิดโหมดบินก่อน'); return; } c[k] = !c[k]; }
@@ -18774,9 +18770,6 @@ function renderSetPage() {
   <div class="pp-sec-label">ชุดสีทั้งเครื่อง</div>
   <div class="pp-hint">วาดด้วยโค้ดล้วน ไม่ใช้ไฟล์รูป จึงส่งต่อให้เพื่อนได้ครบและไม่กินพื้นที่</div>
   <div class="pp-themegrid">
-  <button class="pp-themecard${!d.theme ? ' on' : ''}" data-settheme="">
-   <span class="pp-themeprev" style="background:var(--pp-bg2)"></span>
-   <b>ตามธีมแอป</b><i>ใช้สีเดิม</i></button>
   ${PP_THEMES.map(t => `<button class="pp-themecard${d.theme === t.id ? ' on' : ''}" data-settheme="${esc(t.id)}">
    <span class="pp-themeprev" style="background:${esc(t.bg)}">
     <span class="pp-themedot" style="background:${esc(t.surf)};box-shadow:${esc(t.sh)}"></span>
@@ -25403,7 +25396,7 @@ function injectPhone() {
  'pp-set-dmnotice': () => { cfg.dmGuardNotice = v; },
  'pp-set-dmlog': () => { cfg.dmGuardLog = v; },
  'pp-set-keykeep': () => { cfg.keyKeepTurns = Math.max(0, Math.min(20, parseInt(v, 10) || 0)); },
- 'pp-set-dark': () => { cfg.theme = v ? 'dark' : 'light'; applyTheme(); },
+ 'pp-set-dark': () => { ppDeco().theme = v ? 'onyx' : 'porcelain'; applyTheme(); ppApplyDeco(); },
  'pp-set-fab': () => { cfg.showFab = v; applyFab(); },
  'pp-set-fabbadge': () => { cfg.showFabBadge = v; ppUpdateLogBadge(); },
  'pp-set-island': () => { cfg.dynamicIsland = v; applyIsland(); },
@@ -29853,8 +29846,9 @@ async function ppRestore(file) {
 async function ppRestoreApply(data) {
  for (const [k, v] of Object.entries(data.media || {})) if (!(await saveMedia(k, v))) return ppToast('พื้นที่ไม่พอ ยังไม่ได้กู้คืนแชท');
  const cfg = getCfg();
+ const keep = data.portable ? Object.fromEntries(PP_DEVICE_KEYS.filter(k => cfg[k] !== undefined).map(k => [k, cfg[k]])) : {};
  Object.keys(cfg).forEach(k => delete cfg[k]);
- Object.assign(cfg, data.cfg);
+ Object.assign(cfg, data.cfg, keep);
  if (data.threads && typeof data.threads === 'object') cfg.threads = data.threads; // ★ [2.59.0]
  if (ppHeavy.enabled) { ppHeavy.sigs = {}; await ppHeavyFlush(true); }
  saveCfg();
@@ -29910,19 +29904,24 @@ function ppFullCharIndex() {
  const i = Number(c && c.characterId);
  return (c && Number.isInteger(i) && i >= 0 && c.characters && c.characters[i]) ? i : -1;
 }
-async function ppFullSnapshot(withMedia) {
+// ★ [2.70.0] ของประจำเครื่อง ไม่ฝังลงการ์ด และไม่ถูกทับตอนโหลด
+const PP_DEVICE_KEYS = ['tracks', 'musicNow', 'ctrl', 'fabPos', 'settingsPage', 'extOff', 'stAppMode', 'seenVersions',
+ 'linkTestCache', 'bridgeTokenCache', 'syncEventLog', 'syncReceipts', 'lastSyncReceipt', 'botLog', 'dmGuardLog'];
+function ppNoDeviceFiles(v) {
+ if (typeof v === 'string') return /^(data|blob|file|content):/i.test(v) ? '' : v;
+ if (Array.isArray(v)) return v.filter(x => !(x && /^(data|blob|file|content):/i.test(x.url || ''))).map(ppNoDeviceFiles);
+ if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ppNoDeviceFiles(x)]));
+ return v;
+}
+async function ppFullSnapshot() {
  const cfg = getCfg();
- const media = {};
- if (withMedia) {
-  const store = mediaStore();
-  if (store) for (const k of await store.keys()) media[k] = await store.getItem(k);
-  Object.keys(localStorage).filter(k => k.startsWith('ppmedia_')).forEach(k => { media[k.slice(8)] ??= localStorage.getItem(k); });
- }
+ const copy = JSON.parse(JSON.stringify(cfg));              // threads เป็น property ซ่อน (โหมด IndexedDB) จึงเก็บแยกด้านล่าง
+ PP_DEVICE_KEYS.forEach(k => delete copy[k]);
  return {
-  v: 1, app: 'pocket-phone', by: 'pocket-phone ' + PP_VERSION, at: Date.now(), withMedia: !!withMedia,
-  cfg: JSON.parse(JSON.stringify(cfg)),                    // threads เป็น property ซ่อน (โหมด IndexedDB) จึงเก็บแยกด้านล่าง
-  threads: JSON.parse(JSON.stringify(cfg.threads || {})),
-  media,
+  v: 1, app: 'pocket-phone', by: 'pocket-phone ' + PP_VERSION, at: Date.now(), withMedia: false, portable: true,
+  cfg: ppNoDeviceFiles(copy),
+  threads: ppNoDeviceFiles(JSON.parse(JSON.stringify(cfg.threads || {}))),
+  media: {},
  };
 }
 function ppFullFromCard() {
@@ -29960,17 +29959,17 @@ async function ppFullToCard(mode) {
  if (i < 0 || typeof c.writeExtensionField !== 'function') {
   return ppAlert('ฝังไม่ได้', 'ต้องเปิดแชทกับตัวละครเดี่ยวก่อน (แชทกลุ่มใช้ไม่ได้) และ SillyTavern ต้องมี writeExtensionField');
  }
- const themeOnly = mode === 'theme', withMedia = mode === 'all';
+ const themeOnly = mode === 'theme';
  islandStatus('กำลังรวมข้อมูลมือถือ…');
  let snap;
- try { snap = themeOnly ? ppThemeSnapshot() : await ppFullSnapshot(withMedia); } catch (e) { islandCollapse(); console.warn('[pocket-phone] full snapshot', e); return ppAlert('รวมข้อมูลไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ')); }
+ try { snap = themeOnly ? ppThemeSnapshot() : await ppFullSnapshot(); } catch (e) { islandCollapse(); console.warn('[pocket-phone] full snapshot', e); return ppAlert('รวมข้อมูลไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ')); }
  islandCollapse();
  const bytes = ppCardBytes(snap);
- const rooms = Object.keys(snap.threads || {}).length, imgs = Object.keys(snap.media || {}).length;
- const big = bytes > 10 * 1048576 ? '\n\nใหญ่เกิน 10 MB การ์ดจะโหลดช้าและอาจเขียนไม่ผ่าน ลองเลือกฝังไม่รวมรูป' : '';
+ const rooms = Object.keys(snap.threads || {}).length;
+ const big = bytes > 10 * 1048576 ? '\n\nใหญ่เกิน 10 MB การ์ดจะโหลดช้าและอาจเขียนไม่ผ่าน ลองเลือกเฉพาะธีม' : '';
  const what = themeOnly
   ? 'ฝังเฉพาะธีมและหน้าตา ไม่มีแชท คอนแทกต์ หรือโพสต์ รูปจากเครื่องไม่ติดไปด้วย'
-  : `แชท ${rooms} ห้อง · รูปจากเครื่อง ${imgs} รูป${withMedia ? '' : ' (ไม่รวมรูป)'}\n\nคำเตือน: ถ้าส่งไฟล์การ์ดนี้ให้คนอื่น แชทส่วนตัว โพสต์ และข้อมูลทั้งหมดในมือถือจะติดไปด้วย`;
+  : `แชท ${rooms} ห้อง · ไม่มีรูปหรือไฟล์จากเครื่อง\n\nคำเตือน: ถ้าส่งไฟล์การ์ดนี้ให้คนอื่น แชทส่วนตัว โพสต์ และข้อมูลทั้งหมดในมือถือจะติดไปด้วย`;
  ppConfirm(themeOnly ? 'ฝังธีมลงการ์ด' : 'ฝังทั้งมือถือลงการ์ด',
   `เขียนข้อมูลขนาด ${ppBytesLabel(bytes)} ลงการ์ด ${c.characters[i].name}\n\n${what}\n\nของที่ฝังไว้ก่อนหน้าในช่องนี้จะถูกลบแล้วแทนที่ · ไม่แตะช่องโปรไฟล์เดิมและส่วนอื่นของการ์ด${big}`,
   async () => {
@@ -30007,21 +30006,20 @@ function ppExtraDialog() {
  const x = ppExtra();
  const num = (id, label, v) => `<label class="pp-hint">${label}<input class="pp-input-line" id="${id}" type="number" min="0" value="${v}"></label>`;
  const ov = ppOverlay('center', `<div class="pp-dlg" style="max-height:80%;overflow-y:auto"><div class="pp-dlg-title">เครื่องมือเสริม</div>
-  <div class="pp-hint">ให้ทักก่อน (ต้องเลือกโมเดลแยก และเปิด SillyTavern ค้างไว้)</div>
+  <div class="pp-sec-label">ให้ตัวละครทักก่อน</div><div class="pp-hint">ให้ทักก่อน (ต้องเลือกโมเดลแยก และเปิด SillyTavern ค้างไว้)</div>
   ${getContacts().map(c => `<label class="pp-hint"><input type="checkbox" class="pp-who" value="${esc(c.id)}"${x.who.includes(c.id) ? ' checked' : ''}> ${esc(dname(c))}</label>`).join('')}
   ${num('pp-x-hours', 'เว้นอย่างน้อย (ชั่วโมง)', x.hours)}${num('pp-x-max', 'สูงสุดต่อวัน (ครั้ง)', x.max)}
   ${num('pp-x-cap', `เพดานโทเคนต่อวัน (0 = ไม่จำกัด) · วันนี้ใช้ประมาณ ${ppDay().tok}`, x.cap)}
-  <div class="pp-hint">ฝังลงการ์ด (ใช้กับแชทตัวละครเดี่ยว) · "เฉพาะธีม" ส่งต่อได้ · "ทั้งหมด" มีแชทส่วนตัว ห้ามส่งต่อ</div>
-  <div class="pp-dlg-row" style="flex-direction:column"><button class="pp-btn pp-fc-t">เฉพาะธีม</button><button class="pp-btn pp-fc-w">ทั้งหมดรวมรูป</button><button class="pp-btn pp-fc-w2">ทั้งหมดไม่รวมรูป</button></div>
+  <div class="pp-sec-label">ฝังลงการ์ด</div><div class="pp-hint">ฝังลงการ์ด (ใช้กับแชทตัวละครเดี่ยว) · "เฉพาะธีม" ส่งต่อได้ · "ทั้งหมด" มีแชทส่วนตัว ห้ามส่งต่อ</div>
+  <div class="pp-dlg-row" style="flex-direction:column"><button class="pp-btn pp-fc-t">เฉพาะธีม</button><button class="pp-btn pp-fc-w">ทั้งหมด (ไม่มีไฟล์เครื่อง)</button></div>
   <div class="pp-dlg-row" style="flex-direction:column"><button class="pp-btn pp-fc-r">โหลดจากการ์ด</button><button class="pp-btn pp-fc-x">ลบออกจากการ์ด</button></div>
-  <div class="pp-dlg-row"><button class="pp-btn pp-tx">ส่งออกแชท (.txt)</button><button class="pp-btn pp-hide">ซ่อนแอป</button></div>
+  <div class="pp-sec-label">สำรองและอื่น ๆ</div><div class="pp-dlg-row"><button class="pp-btn pp-tx">ส่งออกแชท (.txt)</button><button class="pp-btn pp-hide">ซ่อนแอป</button></div>
    <div class="pp-dlg-row"><button class="pp-btn pp-bk">สำรอง</button><label class="pp-btn">กู้คืน<input type="file" accept=".json" class="pp-rs" hidden></label><button class="pp-btn primary pp-yes">บันทึก</button></div></div>`);
  ov.querySelector('.pp-tx').onclick = () => ppExportChats();
   ov.querySelector('.pp-hide').onclick = () => { ov.remove(); ppHideAppsSheet(); };
   ov.querySelector('.pp-bk').onclick = () => ppBackup().catch(() => ppToast('สำรองไม่สำเร็จ'));
  ov.querySelector('.pp-fc-t').onclick = () => { ov.remove(); ppFullToCard('theme'); };
  ov.querySelector('.pp-fc-w').onclick = () => { ov.remove(); ppFullToCard('all'); };
- ov.querySelector('.pp-fc-w2').onclick = () => { ov.remove(); ppFullToCard('noimg'); };
  ov.querySelector('.pp-fc-x').onclick = () => { ov.remove(); ppFullRemoveFromCard(); };
  ov.querySelector('.pp-fc-r').onclick = () => { ov.remove(); ppFullLoadFromCard(); };
  ppAutoBackupList().then(list => {
