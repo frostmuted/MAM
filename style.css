@@ -325,3 +325,31 @@ input[type=range] { accent-color: var(--pp-accent); }
 @media (max-width: 440px) {
     #pp-frame { width: 100vw; height: 100dvh; border-radius: 0; box-shadow: none; }
 }
+
+/* ══ ธีมเสือขาว (ไม่มีข้าวหลามตัด) — ลบบล็อกนี้ทั้งก้อนเพื่อกลับหน้าตาเดิม ══ */
+body #pp-frame#pp-frame { --pp-accent:#d9d9de; font-family:'Noto Sans Thai',-apple-system,sans-serif;
+  background:radial-gradient(ellipse at 50% 0,#232427,#08090a 65%); }
+body #pp-frame#pp-frame.light { background:radial-gradient(ellipse at 50% 0,#fff,#d9d9de 70%); --pp-accent:#3a3a3f; }
+body #pp-frame .pp-app .pp-icon, body #pp-frame #pp-dock, body #pp-frame .pp-widget, body #pp-frame .pp-inputbar .pp-input {
+  background:linear-gradient(150deg,rgba(34,34,37,.88),rgba(16,16,18,.88)) !important;
+  color:#eeeef1 !important;
+  border:1px solid rgba(120,120,125,.3) !important; border-top-color:rgba(235,235,240,.45) !important;
+  box-shadow:inset 0 0 0 3px rgba(8,9,10,.75),inset 0 0 0 4px rgba(235,235,240,.16),0 8px 18px rgba(0,0,0,.45) !important; }
+body #pp-frame .pp-brow.in .pp-bubble:not(.pp-bubble-sticker):not(.pp-bubble-clear):not(.pp-bubble-img) {
+  background:rgba(40,40,44,.92) !important; color:#eeeef1 !important; border:1px solid rgba(235,235,240,.22); border-radius:18px 18px 18px 4px; }
+body #pp-frame .pp-brow.out .pp-bubble:not(.pp-bubble-sticker):not(.pp-bubble-clear):not(.pp-bubble-img) {
+  background:#e9e9ed !important; color:#0c0c0e !important; border-radius:18px 18px 4px 18px; }
+/* ── ธีมเสือขาว: หน้าย่อยทั้งเครื่อง ── */
+body #pp-frame :is(.pp-card,.pp-wcard,.pp-bcard,.pp-bhotcard,.pp-note-card,.pp-pcard,.pp-post,.pp-set-group,.pp-sumcard,.pp-dt-card,.pp-clout-card,.pp-contactcard,.pp-gh-card,.pp-sw-card,.pp-era-card,.pp-tokcard) {
+  background:linear-gradient(150deg,rgba(34,34,37,.9),rgba(16,16,18,.9)); color:#eeeef1;
+  border:1px solid rgba(120,120,125,.3); border-top-color:rgba(235,235,240,.42); border-radius:16px; }
+body #pp-frame :is(.pp-sheet,.pp-shop-sheet,.pp-cc-sheet,.pp-nc-sheet,.pp-plog-sheet) {
+  background:#101113; color:#eeeef1; border-top:1px solid rgba(235,235,240,.45); box-shadow:inset 0 4px 0 #08090a,inset 0 5px 0 rgba(235,235,240,.18); }
+body #pp-frame :is(.pp-row,.pp-chatrow,.pp-set-row,.pp-setrow,.pp-calllog-row,.pp-newsrow,.pp-note-row,.pp-mu-row) { border-bottom:1px solid rgba(235,235,240,.12); }
+body #pp-frame :is(.pp-nav,.pp-chat-header,.pp-tabbar) { border-color:rgba(235,235,240,.22); }
+body #pp-frame :is(.pp-tabs,.pp-chat-tabs,.pp-helper-tabs,.pp-proftabs) button.on { background:#e9e9ed; color:#0c0c0e; }
+body #pp-frame.light :is(.pp-card,.pp-wcard,.pp-bcard,.pp-bhotcard,.pp-note-card,.pp-pcard,.pp-post,.pp-set-group,.pp-sumcard,.pp-dt-card,.pp-clout-card,.pp-contactcard,.pp-gh-card,.pp-sw-card,.pp-era-card,.pp-tokcard,.pp-sheet,.pp-shop-sheet,.pp-cc-sheet,.pp-nc-sheet,.pp-plog-sheet) { background:#fff; color:#111; border-color:rgba(20,20,24,.2); }
+/* ── โหมดประหยัดแบต ── */
+html.pp-eco :is(#pp-dialog,#pp-ext-island,#pp-fab), html.pp-eco :is(#pp-dialog,#pp-ext-island) *, html.pp-eco :is(#pp-dialog,#pp-ext-island) *::before, html.pp-eco :is(#pp-dialog,#pp-ext-island) *::after {
+  backdrop-filter:none !important; -webkit-backdrop-filter:none !important;
+  animation-duration:.01s !important; animation-iteration-count:1 !important; transition-duration:.01s !important; }

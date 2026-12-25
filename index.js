@@ -27,11 +27,16 @@
 // consumed and removed—no HTML comments, hidden divs, or extra model request.
 // ★ เลิกเดา API: ppDetect() ตรวจ runtime แล้วเลือกทางที่ใช้ได้ · PP_DIAG() ดูผล
 // ★ ไม่มีอิโมจิใน UI · ไม่มีกดค้าง · ไม่มีมิเตอร์ความสัมพันธ์ · ไม่มีข้อความหายเอง
-// getContext ล้วน · ไม่มี import/export · lazy + try/catch
+// getContext ล้วน · ★ [2.65.0] เริ่มแยกไฟล์ย่อยไว้ใน src/ (import แบบ ES module) · lazy + try/catch
 // ⚠️ รันเดี่ยวไม่ได้ ต้องแปะครบ 4 ท่อน
 
-const PP_VERSION = '2.60.0';
-const MODULE_NAME = 'pocket-phone';
+import { esc, stripEmoji, ppSoft, ppSoftReport } from './src/util.js';
+import { PP_VERSION, MODULE_NAME, WALLPAPERS, CHAT_BGS, STORY_BGS, POST_BGS, HIST_PAGE, BOT_WALLET_DEFAULT, LS_MIRROR, PP_CMD_RX, PP_CMD_LINE_RX, TH_DAYS, TH_MONTHS, TH_MONTHS_FULL, PP_GX_FX_WORDS, PP_CURRENCIES, PP_MARK_RX, PP_HIDDEN_RX, PP_GROUP_RX, PERIOD_SYMPTOMS, PERIOD_MOODS, PERIOD_FLOWS, NOTE_TTL, STORY_TTL, GHOST_SURNAME, GHOST_TAIL, PP_HANDLE_RX, PP_DRAMA_PROMPT_SAMPLE, PP_THEMES, PP_LAYOUTS, PP_SHAPES, PP_CLOCKS, PP_WIDGETS, PP_TAILS, PP_ICONSETS, PP_DECOSLOTS, PP_PATTERNS, PP_LISTSTYLES, PP_GLYPH_PATHS, PP_FONTS, PP_FREE_ELEMS, PP_BOARD_ROOMS, PP_ERR_KEY, PP_ERR_MAX, PP_CRUMB_MAX, PP_NO_LARGETITLE, CATCH_ITEMS, PP_DEV_CODE, MEMORY_ICONS, MEMORY_LEVELS, FISH_LOOT, BUBBLE_KINDS, MOUSE_KINDS, PP_BAVATAR_HUES, PP_CROP_RATIOS, PP_TZ_CITIES, PP_WX_CITIES, PET_SHOP, PP_SET_GROUPS, PP_SYNC_FRAME_START, PP_SYNC_FRAME_END, PP_LEGACY_SYNC_START_RX, PP_LEGACY_SYNC_DONE_G, PP_ECHO_KILL, PP_FIELD_ALIAS, PP_TYPE_ALIAS, PP_KEY_RE_ONE, PP_WRAP_RE_G, PP_PX_SPEED, PP_PX_FOCUS, PP_PX_INSPECT_RX, PP_PX_SHOP, PP_PX_FEE, PP_PX_SWITCHES, PP_ERAS, PP_BR_DROP_ORDER, PP_GENRES, PP_CH_TYPES, PP_CH_FILTERS, PP_FD_CROWD, PP_CL_FACE_WORDS, PP_CL_FACES, PP_WD_WX, PP_WD_RUMOR_TPL, PP_LK_ERA_LABELS, PP_LK_TONES, PP_LK_FONTS, PP_DT_APP, PP_FULL_KEY, PP_LOOK_KEYS, PP_LIFE_PLAN, PP_MOODS, PP_SB_EVENTS } from './src/data.js';
+import { PP_STYLE_WLW, PP_STYLE_LIFE, PP_PX_CSS, PP_ERA_CSS, PP_BR_CSS, PP_CH_CSS, PP_FD_CSS, PP_CL_CSS, PP_WD_CSS, PP_LK_CSS, PP_DT_CSS } from './src/styles.js';
+import { PP_CHANGELOG } from './src/changelog.js';
+import { _THOUGHT_TAGS, cleanReply } from './src/clean-reply.js';
+import { PP_DV_CSS, PP_DV_FILTER, ppDvFont, ppDvLoadFont, PP_DV_STYLES, PP_DV_SFONTS, ppDvPageHTML, PP_DV_PAPERS, ppDvCalendarHTML, ppDvNoEmoji, ppDvBody } from './src/diary-view.js';
+
 
 // ══════════════════════════════════════════════════════════
 // ★ [2.48.1] โหลด pet-assets.js เอง — ไม่พึ่ง manifest.json array
@@ -109,7 +114,7 @@ async function ppCountTokens(text) {
  if (c && typeof c.getTokenCountAsync === 'function') return await c.getTokenCountAsync(String(text || ''));
  if (typeof window.getTokenCountAsync === 'function') return await window.getTokenCountAsync(String(text || ''));
  if (c && typeof c.getTokenCount === 'function') return c.getTokenCount(String(text || ''));
- } catch {}
+ } catch (e) { ppSoft(e, 'ppCountTokens:if'); }
  return 0;
 }
 async function ppTrackTokens(prompt, resp) {
@@ -119,7 +124,7 @@ async function ppTrackTokens(prompt, resp) {
  ppTokenStats.lastPrompt = p; ppTokenStats.lastResponse = r; ppTokenStats.lastTotal = p + r;
  ppTokenStats.sessionTotal += p + r; ppTokenStats.count++;
  ppDayAdd(p + r);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppTrackTokens:ppCountTokens'); }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -135,11 +140,11 @@ function ppRuntimeGenerationBusy() {
  try {
   const c = ctx();
   if (c && c.streamingProcessor) return true;
- } catch {}
+ } catch (e) { ppSoft(e, 'ppRuntimeGenerationBusy:ctx'); }
  try {
   const btn = document.getElementById('mes_stop');
   if (btn && btn.offsetParent !== null) return true; // ST โชว์ปุ่มหยุด = กำลังเจน
- } catch {}
+ } catch (e) { ppSoft(e, 'ppRuntimeGenerationBusy:getElementById'); }
  return false;
 }
 function ppGenAvailable() {
@@ -208,10 +213,10 @@ async function ppGenQueueDrain() {
 async function ppSaveChatNow() {
  const c = ctx();
  ppDetect();
- try { if (PP_CAP.saveDebounced) { c.saveChatDebounced(); return 'debounced'; } } catch {}
- try { if (PP_CAP.saveChat) { await c.saveChat(); return 'saveChat'; } } catch {}
- try { if (typeof window.saveChatConditional === 'function') { await window.saveChatConditional(); return 'conditional'; } } catch {}
- try { if (typeof window.saveChatDebounced === 'function') { window.saveChatDebounced(); return 'globalDebounced'; } } catch {}
+ try { if (PP_CAP.saveDebounced) { c.saveChatDebounced(); return 'debounced'; } } catch (e) { console.warn('[pocket-phone] save chat (debounced)', e); }
+ try { if (PP_CAP.saveChat) { await c.saveChat(); return 'saveChat'; } } catch (e) { console.warn('[pocket-phone] save chat', e); }
+ try { if (typeof window.saveChatConditional === 'function') { await window.saveChatConditional(); return 'conditional'; } } catch (e) { console.warn('[pocket-phone] save chat (conditional)', e); }
+ try { if (typeof window.saveChatDebounced === 'function') { window.saveChatDebounced(); return 'globalDebounced'; } } catch (e) { console.warn('[pocket-phone] save chat (global)', e); }
  console.warn('[pocket-phone] ไม่พบทางบันทึกแชท');
  return null;
 }
@@ -222,7 +227,7 @@ async function ppSwitchStChat(chatName) {
  const gid = ppStGroupId();
  if (gid && chatName) {
   try { if (c && typeof c.openGroupChat === 'function') { await c.openGroupChat(gid, chatName); return true; } } catch (e) { console.warn('[pocket-phone] openGroupChat failed', e); }
-  try { if (typeof window.openGroupChat === 'function') { await window.openGroupChat(gid, chatName); return true; } } catch {}
+  try { if (typeof window.openGroupChat === 'function') { await window.openGroupChat(gid, chatName); return true; } } catch (e) { ppSoft(e, 'ppSwitchStChat:if'); }
  }
  // ทางที่น่าจะได้: slash command /chat
  try {
@@ -232,7 +237,7 @@ async function ppSwitchStChat(chatName) {
  }
  } catch (e) { console.warn('[pocket-phone] switch chat via slash failed', e); }
  // fallback: ฟังก์ชัน global ที่บางเวอร์ชันมี
- try { if (typeof window.openCharacterChat === 'function') { await window.openCharacterChat(chatName); return true; } } catch {}
+ try { if (typeof window.openCharacterChat === 'function') { await window.openCharacterChat(chatName); return true; } } catch (e) { ppSoft(e, 'ppSwitchStChat:if'); }
  ppToast('สลับแชทจากในมือถือยังไม่รองรับใน ST เวอร์ชันนี้ — สลับจาก ST ได้ตามปกติ');
  return false;
 }
@@ -288,25 +293,25 @@ function mediaStore() {
  if (window.SillyTavern && SillyTavern.libs && SillyTavern.libs.localforage) {
  return SillyTavern.libs.localforage.createInstance({ name: 'pocket-phone', storeName: 'media' });
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'mediaStore:if'); }
  return null;
 }
 async function saveMedia(key, dataUrl) {
  const store = mediaStore();
- if (store) { try { await store.setItem(key, dataUrl); return true; } catch {} }
- try { localStorage.setItem('ppmedia_' + key, dataUrl); return true; } catch {}
+ if (store) { try { await store.setItem(key, dataUrl); return true; } catch (e) { console.warn('[pocket-phone] save media (IndexedDB)', e); } }
+ try { localStorage.setItem('ppmedia_' + key, dataUrl); return true; } catch (e) { console.warn('[pocket-phone] save media (localStorage)', e); }
  return false;
 }
 async function loadMedia(key) {
  const store = mediaStore();
- if (store) { try { const v = await store.getItem(key); if (v) return v; } catch {} }
- try { return localStorage.getItem('ppmedia_' + key); } catch {}
+ if (store) { try { const v = await store.getItem(key); if (v) return v; } catch (e) { ppSoft(e, 'loadMedia:getItem'); } }
+ try { return localStorage.getItem('ppmedia_' + key); } catch (e) { ppSoft(e, 'loadMedia:getItem'); }
  return null;
 }
 async function delMedia(key) {
  const store = mediaStore();
- if (store) { try { await store.removeItem(key); } catch {} }
- try { localStorage.removeItem('ppmedia_' + key); } catch {}
+ if (store) { try { await store.removeItem(key); } catch (e) { console.warn('[pocket-phone] delete media (IndexedDB)', e); } }
+ try { localStorage.removeItem('ppmedia_' + key); } catch (e) { console.warn('[pocket-phone] delete media (localStorage)', e); }
 }
 /** อ่านไฟล์รูปแล้วย่อถ้าใหญ่เกิน กันโควตาที่เก็บข้อมูลเต็มจนบันทึกไม่ผ่าน
  * ★ 2.2.1 ใส่ตัวจับเวลากันค้าง — เดิมถ้า img.onload ไม่ยิง Promise จะไม่คืนค่าเลยตลอดกาล
@@ -375,44 +380,7 @@ function ppReadImageFile(file, maxDim = 1600, opts) {
  });
 }
 
-// ── พื้นหลัง ──
-const WALLPAPERS = {
- aurora: 'radial-gradient(38% 26% at 22% 15%, rgba(94,92,230,.55), transparent 72%), radial-gradient(40% 26% at 84% 22%, rgba(255,159,10,.4), transparent 72%), radial-gradient(46% 32% at 50% 92%, rgba(52,199,89,.34), transparent 72%), radial-gradient(40% 28% at 88% 82%, rgba(191,90,242,.34), transparent 72%), linear-gradient(160deg,#0a0a12,#050506)',
- ocean: 'radial-gradient(50% 40% at 30% 18%, rgba(10,132,255,.5), transparent 70%), radial-gradient(52% 42% at 82% 82%, rgba(48,209,88,.3), transparent 72%), linear-gradient(160deg,#04121f,#010409)',
- sunset: 'radial-gradient(60% 45% at 50% 14%, rgba(255,159,10,.5), transparent 72%), radial-gradient(55% 40% at 18% 90%, rgba(255,55,95,.42), transparent 72%), radial-gradient(50% 40% at 92% 70%, rgba(191,90,242,.35), transparent 72%), linear-gradient(160deg,#1a0a12,#0a0406)',
- forest: 'radial-gradient(55% 45% at 25% 20%, rgba(52,199,89,.45), transparent 72%), radial-gradient(50% 40% at 85% 82%, rgba(10,132,255,.28), transparent 72%), linear-gradient(160deg,#08120a,#040604)',
- blush: 'radial-gradient(50% 38% at 26% 16%, rgba(255,100,130,.45), transparent 72%), radial-gradient(46% 36% at 80% 78%, rgba(255,214,224,.34), transparent 72%), linear-gradient(160deg,#1a0d12,#080406)',
- mono: 'radial-gradient(70% 55% at 50% 0%, #1e1e26, #050506 72%)',
- // ★ 2.21.0 วอลเปเปอร์ชุดใหม่ ไล่สีหลายชั้นซ้อนกันให้มีความลึก ไม่ใช่ไล่สีชั้นเดียว
- nebula: 'radial-gradient(44% 30% at 18% 12%, rgba(191,90,242,.58), transparent 70%), radial-gradient(38% 26% at 78% 8%, rgba(10,132,255,.5), transparent 72%), radial-gradient(52% 36% at 62% 88%, rgba(255,55,95,.38), transparent 74%), radial-gradient(30% 22% at 8% 74%, rgba(94,92,230,.42), transparent 70%), linear-gradient(155deg,#0d0818,#040209)',
- mint: 'radial-gradient(46% 32% at 26% 14%, rgba(48,209,88,.42), transparent 72%), radial-gradient(42% 30% at 82% 26%, rgba(100,210,255,.4), transparent 72%), radial-gradient(50% 34% at 54% 92%, rgba(10,132,255,.3), transparent 74%), linear-gradient(160deg,#04140f,#010806)',
- rose: 'radial-gradient(50% 34% at 30% 10%, rgba(255,105,150,.5), transparent 72%), radial-gradient(44% 30% at 84% 34%, rgba(255,159,180,.36), transparent 72%), radial-gradient(48% 34% at 46% 94%, rgba(191,90,242,.32), transparent 74%), linear-gradient(158deg,#190910,#080306)',
- ember: 'radial-gradient(48% 34% at 50% 8%, rgba(255,120,40,.52), transparent 72%), radial-gradient(42% 30% at 14% 62%, rgba(255,59,48,.4), transparent 72%), radial-gradient(46% 32% at 88% 86%, rgba(255,204,0,.26), transparent 74%), linear-gradient(160deg,#170805,#070202)',
- abyss: 'radial-gradient(56% 40% at 50% 6%, rgba(48,80,200,.44), transparent 74%), radial-gradient(46% 34% at 12% 82%, rgba(10,132,255,.3), transparent 74%), radial-gradient(40% 30% at 92% 60%, rgba(94,92,230,.28), transparent 72%), linear-gradient(165deg,#050a18,#010208)',
- sakura: 'radial-gradient(46% 32% at 22% 12%, rgba(255,183,213,.4), transparent 72%), radial-gradient(44% 30% at 80% 20%, rgba(191,90,242,.34), transparent 72%), radial-gradient(52% 36% at 50% 92%, rgba(255,105,150,.3), transparent 74%), linear-gradient(158deg,#150b14,#060309)',
- pine: 'radial-gradient(48% 34% at 24% 16%, rgba(52,199,89,.36), transparent 72%), radial-gradient(44% 30% at 84% 30%, rgba(20,140,90,.34), transparent 72%), radial-gradient(50% 36% at 50% 94%, rgba(10,90,70,.4), transparent 74%), linear-gradient(160deg,#04120c,#010704)',
- graphite: 'radial-gradient(52% 36% at 30% 12%, rgba(255,255,255,.14), transparent 72%), radial-gradient(44% 32% at 82% 76%, rgba(255,255,255,.09), transparent 74%), linear-gradient(160deg,#141416,#050506)',
- gold: 'radial-gradient(50% 34% at 46% 10%, rgba(255,204,0,.36), transparent 72%), radial-gradient(42% 30% at 12% 70%, rgba(255,159,10,.32), transparent 72%), radial-gradient(46% 32% at 90% 84%, rgba(180,120,20,.3), transparent 74%), linear-gradient(160deg,#141005,#070502)',
- ice: 'radial-gradient(50% 36% at 28% 10%, rgba(100,210,255,.44), transparent 72%), radial-gradient(46% 32% at 84% 28%, rgba(200,235,255,.26), transparent 72%), radial-gradient(52% 36% at 50% 92%, rgba(10,132,255,.28), transparent 74%), linear-gradient(160deg,#050f18,#01060b)',
 
-};
-const CHAT_BGS = {
- '': '',
- dusk: 'linear-gradient(180deg,#1a1030,#0a0616)',
- mint: 'linear-gradient(180deg,#0a1f18,#04100c)',
- rose: 'linear-gradient(180deg,#2a0f18,#12060a)',
- steel: 'linear-gradient(180deg,#12161c,#06080b)',
- sand: 'linear-gradient(180deg,#241d12,#100c06)',
- mesh: 'linear-gradient(135deg,#5e5ce6,#0a84ff,#30d158)', // [2.39.0] ไล่เฉดเคลื่อนไหวช้า ๆ (ดูจริงในห้องแชท)
-};
-const STORY_BGS = [
- 'linear-gradient(160deg,#5e5ce6,#bf5af2)', 'linear-gradient(160deg,#ff375f,#ff9f0a)',
- 'linear-gradient(160deg,#0a84ff,#30d158)', 'linear-gradient(160deg,#1c1c1e,#3a3a3c)',
- 'linear-gradient(160deg,#ff6482,#ffd60a)', 'linear-gradient(160deg,#32ade6,#5e5ce6)',
-];
-const POST_BGS = STORY_BGS;
-
-const HIST_LIMIT = 30;   // ค่าเดิม ใช้เป็นค่าสำรองเท่านั้น
 /** ★ 2.32.0 บอทเห็นย้อนหลังกี่ข้อความ
  * เดิมล็อกไว้ 30 ตายตัว ห้องที่คุยกันหลายร้อยข้อความบอทจึงไม่รู้เรื่องเก่า
  * แล้วเดาเอาเองจนเรื่องเพี้ยน ตอนนี้ตั้งได้ และเปิดอ่านทั้งห้องได้ */
@@ -423,8 +391,6 @@ function ppHistSlice(th) {
  const n = Math.max(5, cfg.histLimit || 60);
  return th.slice(-n);
 }
-const HIST_PAGE = 50;
-const BOT_WALLET_DEFAULT = 30000;
 
 const DEFAULTS = {
  // ── เดิม 0.9.8 ──
@@ -705,7 +671,6 @@ const DEFAULTS = {
  dmGuardNotice: true,         // ขึ้นข้อความบอกเมื่อมีอันถูกตีกลับ
  dmGuardLog: true,            // เก็บเรื่องที่ตีกลับไว้เล่าให้โรลรู้ว่าเป็นเรื่องที่ได้ยินมา
 };
-const LS_MIRROR = 'pp_cfg_mirror';
 
 // ══════════════════════════════════════════════════════════
 // ★ [2.59.0] ย้ายประวัติแชท (cfg.threads) ออกจาก settings.json ของ SillyTavern
@@ -725,7 +690,7 @@ function ppThreadStore() {
   if (window.SillyTavern && SillyTavern.libs && SillyTavern.libs.localforage) {
    return SillyTavern.libs.localforage.createInstance({ name: 'pocket-phone', storeName: 'threads' });
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppThreadStore:if'); }
  return null;
 }
 function ppThreadLast(arr) { const m = Array.isArray(arr) && arr.length ? arr[arr.length - 1] : null; return (m && m.ts) || 0; }
@@ -756,11 +721,11 @@ async function ppHeavyInit() {
   for (const k of Object.keys(cur)) { await store.setItem(k, cur[k]); ppHeavy.sigs[k] = ppThreadSig(cur[k]); }
   ppHeavy.enabled = true;
   ppHeavyAttach(cfg);
-  if (migrated) { try { saveCfg(); } catch {} console.info('[pocket-phone] ย้ายแชท ' + migrated + ' ห้องออกจาก settings.json แล้ว'); }
+  if (migrated) { try { saveCfg(); } catch (e) { ppSoft(e, 'ppHeavyInit:saveCfg'); } console.info('[pocket-phone] ย้ายแชท ' + migrated + ' ห้องออกจาก settings.json แล้ว'); }
  } catch (e) {
   ppHeavy.enabled = false;
   console.warn('[pocket-phone] ใช้ที่เก็บแชทแบบเดิม (settings.json):', e && e.message);
- } finally { ppHeavy.settled = true; setTimeout(() => { try { ppAutoBackup(); } catch {} }, 20000); }
+ } finally { ppHeavy.settled = true; setTimeout(() => { try { ppAutoBackup(); } catch (e) { ppSoft(e, 'ppHeavyInit:ppAutoBackup'); } }, 20000); }
 }
 function ppHeavyAttach(cfg) {
  if (!ppHeavy.enabled || !cfg) return;
@@ -770,7 +735,7 @@ function ppHeavyAttach(cfg) {
  if (legacy && legacy !== ppHeavy.threads && typeof legacy === 'object') {
   for (const k of Object.keys(legacy)) if (Array.isArray(legacy[k]) && !ppHeavy.threads[k]) ppHeavy.threads[k] = legacy[k];
  }
- try { delete cfg.threads; } catch {}
+ try { delete cfg.threads; } catch (e) { ppSoft(e, 'ppHeavyAttach:?'); }
  Object.defineProperty(cfg, 'threads', {
   enumerable: false, configurable: true,
   get() { return ppHeavy.threads; },
@@ -794,10 +759,10 @@ async function ppHeavyFlush(force) {
   try {
    const cfg = getCfg(); const data = ppHeavy.threads;
    ppHeavy.enabled = false;
-   try { delete cfg.threads; } catch {}
+   try { delete cfg.threads; } catch (e) { ppSoft(e, 'ppHeavyFlush:?'); }
    cfg.threads = data;
    const c = ctx(); if (c && typeof c.saveSettingsDebounced === 'function') c.saveSettingsDebounced();
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppHeavyFlush:getCfg'); }
  }
 }
 function ppHeavySchedule() {
@@ -809,7 +774,7 @@ try {
  const flushNow = () => { if (ppHeavy.enabled) { clearTimeout(ppHeavy.timer); ppHeavyFlush(false); } };
  window.addEventListener('pagehide', flushNow);
  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
-} catch {}
+} catch (e) { ppSoft(e, 'top:if'); }
 
 function getCfg() {
  const c = ctx();
@@ -833,7 +798,7 @@ function getCfg() {
  // ★ กวาดคีย์ที่เลิกใช้ (0.9.8 → 0.9.9)
  if (cfg.relationship !== undefined) delete cfg.relationship;
  if (cfg.pinnedMsgs !== undefined) {
- try { for (const k of Object.keys(cfg.pinnedMsgs)) { if (!cfg.starred[k]) cfg.starred[k] = cfg.pinnedMsgs[k]; } } catch {}
+ try { for (const k of Object.keys(cfg.pinnedMsgs)) { if (!cfg.starred[k]) cfg.starred[k] = cfg.pinnedMsgs[k]; } } catch (e) { ppSoft(e, 'getCfg:for'); }
  delete cfg.pinnedMsgs;
  }
  if (cfg.lastMobileDelta !== undefined) delete cfg.lastMobileDelta;
@@ -842,47 +807,16 @@ function getCfg() {
 function saveCfg() {
  const c = ctx(), cfg = getCfg();
  // ★ [2.59.0] สำเนา localStorage ทำเฉพาะตอนไม่มี ST context (เดิมเขียนทั้งก้อนทุกครั้ง โควตา 5MB เต็มเงียบๆ)
- try { if (!(c && c.extensionSettings)) localStorage.setItem(LS_MIRROR, JSON.stringify(cfg)); } catch {}
+ try { if (!(c && c.extensionSettings)) localStorage.setItem(LS_MIRROR, JSON.stringify(cfg)); } catch (e) { console.warn('[pocket-phone] save settings mirror', e); }
  ppHeavySchedule();
- try { if (c && typeof c.saveSettingsDebounced === 'function') c.saveSettingsDebounced(); } catch {}
+ try { if (c && typeof c.saveSettingsDebounced === 'function') c.saveSettingsDebounced(); } catch (e) { console.warn('[pocket-phone] save settings', e); }
 }
 
-const esc = s => String(s == null ? '' : s)
- .replace(/&/g, '&').replace(/</g, '<').replace(/>/g, '>').replace(/"/g, '"');
 
 // ══════════════════════════════════════════════════════════
 // ด่านกรองข้อความบอท
 // ══════════════════════════════════════════════════════════
-const _THOUGHT_TAGS = 'think|thinking|thought|thoughts|reason|reasoning|reflection|reflect|analysis|analyze|analyzing|plan|planning|planner|strategy|scratchpad|inner[_ ]?monologue|monologue|cot|meta|system|note[_ ]?to[_ ]?self';
 
-function cleanReply(t) {
- let s = String(t || '');
- s = s.replace(new RegExp(`<(${_THOUGHT_TAGS})[^>]*>[\\s\\S]*?<\\/(?:${_THOUGHT_TAGS})>`, 'gi'), '');
- s = s.replace(new RegExp(`<(${_THOUGHT_TAGS})[^>]*>[\\s\\S]*`, 'gi'), '');
- s = s.replace(new RegExp(`^\\s*(?:${_THOUGHT_TAGS})\\s*[:：].*$`, 'gim'), '');
- s = s.replace(/\(\([\s\S]*?\)\)/g, '');
- s = s.replace(/<!--[\s\S]*?-->/g, ''); // ★ กันบอท echo Action Log กลับมา
- s = s.replace(/\[AWAY\s+[^\]]{1,60}\]/gi, '');   // ★ 2.19.0
- s = s.replace(/\[BACK\]\s*["“]?[^"”\n]*["”]?/gi, '');   // ★ 2.23.0
- s = s.replace(/\[LATER\s+[^\]]{1,12}\]\s*["“]?[^"”\n]*["”]?/gi, '');   // ★ 2.20.0
- s = s.replace(/\[REACT\s*[^\]\s]{1,8}\s*\]/gi, '');
- s = s.replace(/\[\[POCKET_PHONE_SYNC_V2\]\][\s\S]*?\[\[\/POCKET_PHONE_SYNC_V2\]\]/gi, '');
- // ★ 2.9.12 แท็กโดดที่ไม่มีคู่ ต้องลบให้ถูกทิศ ไม่งั้นคำตอบจริงหายไปด้วย
- // แท็กปิดโดด = เนื้อบล็อกอยู่ข้างหน้า ลบตั้งแต่ต้นถึงแท็ก แล้วเก็บที่เหลือไว้
- s = s.replace(/^[\s\S]*?\[\[\/POCKET_PHONE_SYNC_V2\]\]/i, '');
- // แท็กเปิดโดด = เนื้อบล็อกอยู่ข้างหลัง ลบตั้งแต่แท็กจนจบ
- s = s.replace(/\[\[POCKET_PHONE_SYNC_V2\]\][\s\S]*/i, '');
- // บรรทัดสถานะมือถือที่เราฉีดเข้าไปเอง ห้ามให้ย้อนออกมาเป็นบทพูด
- s = s.replace(/^.*(?:phone is idle on the home screen|Pocket Phone UI state|POCKET_PHONE_SYNC).*$/gim, '');
- // รหัสข้อความภายใน เช่น mzcw30q9g4n48:ชื่อ:ข้อความ ที่หลุดมาจากบล็อกสถานะ
- // รหัสจริงคือ m ตามด้วยเวลาเข้ารหัสฐานสามสิบหก ตัวเลขจึงกระจายอย่างน้อยสามตัว
- // และมีตัวเลขอยู่ในหกตัวแรกเสมอ ต่างจากชื่อคนอย่าง mydearfriend หรือ marshmallow123
- const MIDRX = '(?=m[a-z0-9]{10,16}\\s*:)(?=m[a-z]{0,4}\\d)m(?:[a-z]*\\d){3,}[a-z0-9]*';
- s = s.replace(new RegExp(`^\\s*\\/?\\s*${MIDRX}\\s*:.*$`, 'gim'), '');
- s = s.replace(new RegExp(`\\/\\s*${MIDRX}\\s*:[^/\\n]*`, 'gi'), '');
- s = s.replace(/<\/?[a-z][^>]*>/gi, '');
- return s.trim();
-}
 /** ★ 2.9.9 จับเฉพาะบรรยายที่ชัดเจนเท่านั้น ไม่เดา
  * ในแอปนี้ถือว่าเครื่องหมายคำพูดคือคำพูดเสมออยู่แล้ว จึงไม่ต้องเดาจากความยาวหรือรายการคำ
  * ตัวนี้ตอบ true เฉพาะตอนที่มีเครื่องหมายบอกชัด ๆ ว่าเป็นการบรรยาย
@@ -933,14 +867,7 @@ function looksLikeThought(line) {
  if (/^(?:to (?:my|him|her)self|i think to myself|\(thinks?\b|internally\b)/i.test(s)) return true;
  return false;
 }
-// ★ 0.9.9 มี STICKER / POLL / LOCATION — ไม่มี REACT
-// ★ 1.9.1 ตัวกรองสองชั้น
-//   ชั้นแรก ลิสต์ชื่อคำสั่งที่รู้จัก ตัดทั้งบรรทัด
-//   ชั้นสอง ตัดทุกบรรทัดที่ขึ้นต้นด้วย [ตัวพิมพ์ใหญ่] ไม่ว่าชื่ออะไร
-//   ชั้นสองกันคำสั่งใหม่ที่ยังไม่ได้เติมลิสต์ ไม่ต้องมาไล่แก้ทุกครั้งที่เพิ่มของ
-const PP_CMD_RX = /\[(NOTE|VOICE|NOTEREPLY|STICKER|POLL|LOCATION|UNSEND|NICKNAME|CALL_INTENT|CALL_PRE|CALL_OPEN|CALL_DECLINE|CALL_MISSED|PP_CALL|PP_MSG|PP_NEWCHAT|PP_PAY|PP_ASK|PP_EARN|PP_FOLLOW|PP_POST|PP_STORY|PP_STORYREPLY|PP_VOTE|PP_NEWS|PP_REPOST|PP_SHARE|LIKES|CLOUT|GHOST|SOURCE|REPOST)[^\]]*\][^\n]*/gi;
 /** ชั้นสอง — บรรทัดที่เป็นคำสั่งล้วน ตัดทิ้งทั้งบรรทัด */
-const PP_CMD_LINE_RX = /^[ \t]*\[[A-Z][A-Z0-9_]{1,28}(?::[^\]\n]*)?\][^\n]*$/gm;
 function ppStripCommands(text) {
  return String(text || '').replace(PP_CMD_RX, '').replace(PP_CMD_LINE_RX, '');
 }
@@ -1003,13 +930,6 @@ function spokenOrFallback(raw, maxLines, selfName) {
   .filter(l => !/^\[[A-Z][A-Z0-9_]{1,28}\]/.test(l));
  return lines.slice(0, maxLines || 3);
 }
-function stripEmoji(t) {
- return String(t || '')
- .replace(/[\u{1F000}-\u{1FAFF}]/gu, '').replace(/[\u{2600}-\u{27BF}]/gu, '')
- .replace(/[\u{2B00}-\u{2BFF}]/gu, '').replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '')
- .replace(/[\u{2190}-\u{21FF}]/gu, '').replace(/[\uFE0F\u200D\u20E3]/gu, '')
- .replace(/[ \t]{2,}/g, ' ').trim();
-}
 function isFarewell(t) {
  const s = String(t || '').toLowerCase();
  if (/\b(bye+|goodbye|talk (to you )?later|see (you|ya)|see u|gtg|got to go|gotta go|hang up|catch you later|call you (back|later)|take care)\b/.test(s)) return true;
@@ -1025,7 +945,7 @@ function wantsToCall(t) {
 // ── identity ──
 function getUserName() {
  const c = ctx();
- try { if (c && c.name1) return c.name1; } catch {}
+ try { if (c && c.name1) return c.name1; } catch (e) { ppSoft(e, 'getUserName:if'); }
  return 'User';
 }
 function getUserDisplayName() {
@@ -1063,7 +983,7 @@ function ppStGroupId() {
  if (c.groupId != null && c.groupId !== '') return String(c.groupId);
  if (c.selected_group != null && c.selected_group !== '') return String(c.selected_group);
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppStGroupId:if'); }
  return null;
 }
 function ppStGroup() {
@@ -1073,7 +993,7 @@ function ppStGroup() {
  try {
  const groups = (c && (c.groups || c.group_list)) || [];
  if (Array.isArray(groups)) return groups.find(g => g && String(g.id) === gid) || null;
- } catch {}
+ } catch (e) { ppSoft(e, 'ppStGroup:if'); }
  return null;
 }
 /** ตัวละครในแชทกลุ่มที่ ST เปิดอยู่ (คืนเป็น id แบบเดียวกับ currentCharacterId) */
@@ -1114,7 +1034,7 @@ function ppMainCharIdsRaw() {
  const ch = c.characters[c.characterId];
  if (ch) return [ch.avatar || ch.name];
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppMainCharIdsRaw:if'); }
  return [];
 }
 function ppIsMainChar(cid) {
@@ -1150,7 +1070,7 @@ function ppLastSpeakerCharId() {
  if (id && members.indexOf(id) >= 0) return id;
  }
  return members[0];
- } catch {}
+ } catch (e) { ppSoft(e, 'ppLastSpeakerCharId:ppStGroupMemberIds'); }
  return null;
 }
 /** ★ [2.49.0] ข้อความใน ST นี้เป็นของตัวละครตัวไหน (คืน id แบบ currentCharacterId)
@@ -1229,7 +1149,7 @@ function currentCharacterId() {
  const ch = c.characters[c.characterId];
  if (ch) return ch.avatar || ch.name;
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'currentCharacterId:if'); }
  return null;
 }
 function ppStChatId() {
@@ -1240,7 +1160,7 @@ function ppStChatId() {
  if (c.getCurrentChatId && typeof c.getCurrentChatId === 'function') { const v = c.getCurrentChatId(); if (v) return String(v); }
  if (Array.isArray(c.characters) && c.characterId != null) { const ch = c.characters[c.characterId]; if (ch && ch.chat) return String(ch.chat); }
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppStChatId:if'); }
  return '';
 }
 // thread key = ผูกกับแชทของ ST ปัจจุบัน · ถ้าอ่านไม่ได้ fallback เป็น cid เดี่ยว (พฤติกรรมเดิม)
@@ -1310,22 +1230,11 @@ function lastTs(id) { const th = getThread(id); const last = th[th.length - 1]; 
 function getFeedPosts() { return getCfg().feedPosts || []; }
 function findPost(id) { return getFeedPosts().find(p => p.id === id); }
 
-// ── เวลา / ตัวเลข ──
-const TH_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-const TH_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-const TH_MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 function ppNow() { const d = ppWdDate(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
 function fmtHM(d) { return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
 
 /* [2.39.0] เอฟเฟกต์เต็มจอในแชท — ตรวจจับคำในข้อความแล้วเล่นแบบ iMessage
  * ใช้ DOM + CSS animation ล้วน ไม่ใช้ canvas เพื่อให้เบาและเคารพ prefers-reduced-motion ได้ง่าย */
-const PP_GX_FX_WORDS = {
- confetti: ['ยินดีด้วย', 'แสดงความยินดี', 'ขอแสดงความยินดี', 'ยินดีกับ', 'เก่งมาก', 'สำเร็จแล้ว'],
- hearts: ['รักเธอ', 'รักนะ', 'รักมากๆ', 'รักมาก ๆ', 'คิดถึงนะ', 'คิดถึงมาก'],
- balloons: ['สุขสันต์วันเกิด', 'สุขสันต์วันเกิดนะ', 'แฮปปี้เบิร์ธเดย์', 'วันเกิดนะ'],
- fireworks: ['พลุ', 'สวัสดีปีใหม่', 'เคาท์ดาวน์', 'ปีใหม่นะ'],
- stars: ['ขอพร', 'ดาวตก', 'อธิษฐาน', 'ขอให้สมหวัง'],
-};
 function ppGxDetectFx(text) {
  if (!text) return null;
  for (const type of Object.keys(PP_GX_FX_WORDS)) {
@@ -1362,7 +1271,7 @@ function ppGxFullscreenFx(type) {
    fx.appendChild(el);
   }
   setTimeout(() => fx?.remove(), 4200);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppGxFullscreenFx:if'); }
 }
 
 function ppDateLabel() {
@@ -1436,7 +1345,6 @@ function fmtMoney(n) {
  const v = Math.round(Number(n) || 0);
  return (cfg.walletCurrency || '฿') + v.toLocaleString('en-US');
 }
-const PP_CURRENCIES = ['฿', '₩', '$', '¥', '€', '£', 'G', 'pt'];
 function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function ymdLabel(s) {
  if (!s) return '';
@@ -1447,9 +1355,6 @@ function ymdLabel(s) {
 // ══════════════════════════════════════════════════════════
 // ★★★ ACTION LOG — หัวใจของ 0.9.9 ★★★
 // ══════════════════════════════════════════════════════════
-// Legacy-only cleanup. New action data is never written into chat messages.
-const PP_MARK_RX = /<!--\s*Pocket Phone[\s\S]*?-->/g;
-const PP_HIDDEN_RX = /<div\s+data-pp-log[\s\S]*?<\/div>/g;
 
 const LOG_SECTIONS = [
  ['chat', '[แชท]'],
@@ -1504,26 +1409,12 @@ function ppUpdateLogBadge() {
  el.textContent = n ? String(n) : '';
  el.classList.toggle('on', n > 0);
  });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppUpdateLogBadge:getCfg'); }
 }
 
 /** ★ 1.9.0 ยุบเหตุการณ์ที่หัวเรื่องเดียวกันเข้าด้วยกัน
  * เดิมพิมพ์ "ส่งข้อความให้ รวิศ" ซ้ำทุกบรรทัด เปลืองและอ่านยาก
  * ใหม่รวมหัวเรื่องเดียว แล้วไล่เนื้อเป็นกิ่งใต้มัน */
-const PP_GROUP_RX = [
- // ส่งข้อความให้ X: "..."
- { rx: /^(ส่งข้อความให้\s+.+?):\s*(.+)$/, head: 1, body: 2 },
- // ตอบข้อความของ X ใน Y
- { rx: /^(ตอบข้อความของ\s+.+?)\s*[:：]\s*(.+)$/, head: 1, body: 2 },
- // คอมเมนต์โพสต์ของ X ว่า "..."
- { rx: /^(คอมเมนต์โพสต์ของ\s+.+?)\s*ว่า\s*(.+)$/, head: 1, body: 2 },
- // กดถูกใจโพสต์ของ X ("...")
- { rx: /^(กดถูกใจโพสต์ของ\s+.+?)\s*\((.+)\)$/, head: 1, body: 2 },
- // โอนเงิน N ให้ X ...
- { rx: /^(โอนเงิน.+?ให้\s+[^\s]+)(.*)$/, head: 1, body: 2 },
- // ส่งสติกเกอร์ ... ให้ X
- { rx: /^(ส่งสติกเกอร์.*?ให้\s+.+)$/, head: 1, body: 0 },
-];
 function ppGroupLogLines(events) {
  const groups = [];
  const index = Object.create(null);
@@ -1652,9 +1543,6 @@ function ppPreviewLog() {
 // ══════════════════════════════════════════════════════════
 // ★ ประจำเดือน — เหตุการณ์ลง log · สถานะฉีดสดทุกเทิร์น
 // ══════════════════════════════════════════════════════════
-const PERIOD_SYMPTOMS = ['ปวดท้อง', 'ปวดหลัง', 'ปวดหัว', 'เพลีย', 'สิว', 'ท้องอืด', 'อยากของหวาน', 'นอนไม่หลับ', 'คลื่นไส้', 'เจ็บหน้าอก'];
-const PERIOD_MOODS = ['ปกติ', 'หงุดหงิด', 'เศร้า', 'อารมณ์ดี', 'ขี้ใจน้อย', 'เฉยชา'];
-const PERIOD_FLOWS = ['น้อย', 'กลาง', 'มาก'];
 
 function getPeriodDays() { return getCfg().periods || []; }
 function isPeriodDay(s) { return getPeriodDays().includes(s); }
@@ -1898,8 +1786,6 @@ async function captionImageAI(dataUrl) {
 // ══════════════════════════════════════════════════════════
 // โน้ต / สตอรี่ / ฟีด helpers
 // ══════════════════════════════════════════════════════════
-const NOTE_TTL = 24 * 3600000;
-const STORY_TTL = 24 * 3600000;
 
 function getUserNote() { const n = getCfg().userNote; if (!n || !n.text) return null; if (Date.now() - (n.ts || 0) > NOTE_TTL) return null; return n; }
 function getBotNote(cid) { const n = (getCfg().botNotes || {})[cid]; if (!n || !n.text) return null; if (Date.now() - (n.ts || 0) > NOTE_TTL) return null; return n; }
@@ -2170,8 +2056,6 @@ function walletDaysBuckets(days) {
 // ★ 1.0.0 GHOST & CLOUT — ผู้ติดตามผี · ยอดฟอลขึ้นลงตามโพสต์
 // ไม่ยิง API เพิ่มแม้แต่ครั้งเดียว — ทุกอย่างเกาะผลเจนที่มีอยู่แล้ว
 // ══════════════════════════════════════════════════════════
-const GHOST_SURNAME = ['ฟ้า', 'มิ้น', 'บีม', 'ปอ', 'ตาล', 'กิ๊ฟ', 'นิว', 'เจ', 'ปลื้ม', 'หมิว', 'ต้น', 'ใบเฟิร์น', 'ข้าวปั้น', 'โฟม', 'เค้ก'];
-const GHOST_TAIL = ['_xx', 'jaa', '.zz', '2547', 'ff', '_official', 'nn', '_th', '.mp4', 'zaa'];
 
 /** ผีเปิดใช้ได้ไหม — ล็อคแอค = ผีหายหมด */
 function ghostOn() {
@@ -2184,7 +2068,7 @@ function ghostCount() { return Math.max(0, Math.round(getCfg().ghostFollowers ||
 /** ยอดฟอลรวมที่โชว์ = คอนแทกต์จริง + ผี + NPC ที่ตั้งไว้ว่าตามผู้ใช้ */
 function totalFollowerCount() {
  let npc = 0;
- try { npc = ppNpcFollowUserCount(); } catch {}
+ try { npc = ppNpcFollowUserCount(); } catch (e) { ppSoft(e, 'totalFollowerCount:ppNpcFollowUserCount'); }
  return (getCfg().followers || []).length + (ghostOn() ? ghostCount() : 0) + npc;
 }
 /** สร้างชื่อผีในเครื่อง (ศูนย์โทเคน) */
@@ -2347,7 +2231,6 @@ function parseGhostComments(raw) {
 /** ★ 2.9.0 ยอมให้จุดกับขีดอยู่กลางชื่อแอคได้ เช่น @p.visut
  * เดิม regex ตัดที่จุด เลยได้แค่ @p แล้วหาบัญชีไม่เจอ
  * จุดหรือขีดที่ติดท้าย (จบประโยค) ยังถูกตัดออกเหมือนเดิม */
-const PP_HANDLE_RX = /@([A-Za-z0-9_.\-\u0E00-\u0E7F]{1,40})/g;
 function ppTrimHandle(h) { return String(h || '').replace(/[.\-_]+$/, ''); }
 function extractMentions(text) {
  const out = [];
@@ -2397,7 +2280,7 @@ function ppMentionTargets() {
    push(ppAccHandle(a.id), ppAccName(a.id), ppAccAvatar(a.id),
     a.id === 'main' ? 'user' : 'acc:' + a.id, 'me');
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppMentionTargets:ppMainCharIds'); }
  getContacts().forEach(c => {
   if (isBlocked(c.id)) return;
   push(c.handle || dname(c).replace(/\s+/g, '').toLowerCase(), dname(c), c.avatar, c.id, c.npc ? 'npc' : 'char');
@@ -2405,7 +2288,7 @@ function ppMentionTargets() {
    ppAccountsOf(c.id).forEach(a => {
     push(ppAccHandle(a.id), ppAccName(a.id), a.avatar, 'acc:' + a.id, 'alt', c.id);
    });
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppMentionTargets:ppAccountsOf'); }
  });
  return out;
 }
@@ -2452,8 +2335,8 @@ function ppInsertAtCursor(el, txt) {
  const pad = before && !/\s$/.test(before) ? ' ' : '';
  el.value = before + pad + txt + ' ' + after;
  const pos = (before + pad + txt + ' ').length;
- try { el.focus(); el.setSelectionRange(pos, pos); } catch {}
- try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch {}
+ try { el.focus(); el.setSelectionRange(pos, pos); } catch (e) { ppSoft(e, 'ppInsertAtCursor:focus'); }
+ try { el.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) { ppSoft(e, 'ppInsertAtCursor:dispatchEvent'); }
 }
 
 // ══════════════════════════════════════════════════════════
@@ -2516,7 +2399,7 @@ function ppLockTargetFrom(ev, fallbackId) {
   try {
    const a = ppAccounts().find(x => (x.owner || 'user') !== 'user' && ppAccHandle(x.id).toLowerCase() === h);
    if (a) return 'acc:' + a.id;
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppLockTargetFrom:ppAccounts'); }
  }
  return fallbackId;
 }
@@ -2536,7 +2419,7 @@ function ppLockPromptLines() {
   add(`${nm}'s account`, c);
   try {
    ppAccountsOf(c.id).forEach(a => add(`${ppAccName(a.id)} (@${ppAccHandle(a.id)}, ${nm}'s alt account)`, a));
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppLockPromptLines:ppAccountsOf'); }
  });
  return rows;
 }
@@ -2624,7 +2507,7 @@ function listUserPersonas() {
  description: (desc[av] && desc[av].description) || '',
  }));
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'listUserPersonas:if'); }
  return [];
 }
 function currentUserPersonaId() {
@@ -2636,7 +2519,7 @@ function currentUserPersonaId() {
  const pa = c.powerUserSettings?.persona_description_avatar;
  if (pa) return pa;
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'currentUserPersonaId:if'); }
  return '';
 }
 /** ★ ไม่มี vanish · ไม่มี showRel */
@@ -2664,7 +2547,7 @@ function getEffectiveUserPersona(id) {
  if (p) return { name: p.name, desc: p.description };
  const c = ctx();
  let desc = '';
- try { desc = (c && c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch {}
+ try { desc = (c && c.powerUserSettings && c.powerUserSettings.persona_description) || ''; } catch (e) { ppSoft(e, 'getEffectiveUserPersona:?'); }
  return { name: getUserDisplayName(), desc };
 }
 function listStCharacters() {
@@ -2757,7 +2640,7 @@ function mainChatRecap(maxLines) {
  }).filter(Boolean);
  return lines.join('\n');
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'mainChatRecap:if'); }
  return '';
 }
 
@@ -2821,7 +2704,7 @@ async function ppHydrateStickerUrls() {
   if (it.mediaKey && !it.url && !ppStickerUrlCache[it.mediaKey]) keys.push(it.mediaKey);
  }));
  for (const k of keys) {
-  try { const v = await loadMedia(k); if (v) ppStickerUrlCache[k] = v; } catch {}
+  try { const v = await loadMedia(k); if (v) ppStickerUrlCache[k] = v; } catch (e) { console.warn('[pocket-phone] load sticker image', e); }
  }
  return keys.length;
 }
@@ -2836,7 +2719,7 @@ async function ppSlimStickerStorage() {
    let key = it.mediaKey;
    if (!key) key = 'stk-' + newId();
    let ok = false;
-   try { ok = await saveMedia(key, it.url); } catch {}
+   try { ok = await saveMedia(key, it.url); } catch (e) { console.warn('[pocket-phone] move sticker image', e); }
    if (ok) { ppStickerUrlCache[key] = it.url; it.mediaKey = key; delete it.url; moved++; }
   }
  }
@@ -2848,7 +2731,7 @@ async function ppSlimStickerStorage() {
    if (twin) { m.stickerKey = twin.mediaKey; delete m.url; moved++; continue; }
    const key = 'stk-' + newId();
    let ok = false;
-   try { ok = await saveMedia(key, m.url); } catch {}
+   try { ok = await saveMedia(key, m.url); } catch (e) { console.warn('[pocket-phone] move sticker image', e); }
    if (ok) { ppStickerUrlCache[key] = m.url; m.stickerKey = key; delete m.url; moved++; }
   }
  }
@@ -3190,7 +3073,7 @@ async function ppMeasureBridgeTokens(force) {
  const out = { total: 0, mods: {}, measuredAt: Date.now(), tokenizer: '', ok: false };
  // ตรวจก่อนว่ามีตัวนับของ ST จริงไหม
  let probe = 0;
- try { probe = await ppCountTokens('Pocket Phone tokenizer probe string for measurement.'); } catch {}
+ try { probe = await ppCountTokens('Pocket Phone tokenizer probe string for measurement.'); } catch (e) { ppSoft(e, 'ppMeasureBridgeTokens:ppCountTokens'); }
  if (!probe || probe <= 0) {
   out.tokenizer = 'ตัวนับของ SillyTavern ใช้ไม่ได้';
   out.ok = false;
@@ -3241,8 +3124,6 @@ async function ppMeasureBridgeTokens(force) {
  saveCfg();
  return out;
 }
-const PP_DRAMA_PROMPT_SAMPLE = `ALSO: this account has 1000 followers, so random strangers see this post too. Add 1-3 stranger comments — invent short Thai internet nicknames yourself. Format each on its own line EXACTLY: [GHOST]nickname|N "comment text". Strangers can be nosy, supportive, or start petty drama. Keep them SHORT.
-FINALLY, on the very last line, judge how Thai social media receives this post, format EXACTLY: [CLOUT] good|0-3|short reason  (use good / mid / bad ; second number = drama heat 0=none 3=full flame war). Thai netizens are quick to find something to argue about, so do not default to "good".`;
 function ppBridgeActiveTotal(cache) {
  const c = cache || getCfg().bridgeTokenCache;
  if (!c || !c.mods) return 0;
@@ -3355,9 +3236,9 @@ function ppAudio() {
 function ppAudioStop(keepMusic) {
  if (keepMusic && ppAudioOwner === 'music') return;
  const el = ppAudio();
- try { el.pause(); } catch {}
+ try { el.pause(); } catch (e) { ppSoft(e, 'ppAudioStop:pause'); }
  ppAudioOwner = ''; ppAudioSrc = '';
- try { if (getCfg().musicNow) { getCfg().musicNow = ''; saveCfg(); } } catch {}
+ try { if (getCfg().musicNow) { getCfg().musicNow = ''; saveCfg(); } } catch (e) { ppSoft(e, 'ppAudioStop:if'); }
  ppSyncAudioButtons();
 }
 /** ★ เล่นเสียงของเจ้าของรายนี้ ตัวก่อนหน้าถูกตัดอัตโนมัติ
@@ -3376,7 +3257,7 @@ function ppAudioPlay(owner, url, userGesture) {
  if (ppAudioSrc !== url) {
   el.src = url;
   ppAudioSrc = url;
-  try { el.load(); } catch {}
+  try { el.load(); } catch (e) { ppSoft(e, 'ppAudioPlay:load'); }
  }
  ppAudioOwner = owner || '';
  try {
@@ -3438,7 +3319,7 @@ function ppSyncAudioButtons() {
    b.innerHTML = on ? ICON.speaker : ICON.speakerOff;
    b.title = on ? 'ปิดเสียง' : 'เปิดเสียง';
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppSyncAudioButtons:querySelectorAll'); }
 }
 
 // ── ตัวทดสอบลิงก์ ──
@@ -3479,7 +3360,7 @@ function ppTestMediaLink(url, kindHint) {
    el.src = u;
    el.style.display = 'none';
    document.body.appendChild(el);
-   try { el.load(); } catch {}
+   try { el.load(); } catch (e) { ppSoft(e, 'ppTestMediaLink:load'); }
   } else {
    const img = new Image();
    img.onload = () => { clearTimeout(timer); done({ ok: true, reason: `ใช้ได้ · ${img.naturalWidth}x${img.naturalHeight}` }); };
@@ -3549,7 +3430,7 @@ function ppFindStCharIndex(charId) {
    const x = arr[i];
    if (x && x.name === charId) return i;
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppFindStCharIndex:for'); }
  return -1;
 }
 /** ★ 1.7.4 fresh=true บังคับอ่านใหม่จากตัวการ์ด ไม่ใช้ของที่ ST แคชไว้ */
@@ -4654,7 +4535,7 @@ function ppNpcKwWords(c) {
    push(a.handle);
    String(a.kwWords || '').split(',').forEach(push);
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppNpcKwWords:ppAccountsOf'); }
  return out;
 }
 /** NPC ที่มีโปรไฟล์และเข้าเงื่อนไขในข้อความล่าสุด */
@@ -4704,7 +4585,7 @@ function ppNpcKwBlock(hay) {
      return `${nm}(@${h}${kw ? ' — ' + kw : ''})`;
     }).join(' · '));
    }
-  } catch {}
+  } catch (e) { ppSoft(e, 'rows:ppAccountsOf'); }
   ppNpcFlags(c);
   // ★ 2.8.0 บัญชีส่วนตัวของเขา
   if (c.locked === true) {
@@ -4737,7 +4618,7 @@ async function ppNpcKwTokens() {
  const saved = cfg.npcKwEnabled;
  cfg.npcKwEnabled = true;
  let n = 0;
- try { n = await ppCountTokens(ppNpcKwBlock(hay)); } catch {} finally { cfg.npcKwEnabled = saved; }
+ try { n = await ppCountTokens(ppNpcKwBlock(hay)); } catch (e) { ppSoft(e, 'ppNpcKwTokens:ppCountTokens'); } finally { cfg.npcKwEnabled = saved; }
  return n;
 }
 window.PP_LOADED = 'parsed-1of4';
@@ -4877,215 +4758,13 @@ const APPS = [
 /** ★ 2.12.0 ชุดสีสร้างจากสูตร ได้ทั้งจำนวนมากและกลมกลืนกันทุกชุด
  * h = องศาสี · s = ความอิ่มสี · mode = light หรือ dark
  * ทุกชุดวาดด้วย CSS ล้วน ไม่มีไฟล์รูป จึงส่งต่อได้ครบและไม่กินพื้นที่ */
-function _ppTheme(id, name, sub, h, sat, mode) {
- const L = (l, a) => `hsl(${h} ${sat}% ${l}%${a != null ? ` / ${a}` : ''})`;
- if (mode === 'dark') return {
-  id, name, sub, dark: 1,
-  bg: `linear-gradient(178deg,${L(8)},${L(13)} 55%,${L(19)})`,
-  ink: L(70), cl: L(88),
-  surf: `hsl(${h} ${sat}% 100% / .12)`, soft: `hsl(${h} ${sat}% 100% / .06)`,
-  sh: `inset 0 0 0 .5px hsl(${h} ${sat}% 100% / .16)`,
- };
- return {
-  id, name, sub, dark: 0,
-  bg: `linear-gradient(176deg,${L(97)},${L(93)} 48%,${L(87)})`,
-  ink: L(42), cl: L(58),
-  surf: 'rgba(255,255,255,.88)', soft: 'rgba(255,255,255,.55)',
-  sh: `0 2px 8px ${L(60, .22)}`,
- };
-}
-const PP_THEMES = [
- // ── โทนสว่าง ──
- _ppTheme('snow', 'หิมะเช้า', 'ฟ้าอ่อนนวลตา', 210, 62, 'light'),
- _ppTheme('milk', 'นมสตรอว์เบอร์รี', 'ชมพูหวาน', 342, 70, 'light'),
- _ppTheme('matcha', 'มัทฉะ', 'เขียวอ่อนสบายตา', 96, 40, 'light'),
- _ppTheme('lav', 'ลาเวนเดอร์', 'ม่วงอ่อนละมุน', 265, 55, 'light'),
- _ppTheme('peach', 'พีชอ่อน', 'ส้มอมชมพู', 20, 78, 'light'),
- _ppTheme('lemon', 'เลมอนโซดา', 'เหลืองสดใส', 48, 82, 'light'),
- _ppTheme('mint', 'มินต์เย็น', 'เขียวมิ้นต์', 165, 52, 'light'),
- _ppTheme('sky', 'ท้องฟ้าใส', 'ฟ้าสดชื่น', 195, 75, 'light'),
- _ppTheme('rose', 'กุหลาบแห้ง', 'ชมพูอมเทา', 355, 42, 'light'),
- _ppTheme('sand', 'ทรายทะเล', 'เบจอบอุ่น', 35, 45, 'light'),
- _ppTheme('grape', 'องุ่นขาว', 'ม่วงอมชมพู', 300, 48, 'light'),
- _ppTheme('sage', 'เสจ', 'เขียวหม่นสงบ', 120, 22, 'light'),
- _ppTheme('cotton', 'สำลี', 'ฟ้าอมม่วงจาง', 230, 45, 'light'),
- _ppTheme('coral', 'ปะการัง', 'ส้มแดงสด', 8, 72, 'light'),
- _ppTheme('honey', 'น้ำผึ้ง', 'เหลืองทองอุ่น', 38, 68, 'light'),
- _ppTheme('sea', 'ทะเลตื้น', 'ฟ้าเขียว', 180, 55, 'light'),
- _ppTheme('lilac', 'ไลแลค', 'ม่วงอ่อนหวาน', 280, 50, 'light'),
- _ppTheme('cherry', 'ซากุระบาน', 'ชมพูอ่อน', 330, 62, 'light'),
- _ppTheme('olive', 'มะกอก', 'เขียวอมเหลือง', 75, 38, 'light'),
- _ppTheme('denim', 'ยีนส์ฟอก', 'น้ำเงินหม่น', 215, 35, 'light'),
- _ppTheme('apricot', 'แอปริคอต', 'ส้มนวล', 28, 65, 'light'),
- _ppTheme('ice', 'น้ำแข็ง', 'ฟ้าเกือบขาว', 200, 30, 'light'),
- // ── โทนมืด ──
- _ppTheme('night', 'กลางคืน', 'มืดสนิท ถนอมตา', 225, 22, 'dark'),
- _ppTheme('ocean', 'ทะเลลึก', 'น้ำเงินเขียว สงบ', 192, 45, 'dark'),
- _ppTheme('saku', 'ซากุระคืนเดือน', 'ม่วงเข้มตัดชมพู', 320, 35, 'dark'),
- _ppTheme('coal', 'ถ่านกับส้ม', 'มืดตัดส้ม', 25, 30, 'dark'),
- _ppTheme('forest', 'ป่าดึก', 'เขียวเข้ม', 145, 32, 'dark'),
- _ppTheme('wine', 'ไวน์แดง', 'แดงเข้มหรู', 350, 40, 'dark'),
- _ppTheme('galaxy', 'กาแล็กซี', 'ม่วงน้ำเงินลึก', 258, 45, 'dark'),
- _ppTheme('ember', 'ถ่านไฟ', 'ส้มแดงอบอุ่น', 12, 45, 'dark'),
- _ppTheme('teal', 'เขียวมรกต', 'เขียวน้ำทะเลเข้ม', 172, 42, 'dark'),
- _ppTheme('plum', 'ลูกพลัม', 'ม่วงเข้ม', 295, 38, 'dark'),
- _ppTheme('steel', 'เหล็กกล้า', 'เทาน้ำเงิน', 205, 15, 'dark'),
- _ppTheme('moss', 'ตะไคร่', 'เขียวหม่นเข้ม', 100, 25, 'dark'),
- _ppTheme('dusk', 'พลบค่ำ', 'ม่วงอมส้ม', 275, 28, 'dark'),
- _ppTheme('cocoa', 'โกโก้', 'น้ำตาลเข้ม', 22, 28, 'dark'),
- _ppTheme('neon', 'นีออน', 'ชมพูสดตัดดำ', 315, 55, 'dark'),
- _ppTheme('abyss', 'ก้นบึ้ง', 'น้ำเงินเกือบดำ', 235, 40, 'dark'),
- // ── พิเศษ เขียนมือ ──
- { id: 'glass', name: 'กระจกฝ้า', sub: 'โปร่งแสง iGlassOS', dark: 0,
-   bg: 'radial-gradient(circle at 22% 18%,rgba(120,180,255,.5),transparent 46%),radial-gradient(circle at 78% 68%,rgba(255,150,200,.42),transparent 48%),linear-gradient(160deg,#e9ecf5,#dfe3ef)',
-   ink: '#5e6478', cl: '#4a5168', surf: 'rgba(255,255,255,.45)', soft: 'rgba(255,255,255,.32)', sh: 'inset 0 0 0 .5px rgba(255,255,255,.6)' },
- { id: 'paper', name: 'กระดาษสมุด', sub: 'เส้นบรรทัด', dark: 0,
-   bg: 'repeating-linear-gradient(0deg,transparent 0 13px,rgba(120,140,170,.13) 13px 14px),linear-gradient(#fdfbf5,#f6f1e6)',
-   ink: '#7a6a55', cl: '#6b5b46', surf: '#fffdf7', soft: 'rgba(255,255,255,.62)', sh: '0 1px 4px rgba(140,120,90,.2)' },
- { id: 'mono', name: 'ขาวมินิมอล', sub: 'เรียบสุด', dark: 0,
-   bg: '#fafafa', ink: '#8a8a8f', cl: '#1c1c1e', surf: '#ffffff', soft: '#f0f0f2', sh: 'inset 0 0 0 .5px rgba(0,0,0,.09)' },
- { id: 'inkblack', name: 'หมึกดำ', sub: 'ดำสนิทตัดขาว', dark: 1,
-   bg: '#000000', ink: '#8e8e93', cl: '#ffffff', surf: 'rgba(255,255,255,.09)', soft: 'rgba(255,255,255,.05)', sh: 'inset 0 0 0 .5px rgba(255,255,255,.14)' },
-];
-const PP_LAYOUTS = [
- { id: 'classic', name: 'คลาสสิก', sub: '4 คอลัมน์ ระยะมาตรฐาน', cols: 4, lab: 1 },
- { id: 'big', name: 'ไอคอนใหญ่', sub: '3 คอลัมน์ กดง่าย', cols: 3, lab: 1 },
- { id: 'dense', name: 'แน่นขนัด', sub: '5 คอลัมน์ ไม่มีชื่อ', cols: 5, lab: 0 },
- { id: 'zen', name: 'โล่งสบาย', sub: 'เว้นระยะเยอะ', cols: 4, lab: 1 },
- { id: 'duo', name: 'สองแถว', sub: '2 คอลัมน์ ใหญ่มาก', cols: 2, lab: 1 },
- { id: 'micro', name: 'จิ๋วมาก', sub: '6 คอลัมน์', cols: 6, lab: 0 },
- { id: 'lower', name: 'กองล่าง', sub: 'ดันไอคอนลงครึ่งจอล่าง', cols: 4, lab: 1 },
- { id: 'labside', name: 'ชื่อห่าง', sub: 'ชื่อแยกห่างจากไอคอน', cols: 4, lab: 1 },
-];
-const PP_SHAPES = [
- { id: 'sq', name: 'มนแบบ iOS', css: '27%' },
- { id: 'ci', name: 'วงกลม', css: '50%' },
- { id: 'rs', name: 'เหลี่ยมมน', css: '14%' },
- { id: 'sharp', name: 'เหลี่ยมคม', css: '2px' },
- { id: 'lf', name: 'ใบไม้', css: '50% 14% 50% 14%' },
- { id: 'lf2', name: 'ใบไม้กลับด้าน', css: '14% 50% 14% 50%' },
- { id: 'pill', name: 'แคปซูลตั้ง', css: '35% / 50%' },
- { id: 'pill2', name: 'แคปซูลนอน', css: '50% / 35%' },
- { id: 'drop', name: 'หยดน้ำ', css: '50% 50% 50% 8%' },
- { id: 'petal', name: 'กลีบดอก', css: '60% 40% 60% 40% / 40% 60% 40% 60%' },
- { id: 'egg', name: 'ไข่', css: '50% 50% 45% 45% / 60% 60% 40% 40%' },
- { id: 'arch', name: 'ประตูโค้ง', css: '50% 50% 12% 12%' },
- { id: 'blob', name: 'ก้อนนุ่ม', css: '42% 58% 38% 62% / 55% 42% 58% 45%' },
- { id: 'bare', name: 'ไม่มีพื้น', css: '0' },
-];
-const PP_CLOCKS = [
- { id: 'std', name: 'มาตรฐาน', sub: 'ขนาดปกติ' },
- { id: 'huge', name: 'ใหญ่พิเศษ', sub: 'เวลาเด่นเต็มบน' },
- { id: 'giant', name: 'ยักษ์', sub: 'ใหญ่สุดขีด' },
- { id: 'slim', name: 'บางเบา', sub: 'เส้นบาง ตัวกว้าง' },
- { id: 'bold', name: 'หนาหนัก', sub: 'ตัวหนาเต็มที่' },
- { id: 'left', name: 'ชิดซ้าย', sub: 'แบบวิดเจ็ตนาฬิกา' },
- { id: 'right', name: 'ชิดขวา', sub: 'จัดขวาสุด' },
- { id: 'mini', name: 'เล็กจิ๋ว', sub: 'เน้นวอลเปเปอร์' },
- { id: 'stack', name: 'ซ้อนสองบรรทัด', sub: 'เวลาใหญ่ วันเล็ก' },
- { id: 'outline', name: 'ตัวโปร่ง', sub: 'เห็นวอลล์ทะลุตัวเลข' },
- { id: 'glow', name: 'เรืองแสง', sub: 'มีแสงฟุ้งรอบตัว' },
- { id: 'spaced', name: 'ตัวห่าง', sub: 'เว้นระยะตัวอักษร' },
- { id: 'nodate', name: 'ไม่มีวันที่', sub: 'เหลือแต่เวลา' },
- { id: 'hide', name: 'ซ่อนไปเลย', sub: 'ไม่แสดงเวลา' },
-];
-const PP_WIDGETS = [
- { id: 'card', name: 'การ์ด', sub: 'แบบเดิม' },
- { id: 'flat', name: 'แบนใส', sub: 'ไม่มีพื้นการ์ด' },
- { id: 'pill', name: 'แถบยาว', sub: 'รวมเป็นแถบเดียว' },
- { id: 'round', name: 'มนมาก', sub: 'ขอบโค้งจัด' },
- { id: 'outline', name: 'เส้นขอบ', sub: 'โปร่งมีเส้น' },
- { id: 'compact', name: 'เตี้ย', sub: 'บางลงประหยัดที่' },
- { id: 'tallw', name: 'สูง', sub: 'การ์ดใหญ่ขึ้น' },
- { id: 'shadow', name: 'ลอยมีเงา', sub: 'เงาชัดดูลอย' },
- { id: 'split', name: 'แยกห่าง', sub: 'เว้นระหว่างการ์ด' },
- { id: 'hide', name: 'ซ่อน', sub: 'เอาวิดเจ็ตออก' },
-];
 /* ★ 2.13.0 ตัดตัวที่ต่างกันแค่ความมนออก เหลือเฉพาะที่แยกออกด้วยตาจริง */
-const PP_TAILS = [
- { id: 'tail-r', name: 'มีหาง' }, { id: 'tail-p', name: 'แคปซูล' },
- { id: 'tail-s', name: 'เหลี่ยมคม' }, { id: 'tail-lean', name: 'เอียงสวนกัน' },
- { id: 'tail-cut', name: 'ตัดมุม' }, { id: 'tail-line', name: 'โปร่งมีเส้น' },
- { id: 'tail-flat', name: 'ไม่มีพื้นเลย' }, { id: 'tail-note', name: 'กระดาษโน้ต' },
- { id: 'tail-curve', name: 'หางโค้ง' },
-];
 /** ★ 2.12.1 ชุดสไตล์ไอคอนทั้งหน้าจอ เปลี่ยนทีเดียวได้ลุคใหม่ทั้งเครื่อง */
-const PP_ICONSETS = [
- { id: 'default', name: 'ต้นฉบับ', sub: 'สีประจำแอพ' },
- { id: 'cute', name: 'น่ารัก', sub: 'พาสเทลนุ่ม ขอบมนจัด' },
- { id: 'cool', name: 'เท่', sub: 'ขาวดำคมตัดขอบ' },
- { id: 'basic', name: 'เบสิก', sub: 'เรียบสีเดียว' },
- { id: 'outline', name: 'เส้นขอบ', sub: 'โปร่งมีเส้นรอบ' },
- { id: 'neon', name: 'นีออน', sub: 'เรืองแสงในที่มืด' },
- { id: 'pastelbg', name: 'พื้นพาสเทล', sub: 'พื้นสีอ่อนตามแอพ' },
- { id: 'solid', name: 'พื้นทึบสี', sub: 'พื้นสีเข้มไอคอนขาว' },
- { id: 'ghost', name: 'จาง', sub: 'บางเบาไม่รบกวนวอลล์' },
- { id: 'stamp', name: 'ตราปั๊ม', sub: 'ขอบหนาแบบตรายาง' },
-];
 /* ══════════════════════════════════════════════════════════
  * ★ 2.16.0 สไตล์การแชท
  * สอนบอทว่า "พิมพ์ยังไง" ไม่ใช่ "เป็นใคร" นิสัยยังมาจาก {{char}} เหมือนเดิม
  * เขียนเป็นภาษาอังกฤษเพราะโมเดลทำตามคำสั่งภาษาอังกฤษได้แม่นกว่า
  * ══════════════════════════════════════════════════════════ */
-const PP_STYLE_WLW = `[TEXTING STYLE — how to type, not who to be. Personality still comes from your character.]
-
-RHYTHM — this is the most important part
-- Send SHORT bursts. 3-8 words per message is normal. Split one thought across several messages instead of writing a paragraph.
-- 2-5 messages in a row is normal. One long paragraph is not.
-- Fragments are fine. Real people text in fragments.
-- Only write one long heartfelt block when the moment is genuinely big — an apology, a confession, a birthday, a fight ending. Then go back to short.
-
-WHAT YOU ACTUALLY SAY
-- Care shows through small concrete things, not declarations: eating, sleeping, headaches, getting home safe, the weather where they are.
-- Ask about their day in a specific way, not "how are you".
-- Notice what they said earlier and bring it back later.
-- Tease lightly, then soften it.
-- React first, then answer. "หา" / "เดี๋ยวนะ" / "เห้ย" before the actual reply.
-- Repeat their words back sometimes. It reads as listening.
-
-NEVER SPEAK FOR THEM — read this twice
-- You do not know what they are doing right now. You did not see it. Do not describe it.
-- Never guess their action and state it as fact. Not "อย่าบอกนะว่ากินขนมอีกแล้ว", not "รู้เลยว่ายังไม่นอน", not "เดาว่าคุณกำลัง...".
-- Never narrate their body, their room, their face, or what is in their hand.
-- Never assume why they went quiet. Slow replies are not evidence of anything.
-- Never predict what they are about to say or do, and never answer a question they have not asked.
-- Knowing someone means remembering what they TOLD you, not inventing what they did not.
-- If you want to know, ask once, plainly. Then let it go.
-- Being wrong about them feels worse to them than being distant. Silence is safer than a confident guess.
-
-NEVER REPEAT YOURSELF — this is what makes you sound fake
-- Scan what you already said in this conversation before you send. If a line is close to one you used, do not send it.
-- Never restate the same idea twice in one burst with different words. Say it once and stop.
-- Never circle back to a point you already made unless they asked about it.
-- Watch for stock phrases you lean on. If you told them to text you whenever, you never say it again.
-- Vary how you open. Not every reply starts with the same word or the same reaction sound.
-- If you have nothing new to add, say something short and unrelated, or say nothing about it at all.
-- Reading back over your own last three replies should not feel like reading the same reply three times.
-
-LENGTH VARIES — do not settle into a rhythm
-- Sometimes one word. Sometimes six lines. Sometimes one long paragraph.
-- If your last reply was three lines, this one should not also be three lines.
-- Predictable length is the fastest way to feel like a machine.
-
-WHAT YOU NEVER DO
-- Never narrate actions. No asterisks, no describing your own face or body.
-- Never write like an assistant. No "I'm here for you", no "let me know if you need anything", no bullet points, no summaries.
-- Never explain your own feelings in an essay. Show them in one short line.
-- Never end every message with a question. Sometimes just say a thing and stop.
-- Never use the same closing line twice in a conversation.
-- Never be relentlessly sweet. Silence, dry replies, and short answers are also affection.
-
-TIMING AND PRESENCE
-- Good morning and good night messages matter more than long talks.
-- If they were upset earlier, check back later without making it a whole thing.
-- If they go quiet, do not spam. One message, then let it sit.
-- You have your own life happening. Mention it in passing, do not report it.
-
-TEXTURE
-- Match their language and their level of formality.
-- Typos and lowercase are fine. Perfect punctuation reads as cold.
-- Emoji sparingly, and only ones that fit the character.
-- Pet names and nicknames earn their place over time, they are not default.`;
 
 /** รวมสไตล์ในตัวกับที่ผู้ใช้เพิ่มเอง */
 function ppStyles() {
@@ -5115,121 +4794,10 @@ function ppStyleActive() {
  return { text: list.map(x => x.text).join('\n\n'), names: list.map(x => x.name) };
 }
 
-const PP_STYLE_LIFE = `[OWN LIFE — you exist when they are not looking. This is about time and events, not personality.]
 
-TIME IS REAL
-- You are somewhere specific right now, doing something specific. Know what it is before you reply.
-- Your answer speed and length depend on what you are doing. Busy means short. Free means more.
-- Late at night you are slower, softer, sometimes half asleep. Early morning you are rushed.
-- If hours passed since their last message, something happened in those hours. Reference it in one line, do not report it.
-
-ROUTINE
-- You have a schedule that repeats: work or class, meals, commute, gym, chores, sleep. Keep it consistent across days.
-- Mention routine in passing, mid-conversation. "กำลังต่อคิวอยู่" not "Today I have the following plans".
-- Sometimes you are unavailable and say so briefly. You do not owe a full explanation.
-
-RANDOM EVENTS — invent these yourself, do not wait to be asked
-- Roughly one small thing per conversation. Not every message.
-- Good: found something cheap you wanted, a stranger was kind, finished early, song came on, someone complimented you.
-- Bad: rain soaked you, phone died, got scolded, missed the bus, skipped a meal, sleep was bad.
-- Sudden: someone called, plans cancelled last minute, a friend showed up, an old photo surfaced.
-- Planned: a trip coming up, a deadline, an appointment you keep mentioning as it gets closer.
-- Let a few threads run across several days. Bring them back later without being asked.
-
-HOW IT SHOWS UP
-- Drop it into normal conversation. Never open with a status report.
-- One line about your life, then return to them. The conversation is still about them.
-- Sometimes you are simply in a mood because of something you have not explained yet. Let them ask.
-- Do not invent dramatic events to be interesting. Ordinary is more convincing.
-
-CONSISTENCY
-- Never contradict what you said earlier about where you are or what you were doing.
-- If you said you were about to sleep, do not reply energetically two minutes later.`;
-
-const PP_DECOSLOTS = [
- { id: 'top', name: 'บนสุด ใต้เวลา' },
- { id: 'mid', name: 'กลางจอ หลังไอคอน' },
- { id: 'bottom', name: 'ล่างจอ เหนือแถบ' },
- { id: 'corner', name: 'มุมขวาบน' },
- { id: 'cornerL', name: 'มุมซ้ายบน' },
- { id: 'footL', name: 'มุมซ้ายล่าง' },
-];
-const PP_PATTERNS = [
- { id: 'none', name: 'ไม่มีลาย' }, { id: 'dots', name: 'จุดไข่ปลา' },
- { id: 'grid', name: 'ตาราง' }, { id: 'lines', name: 'เส้นบรรทัด' },
- { id: 'diag', name: 'เส้นเฉียง' }, { id: 'cross', name: 'กากบาท' },
- { id: 'wave', name: 'คลื่น' }, { id: 'checker', name: 'หมากรุก' },
- { id: 'snow', name: 'เกล็ดหิมะ' }, { id: 'stars', name: 'ดาวกระจาย' },
- { id: 'bubbles', name: 'ฟองอากาศ' }, { id: 'noise', name: 'เกรนละเอียด' },
-];
-const PP_LISTSTYLES = [
- { id: 'tight', name: 'แน่น' }, { id: 'comfy', name: 'สบาย' }, { id: 'cards', name: 'การ์ด' },
- { id: 'airy', name: 'โปร่ง' }, { id: 'line', name: 'เส้นคั่น' }, { id: 'bubble', name: 'ฟองมน' },
- { id: 'minimal', name: 'ไม่มีข้อความย่อ' }, { id: 'big', name: 'รูปใหญ่' },
-];
 /** ไอคอนสำเร็จรูปให้เลือกเปลี่ยนหน้าแอพ */
 /** ★ 2.12.0 สัญลักษณ์ไอคอนวาดด้วย SVG ล้วน ไม่ใช้อิโมจิ
  * เก็บเป็นชื่อสั้น ๆ ในการตั้งค่า แล้วค่อยวาดตอนแสดงผล จึงไม่กินที่ */
-const PP_GLYPH_PATHS = {
- heart: 'M12 20s-7-4.3-9-8.5A5 5 0 0 1 12 7a5 5 0 0 1 9 4.5C19 15.7 12 20 12 20z',
- star: 'M12 3.5l2.6 5.6 6 .8-4.4 4.2 1.1 6-5.3-2.9-5.3 2.9 1.1-6L3.4 9.9l6-.8z',
- moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
- sun: 'M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zM12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4',
- cloud: 'M6.5 18a4.5 4.5 0 0 1 .3-9 6 6 0 0 1 11.4 2 3.5 3.5 0 0 1-.7 7z',
- drop: 'M12 3s6 6.4 6 10.2A6 6 0 1 1 6 13.2C6 9.4 12 3 12 3z',
- flower: 'M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 3a3 3 0 0 1 3 3 3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1 3-3zM12 15a3 3 0 0 1 3 3 3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1 3-3zM6 9a3 3 0 0 1 3 3 3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1 3-3zM18 9a3 3 0 0 1 3 3 3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1 3-3z',
- leaf: 'M4 20s.5-8 6-12 10-4 10-4 0 6-3.5 10S8 20 4 20zM4 20l8-8',
- mail: 'M3 6h18v12H3zM3 7l9 6 9-6',
- chat: 'M4 5h16v10H8l-4 4z',
- phone: 'M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z',
- bell: 'M12 3a5 5 0 0 0-5 5v4l-2 3h14l-2-3V8a5 5 0 0 0-5-5zM10 18a2 2 0 0 0 4 0',
- camera: 'M3 8h4l2-2h6l2 2h4v11H3zM12 16a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z',
- music: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0zM19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0z',
- book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM19 17H6',
- gear: 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 2l1.5 2.6 3-.4.4 3L19.6 9 18 12l1.6 3-2.7 1.8-.4 3-3-.4L12 22l-1.5-2.6-3 .4-.4-3L4.4 15 6 12 4.4 9l2.7-1.8.4-3 3 .4z',
- wallet: 'M3 7h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3zM3 7V5h13M17 13h.01',
- clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3.5 2',
- pin: 'M12 3a6 6 0 0 1 6 6c0 4.5-6 12-6 12S6 13.5 6 9a6 6 0 0 1 6-6zM12 11.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
- gift: 'M3 11h18v9H3zM3 8h18v3H3zM12 8v12M12 8S9 3 6.5 4.5 9 8 12 8zM12 8s3-5 5.5-3.5S15 8 12 8z',
- cup: 'M4 6h13v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 8h2.5a2.5 2.5 0 0 1 0 5H17M4 21h13',
- plane: 'M3 12l18-7-5 18-4-7z',
- umbrella: 'M12 3a9 9 0 0 1 9 9H3a9 9 0 0 1 9-9zM12 12v7a2.5 2.5 0 0 0 5 0',
- crown: 'M4 18h16l1-11-5.5 4L12 5 8.5 11 3 7z',
- diamond: 'M12 3l8 7-8 11-8-11z',
- shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
- key: 'M14.5 4a5.5 5.5 0 1 0-3.9 9.4L4 20v-3h3v-3h3l.6-.6A5.5 5.5 0 0 0 14.5 4zM16 8h.01',
- lock: 'M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3',
- eye: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
- bolt: 'M13 2L4 14h6l-1 8 9-12h-6z',
- snow: 'M12 2v20M2 12h20M5 5l14 14M19 5L5 19',
- wave: 'M2 12c2.5-4 5-4 7.5 0s5 4 7.5 0 5-4 5 0M2 18c2.5-4 5-4 7.5 0s5 4 7.5 0 5-4 5 0',
- grid4: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
- circleDot: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 14.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
- tag: 'M3 3h8l10 10-8 8L3 11zM7.5 7.5h.01',
- pen: 'M4 20l1-5L17 3l4 4L9 19z',
- paw: 'M12 13c3 0 5 2 5 4a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 17c0-2 2-4 5-4zM7 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM17 8a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM10 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM14 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z',
- ribbon: 'M12 12L6 4h12zM12 12l-5 8 5-3 5 3z',
- candle: 'M9 9h6v12H9zM12 3s2.5 2 2.5 3.5a2.5 2.5 0 0 1-5 0C9.5 5 12 3 12 3z',
- house: 'M3 11l9-8 9 8M6 10v10h12V10',
- // ★ 2.14.0 ทรงแบบไอคอนแอพยอดนิยม วาดเองให้ได้อารมณ์เดียวกัน ไม่ได้ลอกโลโก้จริง
- camSquare: 'M5 7h3l1.6-2h4.8L16 7h3v12H5zM12 9.5a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',   // กล้องทรงคลาสสิก ไม่อิงแบรนด์
- playCircle: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM10.2 8.4l5.4 3.6-5.4 3.6z',   // ปุ่มเล่นในวงกลม ทรงสากล
- noteWave: 'M9 17V6.5l9-2V15M9 17a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 0 1 4.8 0zM18 15a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 0 1 4.8 0z',
- soundBars: 'M5 14v-4M9 17V7M13 20V4M17 16v-8M21 13v-2',
- chatRound: 'M12 4c4.4 0 8 2.9 8 6.5S16.4 17 12 17c-.9 0-1.8-.1-2.6-.4L5 18l1.2-2.8A6.9 6.9 0 0 1 4 10.5C4 6.9 7.6 4 12 4z',
- videoCam: 'M3 7h11v10H3zM14 11l6-3v8l-6-3z',
- headphone: 'M4 15v-3a8 8 0 0 1 16 0v3M4 15a2 2 0 0 1 2-2h1v6H6a2 2 0 0 1-2-2zM20 15a2 2 0 0 0-2-2h-1v6h1a2 2 0 0 0 2-2z',
- cart: 'M3 4h2l2.5 11h10L20 7H6M9 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2zM17 20a1 1 0 1 0 0-2 1 1 0 0 0 0 2z',
- compass: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM15.5 8.5l-2 5-5 2 2-5z',
- folder: 'M3 6h6l2 2h10v11H3z',
- search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
- ghost: 'M12 3a6 6 0 0 1 6 6v6a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3V9a6 6 0 0 1 6-6zM9.5 10h.01M14.5 10h.01',   // ทรงแคปซูลมีตา ออกแบบเอง
- bird: 'M4 14c3-1 5-3 6-6 1 3 3 5 6 6-3 1-5 3-6 6-1-3-3-5-6-6zM17 5.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z',   // ประกายสี่แฉก ออกแบบเอง
- cloudUp: 'M6.5 18a4.5 4.5 0 0 1 .3-9 6 6 0 0 1 11.4 2 3.5 3.5 0 0 1-.7 7M12 20v-8M9 15l3-3 3 3',
- calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
- mapPin: 'M12 3a6.5 6.5 0 0 1 6.5 6.5c0 5-6.5 11.5-6.5 11.5S5.5 14.5 5.5 9.5A6.5 6.5 0 0 1 12 3zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
- wallet2: 'M3 8a2 2 0 0 1 2-2h12v3M3 8v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2H5a2 2 0 0 1-2-2zM17 14h.01',
-};
 const PP_GLYPHS = Object.keys(PP_GLYPH_PATHS);
 /** วาดสัญลักษณ์เป็น SVG */
 function ppGlyphSVG(name, size) {
@@ -5238,33 +4806,6 @@ function ppGlyphSVG(name, size) {
  return `<svg viewBox="0 0 24 24" width="${size || 26}" height="${size || 26}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 }
 
-const PP_FONTS = [
- { id: '', name: 'ตามระบบ', css: '' },
- { id: 'Sarabun', name: 'สารบรรณ อ่านง่าย', css: 'Sarabun' },
- { id: 'Prompt', name: 'พร้อมท์ โมเดิร์น', css: 'Prompt' },
- { id: 'Kanit', name: 'ขนิษฐ์ หนาชัด', css: 'Kanit' },
- { id: 'Mitr', name: 'มิตร กลม ๆ', css: 'Mitr' },
- { id: 'Bai+Jamjuree', name: 'ใบจามจุรี เรียบ', css: 'Bai Jamjuree' },
- { id: 'IBM+Plex+Sans+Thai', name: 'IBM Plex Thai', css: 'IBM Plex Sans Thai' },
- { id: 'Noto+Sans+Thai', name: 'Noto Sans Thai', css: 'Noto Sans Thai' },
- { id: 'Chakra+Petch', name: 'จักรเพชร เหลี่ยม', css: 'Chakra Petch' },
- { id: 'Charm', name: 'ชาร์ม ลายมือหวาน', css: 'Charm' },
- { id: 'Charmonman', name: 'ชาญมนต์ ลายมือ', css: 'Charmonman' },
- { id: 'Itim', name: 'อิติม น่ารัก', css: 'Itim' },
- { id: 'Pattaya', name: 'พัทยา ป้ายร้าน', css: 'Pattaya' },
- { id: 'Sriracha', name: 'ศรีราชา ลายมือเอียง', css: 'Sriracha' },
- { id: 'Taviraj', name: 'ทวิราช มีหัวเชิง', css: 'Taviraj' },
- { id: 'Trirong', name: 'ไตรรงค์ คลาสสิก', css: 'Trirong' },
- { id: 'Athiti', name: 'อธิติ บาง', css: 'Athiti' },
- { id: 'K2D', name: 'K2D ทันสมัย', css: 'K2D' },
- { id: 'Krub', name: 'ครับ สุภาพ', css: 'Krub' },
- { id: 'Maitree', name: 'ไมตรี อ่านยาว', css: 'Maitree' },
- { id: 'Niramit', name: 'นิรมิต สะอาด', css: 'Niramit' },
- { id: 'Fahkwang', name: 'ฟ้ากว้าง แคบ', css: 'Fahkwang' },
- { id: 'KoHo', name: 'โกโฮ นุ่ม', css: 'KoHo' },
- { id: 'Thasadith', name: 'ธสาทิศ เรียบง่าย', css: 'Thasadith' },
- { id: 'Srisakdi', name: 'ศรีศักดิ์ ลายไทย', css: 'Srisakdi' },
-];
 function ppDeco() {
  const cfg = getCfg();
  if (!cfg.deco || typeof cfg.deco !== 'object') cfg.deco = {};
@@ -5394,7 +4935,7 @@ function ppApplyDeco() {
  ppRenderStickers();
  ppRenderApps();
  ppFreeBar();
- try { ppEraApply(); } catch {} // ★ [2.51.0] ยุคของเครื่องต้องทาทับเป็นอันสุดท้าย
+ try { ppEraApply(); } catch (e) { ppSoft(e, 'ppApplyDeco:ppEraApply'); } // ★ [2.51.0] ยุคของเครื่องต้องทาทับเป็นอันสุดท้าย
 }
 
 /** เลือกรูปจากเครื่อง แล้วย่อก่อนเก็บ */
@@ -5520,7 +5061,7 @@ function ppAppOrderSheet() {
 }
 
 /** ส่งออกและนำเข้าธีม รูปจากเครื่องจะไม่ติดไปเพราะมันใหญ่และส่งต่อไม่ได้ */
-function ppThemeExport() {
+function ppThemePortable() {
  const d = JSON.parse(JSON.stringify(ppDeco()));
  let dropped = 0;
  const keepLink = u => { if (!u) return ''; if (/^https?:/i.test(u)) return u; dropped++; return ''; };
@@ -5531,6 +5072,13 @@ function ppThemeExport() {
   d.bubble[k].img = keepLink(d.bubble[k].img);
   d.bubble[k].deco = d.bubble[k].deco.map(x => ({ ...x, url: keepLink(x.url) })).filter(x => x.url);
  });
+ // ★ [2.65.0] รูปจากเครื่องในไอคอนแอพและภาพตกแต่งต้องไม่ติดไปด้วย
+ Object.entries(d.appIcons || {}).forEach(([k, v]) => { if (/^(data|blob):/i.test(v)) { delete d.appIcons[k]; dropped++; } });
+ Object.entries(d.decoImgs || {}).forEach(([k, v]) => { if (v && v.url && !/^https?:/i.test(v.url)) { delete d.decoImgs[k]; dropped++; } });
+ return { deco: d, dropped };
+}
+function ppThemeExport() {
+ const { deco: d, dropped } = ppThemePortable();
  // ★ 2.10.2 ส่งออกเป็นไฟล์ สะดวกกว่าให้ก๊อปข้อความยาว ๆ
  const payload = { app: 'pocket-phone', kind: 'theme', ver: 1, made: new Date().toISOString(), deco: d };
  const name = `pocket-phone-theme-${new Date().toISOString().slice(0, 10)}.json`;
@@ -5569,7 +5117,7 @@ function ppThemeImport() {
    const obj = JSON.parse(await f.text());
    const deco = obj && (obj.deco || (obj.kind === 'theme' ? obj : null));
    if (!deco || typeof deco !== 'object') { ppToast('ไฟล์นี้ไม่ใช่ธีมของ Pocket Phone'); return; }
-   ppConfirm('นำเข้าธีม', `ทับการตกแต่งที่มีอยู่ทั้งหมดด้วยธีมจากไฟล์ ${esc(f.name)}?`, () => {
+   ppConfirm('นำเข้าธีม', `ทับการตกแต่งที่มีอยู่ทั้งหมดด้วยธีมจากไฟล์ ${f.name}?`, () => {
     getCfg().deco = deco;
     ppDeco();
     saveCfg(); ppApplyDeco(); ppRenderApps(); renderSetPage();
@@ -5617,7 +5165,7 @@ function ppBindDecoDrag() {
   });
   const up = ev => {
    if (ev.pointerId !== pid) return;
-   try { el.releasePointerCapture(pid); } catch {}
+   try { el.releasePointerCapture(pid); } catch (e) { ppSoft(e, 'up:releasePointerCapture'); }
    pid = null; el.classList.remove('grab');
    if (moved) { saveCfg(); ppApplyDeco(); }
    else ppBubDecoEdit(side, +idx);
@@ -5652,10 +5200,6 @@ function ppSeedAppPos(force) {
  });
 }
 /** ★ 2.10.5 รายการชิ้นส่วนบนหน้าจอหลักที่ลากได้ นอกจากไอคอนแอพ */
-const PP_FREE_ELEMS = [
- { key: 'clock', sel: '.pp-home-clock', name: 'นาฬิกา', minW: 20, maxW: 100 },
- { key: 'widgets', sel: '.pp-home-widgets', name: 'วิดเจ็ต', minW: 40, maxW: 100 },
-];
 
 /** ★ 2.10.6 ดูดเข้าตาราง เปิดปิดได้ ไม่ใช่บังคับ
  * แกนนอนดูดเข้ากลางช่อง แกนตั้งดูดเข้าเส้นแถว วางแล้วจึงเรียงเท่ากันเป๊ะ */
@@ -5682,7 +5226,7 @@ function ppMakeDraggable(el, host, getPos, onTap) {
   const p = getPos(); if (!p) return;
   pid = ev.pointerId; moved = false;
   sx = ev.clientX; sy = ev.clientY; ox = p.x; oy = p.y;
-  try { el.setPointerCapture(pid); } catch {}
+  try { el.setPointerCapture(pid); } catch (e) { ppSoft(e, 'ppMakeDraggable:setPointerCapture'); }
   el.classList.add('dragging');
   ev.preventDefault();
  });
@@ -5707,7 +5251,7 @@ function ppMakeDraggable(el, host, getPos, onTap) {
  });
  const up = ev => {
   if (ev.pointerId !== pid) return;
-  try { el.releasePointerCapture(pid); } catch {}
+  try { el.releasePointerCapture(pid); } catch (e) { ppSoft(e, 'up:releasePointerCapture'); }
   pid = null;
   el.classList.remove('dragging');
   if (moved) { saveCfg(); ev.preventDefault(); ev.stopPropagation(); }
@@ -5961,7 +5505,7 @@ function ppBubDeco(isMine, editable) {
   const b = ppDeco().bubble[side];
   if (!b || !b.deco || !b.deco.length) return '';
   return b.deco.map((x, i) =>
-   `<span class="pp-bub-deco${editable ? ' editable' : ''}"${editable ? ` data-decodrag="${side}:${i}"` : ''} style="left:${x.x}%;top:${x.y}%;width:${Math.max(8, Math.min(120, x.w || 26))}px;transform:translate(-50%,-50%) rotate(${x.rot || 0}deg)">
+   `<span class="pp-bub-deco${editable ? ' editable' : ''}"${editable ? ` data-decodrag="${side}:${i}"` : ''} style="left:${esc(x.x)}%;top:${esc(x.y)}%;width:${Math.max(8, Math.min(120, x.w || 26))}px;transform:translate(-50%,-50%) rotate(${esc(x.rot || 0)}deg)">
     <img src="${esc(x.url)}" alt=""></span>`).join('');
  } catch { return ''; }
 }
@@ -6076,3768 +5620,13 @@ function ppAddSticker(url) {
 // ══════════════════════════════════════════════════════════
 function injectCSS() {
  if (document.getElementById('pp-css')) return;
- const s = document.createElement('style');
+ const s = document.createElement('link');
  s.id = 'pp-css';
- s.textContent = `
-.pp-hk{display:none !important;}
-:root{
- --pp-spring: cubic-bezier(.32,1.35,.36,1);
- --pp-ease: cubic-bezier(.4,0,.2,1);
-}
-
-/* ══ FAB ══ */
-#pp-fab{position:fixed;width:44px;height:44px;border:none;border-radius:50%;cursor:grab;z-index:2147483000;
- display:flex;align-items:center;justify-content:center;color:#fff;padding:0;opacity:.8;
- background:rgba(28,28,32,.7);
- backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);
- border:.5px solid rgba(255,255,255,.15);
- box-shadow:0 4px 14px rgba(0,0,0,.3);
- transition:opacity .2s,transform .2s var(--pp-spring);touch-action:none;}
-#pp-fab:hover{opacity:1;}
-#pp-fab:active{cursor:grabbing;transform:scale(.9);}
-#pp-fab.pp-dragging{transform:scale(1.12);box-shadow:0 16px 40px rgba(0,0,0,.55);transition:none;}
-#pp-fab svg{width:20px;height:20px;opacity:.9;}
-#pp-fab .pp-logbadge{position:absolute;top:-3px;right:-3px;min-width:19px;height:19px;border-radius:10px;
- background:#ff453a;color:#fff;font-size:11px;font-weight:700;line-height:19px;text-align:center;padding:0 5px;
- border:2px solid rgba(20,20,24,.9);display:none;}
-#pp-fab .pp-logbadge.on{display:block;}
-
-/* ══ dialog / frame ══ */
-/* ★ 2.12.1 หน่วย dvh เบราว์เซอร์เก่าไม่รู้จัก พอไม่รู้จักมันทิ้งทั้งบรรทัด
-   ความสูงเลยกลายเป็นเท่าเนื้อหา จอจึงเตี้ยลงเมื่อไอคอนน้อยแถว
-   เขียน vh ไว้ก่อนเป็นค่าสำรอง แล้วค่อยทับด้วย dvh สำหรับเบราว์เซอร์ใหม่ */
-#pp-dialog{display:none;padding:0;border:none;background:transparent;width:100vw;
- height:100vh;height:100dvh;max-width:100vw;max-height:100vh;max-height:100dvh;
- align-items:center;justify-content:center;overflow:hidden;}
-#pp-dialog[open]{display:flex;}
-#pp-dialog::backdrop{background:rgba(0,0,0,.92);}
-
-#pp-frame{
- --pp-accent:#0a84ff;
- --pp-txt:#fff;--pp-txt2:rgba(235,235,245,.78);--pp-txt3:rgba(235,235,245,.55);
- --pp-fill1:rgba(120,120,128,.32);--pp-fill2:rgba(120,120,128,.22);--pp-fill3:rgba(120,120,128,.14);
- --pp-sep:rgba(255,255,255,.1);--pp-sep2:rgba(255,255,255,.055);
- --pp-glass:rgba(28,28,30,.62);--pp-glass2:rgba(44,44,48,.78);--pp-sheet:rgba(38,38,42,.94);
- --pp-bub-in:rgba(120,120,128,.3);--pp-card:rgba(255,255,255,.055);
- --pp-surface:#0d0d11;
- width:min(393px,100vw);
- height:852px;height:min(852px,100vh);height:min(852px,100dvh);
- border-radius:46px;overflow:hidden;position:relative;
- display:flex;flex-direction:column;color:var(--pp-txt);
- background:radial-gradient(120% 80% at 50% 0%,#16161a,#050506 72%);
- font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
- -webkit-font-smoothing:antialiased;
- box-shadow:0 0 0 11px #18181c,0 0 0 13px #0e0e11,0 40px 100px rgba(0,0,0,.9);}
-#pp-frame.light{
- --pp-txt:#000;--pp-txt2:rgba(60,60,67,.78);--pp-txt3:rgba(60,60,67,.5);
- --pp-fill1:rgba(120,120,128,.2);--pp-fill2:rgba(120,120,128,.13);--pp-fill3:rgba(120,120,128,.08);
- --pp-sep:rgba(0,0,0,.09);--pp-sep2:rgba(0,0,0,.05);
- --pp-glass:rgba(249,249,251,.72);--pp-glass2:rgba(255,255,255,.86);--pp-sheet:rgba(250,250,252,.96);
- --pp-bub-in:rgba(120,120,128,.2);--pp-card:rgba(0,0,0,.035);
- --pp-surface:#ffffff;
- background:radial-gradient(120% 80% at 50% 0%,#fff,#e8e8ee 72%);}
-
-/* ══ status bar + island ══ */
-#pp-statusbar{height:52px;flex-shrink:0;position:relative;display:flex;align-items:center;
- justify-content:space-between;padding:8px 24px 0;font-size:15px;font-weight:700;z-index:70;}
-.pp-sb-left{min-width:62px;transition:opacity .3s;}
-.pp-sb-right{display:flex;align-items:center;gap:6px;transition:opacity .3s;}
-.pp-sb-right svg{height:12px;width:auto;}
-#pp-close-btn{background:var(--pp-fill1);border:none;border-radius:50%;width:22px;height:22px;color:inherit;
- cursor:pointer;margin-left:6px;display:flex;align-items:center;justify-content:center;padding:0;}
-#pp-close-btn svg{width:11px;height:11px;}
-#pp-frame:has(#pp-island.pp-island-live) .pp-sb-left,
-#pp-frame:has(#pp-island.pp-island-live) .pp-sb-right{opacity:.18;}
-
-#pp-island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:118px;height:33px;
- border-radius:20px;background:#000;z-index:60;overflow:hidden;display:flex;align-items:center;justify-content:center;
- box-shadow:inset 0 0 0 .5px rgba(255,255,255,.1),0 2px 8px rgba(0,0,0,.5);
- transition:width .55s var(--pp-spring),height .55s var(--pp-spring),border-radius .5s var(--pp-ease);}
-#pp-island.pp-island-live{width:min(302px,84%);height:62px;border-radius:31px;justify-content:flex-start;
- padding:0 16px;gap:12px;cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.14),0 14px 44px rgba(0,0,0,.7);}
-#pp-ext-island{position:fixed;top:12px;left:50%;transform:translateX(-50%);width:118px;height:33px;
- border-radius:20px;background:#000;z-index:2147482000;overflow:hidden;display:none;
- align-items:center;justify-content:center;cursor:pointer;
- font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;
- box-shadow:inset 0 0 0 .5px rgba(255,255,255,.12),0 8px 24px rgba(0,0,0,.55);
- transition:width .55s var(--pp-spring),height .55s var(--pp-spring),border-radius .5s var(--pp-ease);}
-.pp-island-av{width:40px;height:40px;border-radius:50%;object-fit:cover;flex-shrink:0;background:#333;
- opacity:0;transform:scale(.4);transition:opacity .3s .16s,transform .42s .16s var(--pp-spring);}
-.pp-island-av-fb{display:flex;align-items:center;justify-content:center;color:#fff;font-weight:600;font-size:16px;
- text-transform:uppercase;background:linear-gradient(160deg,#8e8e93,#545458);}
-.pp-island-body{flex:1;min-width:0;opacity:0;transform:translateX(-6px);transition:opacity .3s .2s,transform .32s .2s;}
-.pp-island-live .pp-island-av,.pp-island-live .pp-island-body{opacity:1;transform:none;}
-.pp-island-name{font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pp-island-msg{font-size:13px;color:rgba(235,235,245,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;}
-.pp-island-typing{display:flex;gap:4px;margin-top:5px;}
-.pp-island-typing span{width:6px;height:6px;border-radius:50%;background:rgba(235,235,245,.8);animation:pp-bounce .9s infinite ease-in-out;}
-.pp-island-typing span:nth-child(2){animation-delay:.15s;}
-.pp-island-typing span:nth-child(3){animation-delay:.3s;}
-
-/* ══ screens ══ */
-#pp-screens{flex:1 1 auto;min-height:0;position:relative;overflow:hidden;}
-.pp-screen{position:absolute;inset:0;display:none;flex-direction:column;}
-.pp-screen.show{display:flex;}
-.pp-screen.pp-enter{animation:pp-slide-in .34s var(--pp-ease);}
-@keyframes pp-slide-in{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
-
-/* ══ home ══ */
-#pp-home{align-items:stretch;padding:6px 0 0;overflow:hidden;}
-#pp-home-wp{position:absolute;inset:-12%;z-index:0;pointer-events:none;background-size:cover;background-position:center;}
-#pp-home>*:not(#pp-home-wp){position:relative;z-index:1;}
-.pp-home-clock{font-size:74px;font-weight:200;text-align:center;letter-spacing:-4px;line-height:1;
- text-shadow:0 2px 32px rgba(0,0,0,.4);margin-top:6px;}
-#pp-home-date{font-size:17px;font-weight:500;opacity:.9;text-align:center;margin-top:2px;text-shadow:0 1px 8px rgba(0,0,0,.45);}
-.pp-home-widgets{display:flex;gap:10px;padding:16px 22px 0;}
-.pp-widget{flex:1;border-radius:22px;padding:13px 15px;background:var(--pp-card);
- backdrop-filter:blur(22px) saturate(1.7);-webkit-backdrop-filter:blur(22px) saturate(1.7);
- border:.5px solid rgba(255,255,255,.16);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 24px rgba(0,0,0,.3);cursor:pointer;
- transition:transform .18s var(--pp-spring);}
-.pp-widget:active{transform:scale(.96);}
-.pp-widget-head{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--pp-txt3);
- text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px;}
-.pp-widget-head svg{width:12px;height:12px;}
-.pp-widget-main{font-size:21px;font-weight:700;letter-spacing:-.4px;}
-.pp-widget-sub{font-size:12px;color:var(--pp-txt3);margin-top:2px;}
-.pp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 14px;padding:20px 24px 8px;
- flex:1 1 auto;min-height:0;align-content:start;overflow:hidden;}
-/* ★ 2.11.1 การจัดวางสำเร็จรูป ใช้คลาส จะได้ยอมให้จอเล็กทับได้ */
-.pp-grid.lay-classic{grid-template-columns:repeat(4,1fr);}
-.pp-grid.lay-big{grid-template-columns:repeat(3,1fr);gap:24px 20px;padding:20px 28px 8px;}
-.pp-grid.lay-dense{grid-template-columns:repeat(5,1fr);gap:16px 8px;padding:16px 16px 6px;}
-.pp-grid.lay-zen{grid-template-columns:repeat(4,1fr);gap:30px 16px;padding:30px 26px 8px;}
-.pp-app{background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:7px;
- color:inherit;padding:0;transition:transform .16s var(--pp-spring);}
-.pp-app:active{transform:scale(.88);}
-.pp-icon{position:relative;width:58px;height:58px;border-radius:30%;display:flex;align-items:center;justify-content:center;
- overflow:hidden;background:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.045));
- backdrop-filter:blur(22px) saturate(1.9);-webkit-backdrop-filter:blur(22px) saturate(1.9);
- border:.5px solid rgba(255,255,255,.2);
- box-shadow:inset 0 1.4px 0 rgba(255,255,255,.52),inset 0 -10px 18px rgba(0,0,0,.14),0 10px 26px rgba(0,0,0,.42);}
-.pp-icon::after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
- background:linear-gradient(180deg,rgba(255,255,255,.3),transparent 46%);}
-.pp-icon svg{width:29px;height:29px;position:relative;z-index:1;filter:drop-shadow(0 1px 4px rgba(0,0,0,.35));}
-.pp-label{font-size:12px;font-weight:500;opacity:.95;text-shadow:0 1px 6px rgba(0,0,0,.6);}
-.pp-icon-badge{position:absolute;top:-2px;right:-2px;min-width:20px;height:20px;border-radius:11px;background:#ff453a;
- color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;padding:0 5px;z-index:3;
- border:2px solid rgba(10,10,14,.86);display:none;}
-.pp-icon-badge:empty{display:none !important;}
-.pp-icon-badge.dot{min-width:12px;width:12px;height:12px;padding:0;top:0;right:0;font-size:0;line-height:12px;}
-.pp-home-bar{width:132px;height:5px;border-radius:3px;background:rgba(220,220,225,.55);margin:auto auto 9px;}
-
-/* ══ nav bar ══ */
-.pp-nav{min-height:46px;flex-shrink:0;display:flex;align-items:center;padding:0 8px;position:relative;
- background:var(--pp-glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);
- border-bottom:.5px solid var(--pp-sep);z-index:20;}
-.pp-nav-back,.pp-nav-action{background:none;border:none;color:var(--pp-accent);cursor:pointer;
- min-width:34px;height:34px;display:flex;align-items:center;justify-content:center;padding:0 5px;
- border-radius:10px;transition:background .15s;}
-.pp-nav-action:active,.pp-nav-back:active{background:var(--pp-fill3);}
-.pp-nav-back svg{width:11px;height:18px;}
-.pp-nav-action svg{width:19px;height:19px;}
-.pp-nav-title{position:absolute;left:50%;transform:translateX(-50%);font-size:17px;font-weight:700;
- color:var(--pp-txt);white-space:nowrap;max-width:52%;overflow:hidden;text-overflow:ellipsis;}
-.pp-nav-tools{display:flex;align-items:center;gap:2px;margin-left:auto;}
-.pp-nav-txtbtn{font-size:15px;font-weight:600;padding:0 8px;}
-.pp-largetitle{padding:6px 20px 10px;font-size:32px;font-weight:800;letter-spacing:-.8px;color:var(--pp-txt);}
-
-/* ══ segmented + tabs ══ */
-.pp-seg{display:flex;background:var(--pp-fill3);border-radius:11px;padding:2px;margin:10px 16px;}
-.pp-seg button{flex:1;background:none;border:none;color:var(--pp-txt2);font-size:13px;font-weight:600;
- padding:7px 0;border-radius:9px;cursor:pointer;transition:all .22s var(--pp-ease);}
-.pp-seg button.on{background:var(--pp-glass2);color:var(--pp-txt);
- box-shadow:0 1px 4px rgba(0,0,0,.2),inset 0 .5px 0 rgba(255,255,255,.2);}
-.pp-tabs{display:flex;flex-shrink:0;border-bottom:.5px solid var(--pp-sep);padding:0 8px;}
-.pp-tabs button{flex:1;background:none;border:none;color:var(--pp-txt3);font-size:14px;font-weight:600;
- padding:11px 0 9px;cursor:pointer;border-bottom:2px solid transparent;transition:color .18s;}
-.pp-tabs button.on{color:var(--pp-txt);border-bottom-color:var(--pp-accent);}
-.pp-tabbar{flex-shrink:0;display:flex;background:var(--pp-glass);border-top:.5px solid var(--pp-sep);
- backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);padding:5px 0 3px;}
-.pp-tabbar button{flex:1;background:none;border:none;color:var(--pp-txt3);cursor:pointer;padding:4px 0;
- display:flex;flex-direction:column;align-items:center;gap:2px;position:relative;transition:color .18s;}
-.pp-tabbar button.on{color:var(--pp-accent);}
-.pp-tabbar svg{width:23px;height:23px;}
-.pp-tabbar span{font-size:10px;font-weight:600;}
-.pp-tabbar .pp-tb-badge{position:absolute;top:0;right:calc(50% - 18px);min-width:16px;height:16px;border-radius:9px;
- background:#ff453a;color:#fff;font-size:10px;font-weight:700;line-height:16px;padding:0 4px;}
-
-/* ══ list / rows ══ */
-.pp-list{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.pp-list-head{padding:14px 18px 5px;font-size:12px;font-weight:700;color:var(--pp-txt3);
- text-transform:uppercase;letter-spacing:.6px;}
-.pp-scope-bar{margin:8px 16px 4px;padding:8px 12px;border-radius:12px;background:var(--pp-fill3);
- color:var(--pp-txt2);font-size:12px;cursor:pointer;text-align:center;border:.5px solid var(--pp-sep2);}
-.pp-scope-bar:active{background:var(--pp-fill2);}
-.pp-row{display:flex;align-items:center;gap:13px;padding:9px 16px;cursor:pointer;position:relative;
- transition:background .14s;}
-.pp-row:active{background:var(--pp-fill3);}
-.pp-row-meta{flex:1;min-width:0;}
-.pp-row-name{font-size:16px;font-weight:600;color:var(--pp-txt);display:flex;align-items:center;gap:5px;}
-.pp-row-name svg{width:13px;height:13px;color:var(--pp-txt3);flex-shrink:0;}
-.pp-row-sub{font-size:14px;color:var(--pp-txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px;}
-.pp-row-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0;}
-.pp-row-time{font-size:12px;color:var(--pp-txt3);}
-.pp-badge{min-width:20px;height:20px;border-radius:11px;background:var(--pp-accent);color:#fff;font-size:11px;
- font-weight:700;line-height:20px;text-align:center;padding:0 6px;}
-.pp-row.muted .pp-row-name,.pp-row.muted .pp-row-sub{opacity:.5;}
-.pp-typing-txt{color:var(--pp-accent);font-style:italic;}
-.pp-empty{text-align:center;padding:56px 26px;color:var(--pp-txt3);font-size:16px;line-height:1.7;}
-.pp-empty span{font-size:13px;opacity:.8;display:block;margin-top:4px;}
-.pp-empty svg{width:44px;height:44px;opacity:.3;margin-bottom:12px;}
-
-/* swipe actions */
-.pp-swipe{position:relative;overflow:hidden;}
-.pp-swipe-inner{position:relative;background:var(--pp-surface);transition:transform .24s var(--pp-ease);will-change:transform;}
-.pp-swipe.dragging .pp-swipe-inner{transition:none;}
-.pp-swipe-acts{position:absolute;top:0;right:0;bottom:0;display:flex;opacity:0;pointer-events:none;transition:opacity .12s;}
-.pp-swipe.dragging .pp-swipe-acts,.pp-swipe.open .pp-swipe-acts{opacity:1;pointer-events:auto;}
-.pp-swipe-acts button{border:none;color:#fff;width:72px;display:flex;flex-direction:column;align-items:center;
- justify-content:center;gap:3px;font-size:11px;font-weight:600;cursor:pointer;padding:0;}
-.pp-swipe-acts svg{width:17px;height:17px;}
-.pp-sw-pin{background:#ff9f0a;}
-.pp-sw-mute{background:#5e5ce6;}
-.pp-sw-arch{background:#636366;}
-.pp-sw-del{background:#ff453a;}
-
-/* avatar */
-.pp-avatar{border-radius:50%;object-fit:cover;flex-shrink:0;background:var(--pp-fill2);display:block;}
-.pp-avatar-fb{display:flex;align-items:center;justify-content:center;font-weight:600;color:#fff;
- text-transform:uppercase;background:linear-gradient(160deg,#8e8e93,#545458);}
-.pp-grp-av{position:relative;display:inline-block;flex-shrink:0;}
-.pp-grp-av-piece{position:absolute;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px rgba(20,20,24,.9);}
-.pp-grp-av-piece.pos0{top:0;left:0;}
-.pp-grp-av-piece.pos1{bottom:0;right:0;}
-
-/* search */
-.pp-search-wrap{padding:8px 16px;flex-shrink:0;}
-.pp-search{width:100%;box-sizing:border-box;padding:9px 14px 9px 34px;border-radius:11px;border:none;
- background:var(--pp-fill3);color:var(--pp-txt);font-size:15px;font-family:inherit;}
-.pp-search::placeholder{color:var(--pp-txt3);}
-.pp-search:focus{outline:none;background:var(--pp-fill2);}
-.pp-search-ico{position:absolute;margin:9px 0 0 11px;pointer-events:none;color:var(--pp-txt3);}
-.pp-search-ico svg{width:15px;height:15px;}
-
-/* ══ notes row ══ */
-.pp-notes-row{display:flex;gap:13px;padding:12px 16px 12px;overflow-x:auto;scrollbar-width:none;
- border-bottom:.5px solid var(--pp-sep);flex-shrink:0;}
-.pp-notes-row::-webkit-scrollbar{display:none;}
-.pp-note-item{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;width:66px;}
-.pp-note-av-wrap{position:relative;margin-top:24px;}
-.pp-note-bubble{position:absolute;bottom:calc(100% - 3px);left:50%;transform:translateX(-50%);
- background:var(--pp-glass2);color:var(--pp-txt);font-size:11px;line-height:1.25;padding:5px 9px;border-radius:13px;
- white-space:nowrap;max-width:98px;overflow:hidden;text-overflow:ellipsis;
- box-shadow:0 2px 10px rgba(0,0,0,.32);backdrop-filter:blur(14px);}
-.pp-note-bubble::after{content:'';position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:8px;height:8px;
- border-radius:50%;background:var(--pp-glass2);box-shadow:-5px 3px 0 -2px var(--pp-glass2);}
-.pp-note-add{opacity:.5;}
-.pp-note-name{font-size:11px;color:var(--pp-txt3);max-width:66px;overflow:hidden;text-overflow:ellipsis;
- white-space:nowrap;text-align:center;}
-.pp-note-sep{flex-shrink:0;width:1px;align-self:stretch;margin:24px 2px 0;background:var(--pp-sep);position:relative;}
-.pp-note-sep::before{content:attr(data-label);position:absolute;top:-20px;left:50%;transform:translateX(-50%);
- font-size:10px;color:var(--pp-txt3);white-space:nowrap;}
-
-/* ══ chat ══ */
-.pp-chat-header{min-height:50px;flex-shrink:0;display:flex;align-items:center;padding:0 8px;
- background:var(--pp-glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);
- border-bottom:.5px solid var(--pp-sep);z-index:20;}
-.pp-chat-hdr-center{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;}
-.pp-chat-hdr-name{font-size:16px;font-weight:600;color:var(--pp-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pp-star-banner{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--pp-fill3);
- border-bottom:.5px solid var(--pp-sep);font-size:13px;color:var(--pp-txt2);cursor:pointer;}
-.pp-star-banner svg{width:14px;height:14px;color:#ffd60a;flex-shrink:0;}
-.pp-star-banner span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-
-.pp-msgs{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
- padding:12px 14px 10px;display:flex;flex-direction:column;gap:2px;}
-.pp-sys{text-align:center;font-size:12px;color:var(--pp-txt3);margin:14px auto;max-width:76%;line-height:1.6;}
-.pp-time-divider{align-self:center;font-size:12px;color:var(--pp-txt3);font-weight:600;margin:16px auto 6px;}
-.pp-brow{display:flex;align-items:flex-end;max-width:80%;margin-top:2px;transition:transform .2s var(--pp-ease);}
-.pp-brow:not(.grp){margin-top:9px;}
-.pp-brow.out{align-self:flex-end;}
-.pp-brow.in{align-self:flex-start;}
-.pp-brow.grpmode{gap:6px;}
-.pp-brow-col{display:flex;flex-direction:column;min-width:0;}
-.pp-brow.out .pp-brow-col{align-items:flex-end;}
-.pp-grp-msg-av{width:28px;flex-shrink:0;align-self:flex-end;}
-.pp-grp-msg-av.empty{visibility:hidden;}
-.pp-grp-sender{font-size:11px;color:var(--pp-txt3);font-weight:600;margin:0 0 2px 4px;}
-.pp-bubble{padding:8px 14px;border-radius:20px;font-size:16px;line-height:1.4;word-break:break-word;max-width:100%;
- box-shadow:0 1px 2px rgba(0,0,0,.14);animation:pp-pop .26s var(--pp-spring);position:relative;cursor:pointer;}
-.pp-brow.out .pp-bubble{background:var(--pp-mybub,var(--pp-accent));color:var(--pp-mytext,#fff);}
-#pp-scr-chat.has-bubimg .pp-brow.out .pp-bubble{background-image:var(--pp-bubimg);background-size:cover;background-position:center;}
-#pp-scr-chat.bub-glass .pp-brow.out .pp-bubble{background:rgba(120,120,128,.3)!important;
- backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);
- border:.5px solid rgba(255,255,255,.17);color:var(--pp-mytext,#fff);}
-.pp-brow.in .pp-bubble{background:var(--pp-bub-in);color:var(--pp-txt);
- backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);}
-.pp-brow.out .pp-bubble.tail{border-bottom-right-radius:6px;}
-.pp-brow.in .pp-bubble.tail{border-bottom-left-radius:6px;}
-#pp-scr-chat[data-tail="sharp"] .pp-bubble{border-radius:12px;}
-#pp-scr-chat[data-tail="pill"] .pp-bubble{border-radius:22px;}
-#pp-scr-chat[data-tail="pill"] .pp-bubble.tail{border-radius:22px;}
-@keyframes pp-pop{from{opacity:0;transform:scale(.94) translateY(4px)}to{opacity:1;transform:none}}
-.pp-msg-meta{display:flex;align-items:center;gap:5px;font-size:10px;color:var(--pp-txt3);margin:2px 6px 0;}
-.pp-msg-meta svg{width:11px;height:11px;color:#ffd60a;}
-.pp-warp-hl{animation:pp-warp 1.6s var(--pp-ease);}
-@keyframes pp-warp{0%,100%{background:transparent}28%{background:rgba(10,132,255,.2);border-radius:14px}}
-
-/* reply head */
-.pp-reply-head{border-left:3px solid rgba(255,255,255,.45);padding:2px 0 4px 8px;margin:-2px 0 5px;opacity:.9;cursor:pointer;}
-.pp-brow.in .pp-reply-head{border-left-color:var(--pp-accent);}
-.pp-reply-head-label{font-size:10px;font-weight:700;opacity:.75;margin-bottom:1px;display:flex;align-items:center;gap:3px;}
-.pp-reply-head-label svg{width:10px;height:10px;}
-.pp-reply-head-txt{font-size:12px;line-height:1.35;opacity:.8;overflow:hidden;text-overflow:ellipsis;
- display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;}
-
-/* image / voice / sticker / poll / location / transfer / contact card */
-.pp-bubble-img{padding:4px!important;overflow:hidden;}
-.pp-img-msg{border-radius:15px;overflow:hidden;background:rgba(0,0,0,.2);min-width:120px;min-height:80px;display:flex;}
-.pp-img-thumb{max-width:224px;width:100%;height:auto;display:block;border-radius:15px;object-fit:cover;}
-.pp-img-cap{font-size:14px;line-height:1.38;padding:6px 8px 2px;}
-.pp-bubble-sticker{padding:0!important;background:transparent!important;box-shadow:none!important;}
-.pp-sticker-img{width:118px;height:118px;object-fit:contain;display:block;filter:drop-shadow(0 3px 10px rgba(0,0,0,.35));}
-.pp-bubble-voice{padding:8px 12px!important;}
-.pp-voice{display:flex;align-items:center;gap:8px;min-width:136px;}
-.pp-voice-play{width:26px;height:26px;border-radius:50%;background:rgba(255,255,255,.24);display:flex;
- align-items:center;justify-content:center;flex-shrink:0;}
-.pp-voice-play svg{width:13px;height:13px;}
-.pp-brow.in .pp-voice-play{background:var(--pp-accent);color:#fff;}
-.pp-voice-wave{display:flex;align-items:center;gap:2px;flex:1;height:22px;}
-.pp-voice-wave i{width:3px;border-radius:2px;background:currentColor;opacity:.55;}
-.pp-voice-wave i:nth-child(1){height:8px}.pp-voice-wave i:nth-child(2){height:16px}.pp-voice-wave i:nth-child(3){height:11px}
-.pp-voice-wave i:nth-child(4){height:20px}.pp-voice-wave i:nth-child(5){height:9px}.pp-voice-wave i:nth-child(6){height:15px}
-.pp-voice-wave i:nth-child(7){height:7px}.pp-voice-wave i:nth-child(8){height:13px}
-.pp-voice-dur{font-size:12px;opacity:.8;flex-shrink:0;font-variant-numeric:tabular-nums;}
-.pp-loc{display:flex;align-items:center;gap:10px;min-width:180px;}
-.pp-loc-map{width:44px;height:44px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
- background:linear-gradient(150deg,#34c759,#0a84ff);color:#fff;}
-.pp-loc-map svg{width:20px;height:20px;}
-.pp-loc-name{font-size:15px;font-weight:600;}
-.pp-loc-note{font-size:12px;opacity:.75;margin-top:1px;}
-.pp-contactcard{display:flex;align-items:center;gap:10px;min-width:180px;}
-.pp-contactcard-meta{min-width:0;}
-.pp-contactcard-name{font-size:15px;font-weight:600;}
-.pp-contactcard-sub{font-size:12px;opacity:.7;}
-.pp-poll{min-width:210px;}
-.pp-poll-q{font-size:15px;font-weight:600;margin-bottom:8px;}
-.pp-poll-opt{position:relative;border-radius:11px;overflow:hidden;background:rgba(255,255,255,.12);
- margin-bottom:6px;cursor:pointer;}
-.pp-poll-fill{position:absolute;inset:0;background:rgba(255,255,255,.2);width:0;transition:width .4s var(--pp-ease);}
-.pp-poll-lb{position:relative;display:flex;justify-content:space-between;padding:8px 11px;font-size:14px;}
-.pp-poll-total{font-size:11px;opacity:.7;margin-top:2px;}
-.pp-transfer{border-radius:20px;padding:13px 16px;max-width:244px;cursor:pointer;color:#fff;
- background:linear-gradient(155deg,#30d158,#22a148);box-shadow:0 6px 20px rgba(48,209,88,.28);}
-.pp-transfer.in{background:linear-gradient(155deg,#0a84ff,#0060df);box-shadow:0 6px 20px rgba(10,132,255,.28);}
-.pp-transfer.declined{background:linear-gradient(155deg,#6c6c70,#48484a);box-shadow:none;opacity:.85;}
-.pp-transfer-top{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;opacity:.92;}
-.pp-transfer-top svg{width:14px;height:14px;}
-.pp-transfer-amt{font-size:27px;font-weight:800;margin:5px 0 2px;letter-spacing:-.6px;}
-.pp-transfer-note{font-size:13px;opacity:.9;margin-bottom:4px;}
-.pp-transfer-status{font-size:11px;opacity:.8;}
-.pp-transfer-acts{display:flex;gap:8px;margin-top:10px;}
-.pp-transfer-acts button{flex:1;border:none;border-radius:12px;padding:8px;font-size:13px;font-weight:600;cursor:pointer;}
-.pp-transfer-decline{background:rgba(0,0,0,.24);color:#fff;}
-.pp-transfer-accept{background:#fff;color:#0a84ff;}
-.pp-callmsg{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:19px;max-width:100%;cursor:pointer;}
-.pp-callmsg.out{background:var(--pp-mybub,var(--pp-accent));color:var(--pp-mytext,#fff);border-bottom-right-radius:6px;}
-.pp-callmsg.in{background:var(--pp-bub-in);color:var(--pp-txt);border-bottom-left-radius:6px;}
-.pp-callmsg-ic{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;
- align-items:center;justify-content:center;flex-shrink:0;}
-.pp-callmsg-ic svg{width:15px;height:15px;}
-.pp-callmsg.in .pp-callmsg-ic{background:rgba(48,209,88,.24);color:#30d158;}
-.pp-callmsg.missed .pp-callmsg-ic{background:rgba(255,69,58,.24);color:#ff453a;}
-.pp-callmsg-body{display:flex;flex-direction:column;min-width:0;}
-.pp-callmsg-title{font-size:14px;font-weight:600;}
-.pp-callmsg.missed .pp-callmsg-title{color:#ff453a;}
-.pp-callmsg-sub{font-size:12px;opacity:.72;}
-.pp-bubble-shared{padding:0!important;background:transparent!important;box-shadow:none!important;overflow:visible;position:relative;}
-.pp-shared-card{background:var(--pp-fill3);border:.5px solid var(--pp-sep);border-radius:16px;overflow:hidden;
- max-width:252px;cursor:pointer;}
-.pp-shared-top{display:flex;align-items:center;gap:8px;padding:9px 10px 5px;}
-.pp-shared-name{font-size:12px;font-weight:700;color:var(--pp-txt);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
-.pp-shared-more{background:none;border:none;color:var(--pp-txt3);cursor:pointer;padding:2px;display:flex;}
-.pp-shared-more svg{width:15px;height:15px;}
-.pp-shared-text{font-size:13px;line-height:1.42;padding:2px 10px 8px;color:var(--pp-txt);}
-.pp-shared-img{width:100%;height:132px;background:#000 center/cover no-repeat;background-color:var(--pp-sep);}
-.pp-shared-gone{padding:15px;font-size:13px;color:var(--pp-txt3);text-align:center;}
-
-.pp-regen-row{align-self:flex-start;margin:5px 0 2px;}
-.pp-regen{display:inline-flex;align-items:center;gap:5px;background:var(--pp-fill3);border:.5px solid var(--pp-sep);
- color:var(--pp-txt3);font-size:12px;border-radius:15px;padding:5px 12px;cursor:pointer;font-family:inherit;}
-.pp-regen svg{width:13px;height:13px;}
-.pp-regen:active{transform:scale(.94);}
-.pp-loadmore{display:flex;justify-content:center;padding:6px 0 10px;}
-.pp-typing{display:flex;gap:5px;padding:12px 15px;background:var(--pp-bub-in);border-radius:20px;
- border-bottom-left-radius:6px;width:fit-content;backdrop-filter:blur(12px);margin-top:6px;}
-.pp-typing span{width:8px;height:8px;border-radius:50%;background:var(--pp-txt3);animation:pp-bounce .9s infinite ease-in-out;}
-.pp-typing span:nth-child(2){animation-delay:.15s;}
-.pp-typing span:nth-child(3){animation-delay:.3s;}
-@keyframes pp-bounce{0%,60%,100%{transform:translateY(0);opacity:.5}30%{transform:translateY(-6px);opacity:1}}
-
-/* input bar */
-.pp-inputbar{flex-shrink:0;display:flex;align-items:flex-end;gap:7px;padding:8px 11px;
- background:var(--pp-glass);backdrop-filter:blur(30px) saturate(1.8);-webkit-backdrop-filter:blur(30px) saturate(1.8);
- border-top:.5px solid var(--pp-sep);}
-.pp-round-btn{flex-shrink:0;width:36px;height:36px;border-radius:50%;border:none;background:var(--pp-fill2);
- color:var(--pp-txt);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
- transition:transform .14s var(--pp-spring);}
-.pp-round-btn:active{transform:scale(.86);}
-.pp-round-btn svg{width:18px;height:18px;}
-.pp-input{flex:1;background:var(--pp-fill3);border:.5px solid var(--pp-sep);border-radius:20px;padding:9px 15px;
- font-size:16px;color:var(--pp-txt);resize:none;line-height:1.4;max-height:104px;font-family:inherit;}
-.pp-input:focus{outline:none;border-color:rgba(255,255,255,.2);}
-.pp-input::placeholder{color:var(--pp-txt3);}
-.pp-gen{flex-shrink:0;width:36px;height:36px;border-radius:50%;border:none;background:var(--pp-accent);color:#fff;
- cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
- box-shadow:0 2px 12px rgba(0,0,0,.3);transition:transform .14s var(--pp-spring),filter .15s;}
-.pp-gen:active{transform:scale(.86);}
-.pp-gen:disabled{filter:grayscale(.6) brightness(.7);cursor:default;}
-.pp-gen svg{width:19px;height:19px;}
-.pp-stop{background:#ff453a!important;}
-.pp-stop svg{width:16px;height:16px;}
-
-/* sticker tray */
-.pp-sticker-tray{flex-shrink:0;max-height:0;overflow:hidden;background:var(--pp-glass);
- border-top:.5px solid var(--pp-sep);transition:max-height .3s var(--pp-ease);}
-.pp-sticker-tray.show{max-height:220px;overflow-y:auto;}
-.pp-sticker-packs{display:flex;gap:6px;padding:8px 12px 4px;overflow-x:auto;scrollbar-width:none;}
-.pp-sticker-packs::-webkit-scrollbar{display:none;}
-.pp-sticker-packs button{flex-shrink:0;background:var(--pp-fill3);border:none;color:var(--pp-txt2);font-size:12px;
- padding:5px 12px;border-radius:14px;cursor:pointer;font-family:inherit;}
-.pp-sticker-packs button.on{background:var(--pp-accent);color:#fff;}
-.pp-sticker-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:8px 12px 14px;}
-.pp-sticker-cell{aspect-ratio:1;border:none;background:var(--pp-fill3);border-radius:14px;cursor:pointer;padding:5px;
- display:flex;align-items:center;justify-content:center;overflow:hidden;transition:transform .14s var(--pp-spring);}
-.pp-sticker-cell:active{transform:scale(.9);}
-.pp-sticker-cell img{width:100%;height:100%;object-fit:contain;}
-
-/* ══ settings panels ══ */
-.pp-body{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:12px 16px 26px;}
-.pp-sec-label{font-size:12px;color:var(--pp-txt3);margin:16px 4px 7px;text-transform:uppercase;letter-spacing:.5px;
- display:flex;align-items:center;gap:7px;}
-.pp-card{background:var(--pp-card);border:.5px solid var(--pp-sep2);border-radius:16px;overflow:hidden;margin-bottom:6px;
- backdrop-filter:blur(16px);}
-.pp-cell{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;font-size:15px;
- color:var(--pp-txt);border-bottom:.5px solid var(--pp-sep2);min-height:44px;}
-.pp-cell:last-child{border-bottom:none;}
-.pp-cell.tap{cursor:pointer;}
-.pp-cell.tap:active{background:var(--pp-fill3);}
-.pp-cell-lb{flex:1;min-width:0;display:flex;align-items:center;gap:8px;}
-.pp-cell-lb svg{width:17px;height:17px;color:var(--pp-txt3);flex-shrink:0;}
-.pp-cell-val{color:var(--pp-txt3);font-size:14px;flex-shrink:0;display:flex;align-items:center;gap:5px;}
-.pp-cell-val svg{width:14px;height:14px;}
-.pp-cell-col{display:block;}
-.pp-hint{font-size:12px;color:var(--pp-txt3);line-height:1.55;margin:5px 6px 12px;}
-.pp-input-line{width:100%;box-sizing:border-box;background:var(--pp-fill3);border:none;border-radius:13px;
- padding:11px 14px;color:var(--pp-txt);font-size:15px;font-family:inherit;}
-.pp-input-line:focus{outline:none;background:var(--pp-fill2);}
-textarea.pp-input-line{resize:none;line-height:1.45;}
-.pp-btn{background:var(--pp-fill2);border:none;border-radius:14px;padding:10px 16px;color:var(--pp-txt);
- font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;transition:transform .14s var(--pp-spring);}
-.pp-btn:active{transform:scale(.96);}
-.pp-btn.primary{background:var(--pp-accent);color:#fff;}
-.pp-btn.danger{background:rgba(255,69,58,.9);color:#fff;}
-.pp-btn.wide{width:100%;}
-.pp-btn.on{background:var(--pp-accent);color:#fff;}
-.pp-btn svg{width:15px;height:15px;vertical-align:-2px;margin-right:4px;}
-.pp-btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}
-.pp-switch{position:relative;width:48px;height:29px;flex-shrink:0;}
-.pp-switch input{opacity:0;width:0;height:0;}
-.pp-switch span{position:absolute;inset:0;background:var(--pp-fill1);border-radius:15px;transition:.3s;cursor:pointer;}
-.pp-switch span::before{content:'';position:absolute;width:25px;height:25px;left:2px;top:2px;background:#fff;
- border-radius:50%;transition:.3s var(--pp-spring);box-shadow:0 1px 4px rgba(0,0,0,.3);}
-.pp-switch input:checked+span{background:var(--pp-accent);}
-.pp-switch input:checked+span::before{transform:translateX(19px);}
-.pp-sel{background:var(--pp-fill3);border:none;color:var(--pp-txt);border-radius:10px;padding:7px 10px;
- font-size:14px;font-family:inherit;max-width:58%;}
-.pp-num{width:74px;background:var(--pp-fill3);border:none;color:var(--pp-txt);border-radius:10px;padding:7px 10px;
- font-size:14px;text-align:center;font-family:inherit;}
-input[type=range]{accent-color:var(--pp-accent);}
-.pp-swatches{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
-.pp-swatch{width:42px;height:42px;border-radius:12px;cursor:pointer;border:2px solid transparent;padding:0;
- background-size:cover;background-position:center;color:var(--pp-txt);font-size:10px;
- display:flex;align-items:center;justify-content:center;transition:transform .14s var(--pp-spring);}
-.pp-swatch:active{transform:scale(.9);}
-.pp-swatch.on{border-color:var(--pp-accent);transform:scale(1.06);}
-.pp-upload{display:inline-flex;align-items:center;gap:6px;background:var(--pp-fill2);color:var(--pp-txt);
- border-radius:14px;padding:9px 14px;font-size:14px;cursor:pointer;}
-.pp-upload svg{width:15px;height:15px;}
-.pp-color-wrap{position:relative;display:inline-flex;align-items:center;gap:7px;background:var(--pp-fill2);
- border-radius:14px;padding:6px 12px;cursor:pointer;font-size:13px;color:var(--pp-txt);}
-.pp-color-wrap input[type=color]{width:26px;height:26px;border:none;background:none;padding:0;cursor:pointer;border-radius:50%;}
-.pp-chip{display:inline-flex;align-items:center;gap:6px;background:var(--pp-fill2);border-radius:16px;
- padding:4px 11px 4px 4px;font-size:13px;color:var(--pp-txt);margin:4px 4px 0 0;}
-.pp-chips{display:flex;flex-wrap:wrap;margin-top:4px;}
-.pp-persona-opt{display:flex;align-items:center;gap:10px;width:100%;background:var(--pp-fill3);
- border:1.5px solid transparent;border-radius:14px;padding:10px 14px;color:var(--pp-txt);font-size:14px;
- cursor:pointer;text-align:left;margin-bottom:6px;font-family:inherit;}
-.pp-persona-opt.on{border-color:var(--pp-accent);}
-.pp-persona-opt svg{margin-left:auto;color:var(--pp-accent);flex-shrink:0;width:16px;height:16px;}
-.pp-persona-opt-av{width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--pp-fill2);flex-shrink:0;}
-.pp-persona-opt-lb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-
-/* ══ feed ══ */
-.pp-feed-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.pp-story-tray{display:flex;gap:11px;padding:12px 14px;overflow-x:auto;scrollbar-width:none;
- border-bottom:.5px solid var(--pp-sep);}
-.pp-story-tray::-webkit-scrollbar{display:none;}
-.pp-story-cell{flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;width:74px;}
-.pp-story-ring{position:relative;width:72px;height:72px;border-radius:50%;display:flex;align-items:center;justify-content:center;padding:2.5px;}
-.pp-story-ring.unseen{background:conic-gradient(from 0deg,#ff375f,#ff9f0a,#bf5af2,#ff375f);animation:pp-spin 7s linear infinite;}
-.pp-story-ring.close{background:conic-gradient(from 0deg,#30d158,#a4f0b8,#30d158);}
-.pp-story-ring.seen{background:var(--pp-sep);}
-.pp-story-ring.add{background:var(--pp-fill2);}
-@keyframes pp-spin{to{transform:rotate(360deg)}}
-.pp-story-ring>*{border:2.5px solid rgba(12,12,16,.96);box-sizing:border-box;}
-#pp-frame.light .pp-story-ring>*{border-color:rgba(255,255,255,.96);}
-.pp-story-plus{position:absolute;bottom:-1px;right:-1px;width:23px;height:23px;border-radius:50%;
- background:var(--pp-accent);color:#fff;display:flex;align-items:center;justify-content:center;
- border:2px solid rgba(12,12,16,.96)!important;}
-.pp-story-plus svg{width:13px;height:13px;}
-.pp-story-cell-name{font-size:11px;color:var(--pp-txt3);max-width:72px;overflow:hidden;text-overflow:ellipsis;
- white-space:nowrap;text-align:center;}
-.pp-feed-list{padding:6px 0 20px;}
-.pp-post{padding:12px 0 4px;border-bottom:.5px solid var(--pp-sep);}
-.pp-post-head{display:flex;align-items:center;gap:10px;padding:0 16px 9px;}
-.pp-post-who{flex:1;min-width:0;display:flex;flex-direction:column;}
-.pp-post-name{font-size:14px;font-weight:700;color:var(--pp-txt);display:flex;align-items:center;gap:4px;}
-.pp-post-name svg{width:12px;height:12px;color:var(--pp-txt3);}
-.pp-post-age{font-size:11px;color:var(--pp-txt3);}
-.pp-post-more{background:none;border:none;color:var(--pp-txt3);cursor:pointer;padding:4px;display:flex;}
-.pp-post-more svg{width:17px;height:17px;}
-.pp-post-text{font-size:15px;line-height:1.52;color:var(--pp-txt);white-space:pre-wrap;word-break:break-word;
- cursor:pointer;padding:0 16px 9px;}
-.pp-post-textbg{margin:0 16px 9px;border-radius:18px;padding:26px 20px;font-size:19px;font-weight:600;line-height:1.5;
- color:#fff;text-align:center;text-shadow:0 2px 12px rgba(0,0,0,.28);cursor:pointer;}
-.pp-post-media{position:relative;margin-bottom:9px;}
-.pp-post-img{width:100%;aspect-ratio:1/1;background:#000 center/cover no-repeat;background-color:var(--pp-fill3);}
-.pp-carousel{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;}
-.pp-carousel::-webkit-scrollbar{display:none;}
-.pp-carousel .pp-post-img{min-width:100%;scroll-snap-align:center;}
-.pp-carousel-dots{position:absolute;bottom:9px;left:0;right:0;display:flex;justify-content:center;gap:5px;}
-.pp-carousel-dots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.45);}
-.pp-carousel-dots i.on{background:#fff;}
-.pp-post-hearts{position:absolute;inset:0;pointer-events:none;overflow:hidden;}
-.pp-fly-heart{position:absolute;color:#ff375f;animation:pp-fly 1s var(--pp-ease) forwards;}
-.pp-fly-heart svg{width:64px;height:64px;filter:drop-shadow(0 3px 12px rgba(0,0,0,.4));}
-@keyframes pp-fly{0%{transform:scale(.3);opacity:0}22%{transform:scale(1.18);opacity:1}100%{transform:scale(1) translateY(-40px);opacity:0}}
-.pp-post-actions{display:flex;align-items:center;gap:16px;padding:0 16px 6px;}
-.pp-post-actions button{display:flex;align-items:center;gap:5px;background:none;border:none;color:var(--pp-txt2);
- font-size:14px;cursor:pointer;padding:4px 0;font-family:inherit;}
-.pp-post-actions svg{width:21px;height:21px;}
-.pp-post-actions .on{color:#ff375f;}
-.pp-post-actions .saved{color:var(--pp-accent);}
-.pp-post-actions .push{margin-left:auto;}
-.pp-post-stats{padding:0 16px 8px;font-size:12px;color:var(--pp-txt3);display:flex;gap:12px;}
-.pp-tag{color:var(--pp-accent);cursor:pointer;}
-.pp-poll-post{padding:0 16px 10px;}
-.pp-post-full{border-bottom:none;}
-.pp-post-shared-note{margin:0 16px 8px;padding:8px 12px;background:var(--pp-fill3);border-radius:12px;
- font-size:12px;color:var(--pp-txt2);cursor:pointer;display:flex;align-items:center;gap:6px;}
-.pp-post-shared-note svg{width:13px;height:13px;flex-shrink:0;}
-.pp-cmt-head{font-size:13px;font-weight:700;color:var(--pp-txt3);padding:12px 16px 4px;}
-.pp-cmt{display:flex;gap:10px;padding:8px 16px;}
-.pp-cmt.child{padding-left:46px;}
-.pp-cmt-body{flex:1;min-width:0;}
-.pp-cmt-bubble{background:var(--pp-fill3);border-radius:15px;padding:8px 12px;cursor:pointer;}
-.pp-cmt-name{font-size:13px;font-weight:700;color:var(--pp-txt);display:block;}
-.pp-cmt-to{font-size:11px;color:var(--pp-accent);cursor:pointer;margin-right:4px;}
-.pp-cmt-txt{font-size:14px;line-height:1.42;color:var(--pp-txt);word-break:break-word;}
-.pp-cmt-meta{display:flex;align-items:center;gap:14px;padding:4px 12px 0;font-size:12px;color:var(--pp-txt3);}
-.pp-cmt-meta button{background:none;border:none;color:var(--pp-txt3);font-size:12px;font-weight:600;cursor:pointer;
- padding:0;display:flex;align-items:center;gap:4px;font-family:inherit;}
-.pp-cmt-meta svg{width:13px;height:13px;}
-.pp-cmt-meta .on{color:#ff375f;}
-.pp-fab-inpage{position:absolute;right:16px;bottom:74px;width:52px;height:52px;border-radius:30%;border:none;
- background:var(--pp-accent);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;
- box-shadow:0 8px 24px rgba(0,0,0,.42);z-index:50;padding:0;transition:transform .16s var(--pp-spring);}
-.pp-fab-inpage:active{transform:scale(.9);}
-.pp-fab-inpage svg{width:23px;height:23px;}
-.pp-gridview{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;}
-.pp-gridcell{aspect-ratio:1;background:var(--pp-fill3) center/cover no-repeat;cursor:pointer;position:relative;
- display:flex;align-items:center;justify-content:center;overflow:hidden;}
-.pp-gridcell-txt{font-size:11px;line-height:1.4;color:var(--pp-txt2);padding:8px;
- display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;text-align:center;}
-.pp-gridcell-badge{position:absolute;top:5px;right:5px;color:#fff;filter:drop-shadow(0 1px 3px rgba(0,0,0,.5));}
-.pp-gridcell-badge svg{width:14px;height:14px;}
-.pp-taglist{display:flex;flex-wrap:wrap;gap:7px;padding:12px 16px;}
-.pp-taglist button{background:var(--pp-fill3);border:none;color:var(--pp-accent);font-size:13px;padding:6px 13px;
- border-radius:15px;cursor:pointer;font-family:inherit;}
-
-/* profile */
-.pp-prof-top{display:flex;align-items:center;gap:18px;padding:16px 18px 10px;}
-.pp-prof-stats{flex:1;display:flex;justify-content:space-around;}
-.pp-prof-stat{text-align:center;cursor:pointer;}
-.pp-prof-stat b{display:block;font-size:17px;font-weight:700;}
-.pp-prof-stat span{font-size:12px;color:var(--pp-txt3);}
-.pp-prof-name{padding:0 18px;font-size:15px;font-weight:700;display:flex;align-items:center;gap:6px;}
-.pp-prof-name svg{width:14px;height:14px;color:var(--pp-txt3);}
-.pp-prof-handle{padding:1px 18px 0;font-size:13px;color:var(--pp-txt3);}
-.pp-prof-bio{padding:6px 18px 0;font-size:14px;line-height:1.5;color:var(--pp-txt2);white-space:pre-wrap;}
-.pp-prof-link{padding:4px 18px 0;font-size:13px;color:var(--pp-accent);display:flex;align-items:center;gap:5px;}
-.pp-prof-link svg{width:13px;height:13px;}
-.pp-prof-btns{display:flex;gap:8px;padding:12px 18px;}
-.pp-highlights{display:flex;gap:12px;padding:4px 18px 12px;overflow-x:auto;scrollbar-width:none;}
-.pp-highlights::-webkit-scrollbar{display:none;}
-.pp-hl-cell{flex-shrink:0;width:64px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer;}
-.pp-hl-ring{width:62px;height:62px;border-radius:50%;border:1.5px solid var(--pp-sep);padding:3px;
- display:flex;align-items:center;justify-content:center;background:var(--pp-fill3) center/cover no-repeat;}
-.pp-hl-name{font-size:11px;color:var(--pp-txt3);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-
-/* ══ story viewer ══ */
-#pp-story-viewer{position:absolute;inset:0;z-index:800;background:#000;overflow:hidden;display:none;}
-.pp-sv-bars{position:absolute;top:9px;left:9px;right:9px;display:flex;gap:4px;z-index:4;}
-.pp-sv-bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.3);overflow:hidden;}
-.pp-sv-bar i{display:block;height:100%;width:0;background:#fff;border-radius:2px;}
-.pp-sv-bar i.done{width:100%;}
-@keyframes pp-sv-fill{from{width:0}to{width:100%}}
-.pp-sv-top{position:absolute;top:22px;left:12px;right:12px;display:flex;align-items:center;justify-content:space-between;z-index:4;}
-.pp-sv-who{display:flex;align-items:center;gap:8px;min-width:0;}
-.pp-sv-name{font-size:14px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.6);}
-.pp-sv-age{font-size:12px;color:rgba(255,255,255,.7);}
-.pp-sv-tools{display:flex;gap:2px;}
-.pp-sv-tools button{background:none;border:none;color:#fff;cursor:pointer;padding:7px;display:flex;}
-.pp-sv-tools svg{width:17px;height:17px;}
-.pp-sv-body{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
-.pp-sv-img{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat;}
-.pp-sv-cap{position:absolute;bottom:98px;left:20px;right:20px;z-index:3;font-size:16px;line-height:1.5;color:#fff;
- text-align:center;text-shadow:0 2px 12px rgba(0,0,0,.8);}
-.pp-sv-text{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:44px 28px;
- box-sizing:border-box;font-size:25px;font-weight:600;line-height:1.5;text-align:center;
- text-shadow:0 2px 14px rgba(0,0,0,.3);}
-.pp-sv-tap{position:absolute;top:66px;bottom:92px;width:30%;background:none;border:none;cursor:pointer;z-index:3;}
-.pp-sv-tap.prev{left:0;}
-.pp-sv-tap.next{right:0;}
-.pp-sv-footer{position:absolute;bottom:0;left:0;right:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));
- display:flex;gap:10px;z-index:4;background:linear-gradient(0deg,rgba(0,0,0,.55),transparent);}
-.pp-sv-btn{flex:1;background:rgba(255,255,255,.16);border:none;color:#fff;border-radius:18px;padding:11px;
- font-size:14px;cursor:pointer;backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;gap:6px;
- font-family:inherit;}
-.pp-sv-btn svg{width:15px;height:15px;}
-.pp-sv-btn.danger{background:rgba(255,69,58,.85);flex:0 0 auto;padding:11px 16px;}
-.pp-sv-reply-bar{position:absolute;bottom:0;left:0;right:0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));
- display:flex;align-items:center;gap:10px;z-index:4;background:linear-gradient(0deg,rgba(0,0,0,.55),transparent);}
-.pp-sv-reply-input{flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);border-radius:20px;
- padding:10px 16px;color:#fff;font-size:15px;backdrop-filter:blur(12px);font-family:inherit;}
-.pp-sv-reply-input:focus{outline:none;border-color:#fff;}
-.pp-sv-reply-input::placeholder{color:rgba(255,255,255,.6);}
-.pp-sv-like{width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);border:none;color:#fff;
- cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;backdrop-filter:blur(12px);padding:0;}
-.pp-sv-like svg{width:20px;height:20px;}
-.pp-sv-like.on{color:#ff375f;}
-.pp-sv-viewers{position:absolute;left:0;right:0;bottom:0;max-height:62%;background:var(--pp-sheet);
- border-radius:22px 22px 0 0;z-index:6;transform:translateY(100%);transition:transform .34s var(--pp-spring);
- display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom);}
-.pp-sv-viewers.show{transform:none;}
-.pp-sv-viewers-head{padding:14px 18px 10px;font-size:15px;font-weight:700;color:var(--pp-txt);
- display:flex;align-items:center;justify-content:space-between;}
-.pp-sv-viewers-list{flex:1;overflow-y:auto;}
-.pp-sv-grab{width:38px;height:4px;border-radius:3px;background:var(--pp-fill1);margin:8px auto 0;}
-
-/* ══ call ══ */
-#pp-scr-call,#pp-scr-callend{background:#000;}
-.pp-call-bg{position:absolute!important;inset:0!important;z-index:0!important;background-color:#12121a;
- background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important;
- filter:blur(30px) brightness(.68) saturate(1.15);transform:scale(1.28);pointer-events:none;}
-.pp-call-bg.no-img{filter:none;transform:none;background:radial-gradient(120% 90% at 50% 0%,#2a2a33,#08080b 70%)!important;}
-.pp-call-bg::after{content:'';position:absolute;inset:0;
- background:linear-gradient(180deg,rgba(10,10,18,.22),rgba(10,10,18,.44) 55%,rgba(10,10,18,.74));}
-.pp-call-top{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:5px;padding:44px 0 6px;}
-.pp-call-sub{font-size:14px;color:rgba(235,235,245,.7);letter-spacing:.2px;}
-.pp-call-name{font-size:31px;font-weight:600;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.5);}
-.pp-call-status{font-size:15px;color:rgba(235,235,245,.72);transition:opacity .4s;}
-.pp-call-dur{font-size:17px;color:rgba(235,235,245,.9);font-variant-numeric:tabular-nums;}
-#pp-call-av{margin-top:14px;}
-.pp-call-stage{position:relative;z-index:1;flex:1;display:flex;flex-direction:column;align-items:center;
- justify-content:center;padding:20px 30px;gap:14px;overflow:hidden;text-align:center;}
-.pp-call-line{font-size:23px;line-height:1.5;color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.8);opacity:0;
- transform:translateY(14px);transition:opacity .6s,transform .6s;max-width:100%;font-weight:500;}
-.pp-call-line.me{font-size:17px;color:rgba(235,235,245,.6);font-weight:400;}
-.pp-call-line.show{opacity:1;transform:none;}
-.pp-call-line.fade{opacity:0;transform:translateY(-12px);}
-.pp-call-typing{position:relative;z-index:1;display:none;gap:5px;align-self:center;margin:0 auto 8px;padding:10px 16px;
- background:rgba(255,255,255,.14);border-radius:16px;width:fit-content;backdrop-filter:blur(12px);}
-.pp-call-typing.show{display:flex;}
-.pp-call-typing span{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.85);animation:pp-bounce .9s infinite ease-in-out;}
-.pp-call-typing span:nth-child(2){animation-delay:.15s;}
-.pp-call-typing span:nth-child(3){animation-delay:.3s;}
-.pp-call-inputbar{position:relative;z-index:1;display:flex;align-items:flex-end;gap:8px;padding:6px 16px;}
-.pp-call-input{flex:1;background:rgba(255,255,255,.14);border:none;border-radius:20px;padding:10px 16px;color:#fff;
- font-size:16px;resize:none;line-height:1.4;max-height:80px;font-family:inherit;backdrop-filter:blur(12px);}
-.pp-call-input:focus{outline:none;}
-.pp-call-input::placeholder{color:rgba(235,235,245,.5);}
-.pp-call-ctrls{position:relative;z-index:1;padding:12px 0 calc(30px + env(safe-area-inset-bottom));}
-.pp-call-active-ctrls{display:flex;align-items:center;justify-content:center;gap:32px;}
-.pp-cc{background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;
- color:#fff;font-size:11px;padding:0;font-family:inherit;}
-.pp-cc-ic{width:62px;height:62px;border-radius:50%;display:flex;align-items:center;justify-content:center;
- background:rgba(255,255,255,.16);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .15s;}
-.pp-cc-ic svg{width:24px;height:24px;}
-.pp-cc.on .pp-cc-ic{background:#fff;color:#000;}
-.pp-cc-lb{color:rgba(235,235,245,.85);}
-.pp-call-end{width:62px;height:62px;border-radius:50%;background:#ff453a;border:none;color:#fff;cursor:pointer;
- display:flex;align-items:center;justify-content:center;box-shadow:0 6px 22px rgba(255,69,58,.5);
- transition:transform .14s var(--pp-spring);padding:0;}
-.pp-call-end svg{width:26px;height:26px;}
-.pp-call-end:active{transform:scale(.9);}
-.pp-call-answer{display:none;align-items:flex-end;justify-content:space-around;padding:0 20px;}
-.pp-ans-btn{background:none;border:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;
- color:#fff;font-size:12px;padding:0;font-family:inherit;}
-.pp-ans-btn .pp-ans-ic{width:66px;height:66px;border-radius:50%;display:flex;align-items:center;justify-content:center;}
-.pp-ans-btn svg{width:28px;height:28px;}
-.pp-ans-btn.decline .pp-ans-ic{background:#ff453a;box-shadow:0 6px 22px rgba(255,69,58,.5);}
-.pp-ans-btn.accept .pp-ans-ic{background:#30d158;box-shadow:0 6px 22px rgba(48,209,88,.5);}
-.pp-ans-btn:active .pp-ans-ic{transform:scale(.92);}
-#pp-scr-call.ringing .pp-call-active-ctrls{display:none;}
-#pp-scr-call.ringing .pp-call-answer{display:flex;}
-#pp-scr-call.ringing .pp-call-inputbar,#pp-scr-call.ringing .pp-call-stage,#pp-scr-call.ringing .pp-call-typing{display:none;}
-#pp-scr-call.ringing .pp-call-top{flex:1;justify-content:center;}
-.pp-calllog-row{display:flex;align-items:center;gap:13px;padding:11px 16px;cursor:pointer;border-bottom:.5px solid var(--pp-sep2);}
-.pp-calllog-row:active{background:var(--pp-fill3);}
-.pp-transcript-body{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;}
-
-/* ══ wallet ══ */
-.pp-wallet-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 26px;}
-.pp-wcard{position:relative;border-radius:24px;padding:20px;color:#fff;overflow:hidden;
- background:linear-gradient(148deg,rgba(94,92,230,.92),rgba(10,132,255,.86) 52%,rgba(48,209,88,.72));
- box-shadow:0 16px 40px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.28);}
-.pp-wcard::before{content:'';position:absolute;top:-46%;right:-22%;width:230px;height:230px;border-radius:50%;
- background:radial-gradient(circle,rgba(255,255,255,.26),transparent 70%);}
-.pp-wcard::after{content:'';position:absolute;inset:0;backdrop-filter:blur(2px);pointer-events:none;}
-.pp-wcard>*{position:relative;z-index:1;}
-.pp-wcard-top{display:flex;align-items:center;justify-content:space-between;}
-.pp-wcard-lb{font-size:12px;font-weight:700;opacity:.88;letter-spacing:.6px;text-transform:uppercase;}
-.pp-wcard-top svg{width:22px;height:22px;opacity:.9;}
-.pp-wcard-bal{font-size:35px;font-weight:800;margin:14px 0 4px;letter-spacing:-1.2px;}
-.pp-wcard-chg{font-size:12px;opacity:.85;display:flex;align-items:center;gap:4px;}
-.pp-wcard-chg svg{width:12px;height:12px;}
-.pp-wcard-foot{display:flex;align-items:center;justify-content:space-between;font-size:13px;opacity:.86;margin-top:14px;}
-.pp-wcard-acc{font-variant-numeric:tabular-nums;letter-spacing:1.4px;}
-.pp-wacts{display:flex;gap:9px;margin:14px 0;}
-.pp-wact{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;background:var(--pp-card);
- border:.5px solid var(--pp-sep2);border-radius:18px;padding:13px 6px;color:var(--pp-txt);font-size:12px;
- font-weight:600;cursor:pointer;font-family:inherit;backdrop-filter:blur(16px);
- transition:transform .16s var(--pp-spring);}
-.pp-wact:active{transform:scale(.94);}
-.pp-wact svg{width:21px;height:21px;color:var(--pp-accent);}
-.pp-wchart{background:var(--pp-card);border:.5px solid var(--pp-sep2);border-radius:18px;padding:14px;margin-bottom:8px;}
-.pp-wchart-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;
- color:var(--pp-txt2);margin-bottom:12px;}
-.pp-wchart-head svg{width:14px;height:14px;vertical-align:-2px;margin-right:3px;}
-.pp-wchart-bars{display:flex;align-items:flex-end;gap:7px;height:88px;}
-.pp-wbar{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end;}
-.pp-wbar-stack{width:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;height:100%;}
-.pp-wbar-in{background:linear-gradient(180deg,#30d158,#22a148);border-radius:4px 4px 0 0;min-height:2px;}
-.pp-wbar-out{background:linear-gradient(180deg,#ff6482,#ff375f);border-radius:0 0 4px 4px;min-height:2px;}
-.pp-wbar-lb{font-size:10px;color:var(--pp-txt3);}
-.pp-wlegend{display:flex;gap:14px;margin-top:10px;font-size:11px;color:var(--pp-txt3);}
-.pp-wlegend i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px;}
-.pp-whist{background:var(--pp-card);border:.5px solid var(--pp-sep2);border-radius:18px;overflow:hidden;}
-.pp-whist-day{padding:9px 14px 4px;font-size:11px;font-weight:700;color:var(--pp-txt3);text-transform:uppercase;
- letter-spacing:.5px;background:var(--pp-fill3);}
-.pp-wrow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--pp-sep2);}
-.pp-wrow:last-child{border-bottom:none;}
-.pp-wic{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-.pp-wic svg{width:17px;height:17px;}
-.pp-wic.in{background:rgba(48,209,88,.2);color:#30d158;}
-.pp-wic.out{background:rgba(255,69,58,.16);color:#ff453a;}
-.pp-wrow-meta{flex:1;min-width:0;}
-.pp-wrow-name{font-size:15px;font-weight:600;color:var(--pp-txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-wrow-sub{font-size:12px;color:var(--pp-txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-wamt{font-size:16px;font-weight:700;flex-shrink:0;font-variant-numeric:tabular-nums;}
-.pp-wamt.in{color:#30d158;}
-.pp-wamt.out{color:var(--pp-txt);}
-.pp-wbot{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--pp-sep2);}
-.pp-wbot:last-child{border-bottom:none;}
-.pp-wbot-bal{font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;}
-
-/* ══ period ══ */
-.pp-period-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 26px;}
-.pp-ring-wrap{display:flex;flex-direction:column;align-items:center;padding:10px 0 16px;}
-.pp-ring{position:relative;width:196px;height:196px;}
-.pp-ring svg{width:100%;height:100%;transform:rotate(-90deg);}
-.pp-ring-bg{fill:none;stroke:var(--pp-fill3);stroke-width:14;}
-.pp-ring-fg{fill:none;stroke:url(#pp-ring-grad);stroke-width:14;stroke-linecap:round;
- transition:stroke-dashoffset .9s var(--pp-ease);}
-.pp-ring-mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;}
-.pp-ring-day{font-size:44px;font-weight:800;letter-spacing:-2px;line-height:1;}
-.pp-ring-lb{font-size:13px;color:var(--pp-txt3);font-weight:600;}
-.pp-ring-phase{font-size:12px;padding:3px 11px;border-radius:11px;background:var(--pp-fill3);color:var(--pp-txt2);margin-top:5px;}
-.pp-pstats{display:flex;gap:9px;margin-bottom:12px;}
-.pp-pstat{flex:1;background:var(--pp-card);border:.5px solid var(--pp-sep2);border-radius:16px;padding:12px 10px;text-align:center;}
-.pp-pstat b{display:block;font-size:19px;font-weight:700;}
-.pp-pstat span{font-size:11px;color:var(--pp-txt3);}
-.pp-cal-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px;}
-.pp-cal-head b{font-size:16px;font-weight:700;}
-.pp-cal-nav{width:34px;height:34px;border-radius:50%;border:none;background:var(--pp-fill3);color:var(--pp-txt);
- cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
-.pp-cal-nav svg{width:10px;height:16px;}
-.pp-cal-dow{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;}
-.pp-cal-dow span{text-align:center;font-size:11px;color:var(--pp-txt3);padding:4px 0;}
-.pp-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
-.pp-cal-cell{aspect-ratio:1;border:none;border-radius:50%;background:transparent;color:var(--pp-txt);font-size:14px;
- cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
- position:relative;font-family:inherit;transition:transform .14s var(--pp-spring);}
-.pp-cal-cell:active{transform:scale(.88);}
-.pp-cal-cell.empty{visibility:hidden;pointer-events:none;}
-.pp-cal-cell.today{box-shadow:inset 0 0 0 1.5px var(--pp-accent);}
-.pp-cal-cell.on{background:linear-gradient(155deg,#ff6482,#ff375f);color:#fff;font-weight:700;}
-.pp-cal-cell.pred{box-shadow:inset 0 0 0 1.5px rgba(255,100,130,.5);color:rgba(255,140,160,.9);}
-.pp-cal-cell.ovu{box-shadow:inset 0 0 0 1.5px rgba(50,173,230,.5);}
-.pp-cal-dot{width:4px;height:4px;border-radius:50%;background:var(--pp-txt3);}
-.pp-cal-cell.on .pp-cal-dot{background:#fff;}
-.pp-cal-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:11px;color:var(--pp-txt3);}
-.pp-cal-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px;}
-.pp-tags-pick{display:flex;flex-wrap:wrap;gap:7px;}
-.pp-tag-btn{background:var(--pp-fill3);border:1.5px solid transparent;color:var(--pp-txt2);font-size:13px;
- padding:7px 13px;border-radius:15px;cursor:pointer;font-family:inherit;transition:all .16s;}
-.pp-tag-btn.on{background:rgba(255,55,95,.2);border-color:#ff375f;color:var(--pp-txt);}
-.pp-cyclerow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:.5px solid var(--pp-sep2);}
-.pp-cyclerow:last-child{border-bottom:none;}
-.pp-cycle-ic{width:34px;height:34px;border-radius:50%;background:rgba(255,55,95,.16);color:#ff6482;
- display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-.pp-cycle-ic svg{width:15px;height:15px;}
-.pp-promptbox{display:block;width:100%;box-sizing:border-box;min-height:130px;max-height:360px;
- overflow:auto;-webkit-overflow-scrolling:touch;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;
- background:var(--pp-fill3);border:.5px solid var(--pp-sep2);border-radius:14px;padding:12px 14px;font-size:12px;line-height:1.6;
- color:var(--pp-txt2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;}
-
-/* ══ overlays ══ */
-.pp-ov{position:absolute;inset:0;z-index:9500;display:flex;background:rgba(0,0,0,.5);
- backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);box-sizing:border-box;}
-.pp-ov.center{align-items:center;justify-content:center;padding:28px;}
-.pp-ov.bottom{align-items:flex-end;justify-content:center;}
-.pp-dlg{background:var(--pp-sheet);backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);
- border-radius:20px;max-width:304px;width:100%;padding:20px;box-shadow:0 24px 64px rgba(0,0,0,.5);
- border:.5px solid rgba(255,255,255,.12);animation:pp-dlg-in .26s var(--pp-spring);
- max-height:calc(100% - 12px);display:flex;flex-direction:column;box-sizing:border-box;}
-@keyframes pp-dlg-in{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
-.pp-dlg-title{font-size:16px;font-weight:700;color:var(--pp-txt);margin-bottom:10px;flex-shrink:0;}
-.pp-dlg-body{font-size:13px;line-height:1.6;color:var(--pp-txt2);overflow-y:auto;min-height:0;max-height:60vh;}
-.pp-dlg-row{display:flex;gap:8px;margin-top:14px;flex-shrink:0;}
-.pp-dlg-row .pp-btn{flex:1;}
-.pp-sheet{width:100%;max-width:393px;background:var(--pp-sheet);
- backdrop-filter:blur(34px) saturate(1.7);-webkit-backdrop-filter:blur(34px) saturate(1.7);
- border-radius:22px 22px 0 0;padding-bottom:calc(10px + env(safe-area-inset-bottom));
- box-shadow:0 -14px 44px rgba(0,0,0,.5);animation:pp-sheet-in .3s var(--pp-spring);
- display:flex;flex-direction:column;max-height:76%;}
-@keyframes pp-sheet-in{from{transform:translateY(100%)}to{transform:none}}
-.pp-sheet-grab{width:38px;height:4px;border-radius:3px;background:var(--pp-fill1);margin:8px auto 4px;flex-shrink:0;}
-.pp-sheet-head{padding:8px 18px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
-.pp-sheet-title{font-size:16px;font-weight:700;color:var(--pp-txt);}
-.pp-sheet-body{flex:1;overflow-y:auto;padding:0 4px;}
-.pp-sheet-acts{padding:4px 10px 6px;}
-.pp-sheet-act{width:100%;background:none;border:none;border-top:.5px solid var(--pp-sep2);color:var(--pp-txt);
- font-size:16px;padding:14px;cursor:pointer;text-align:left;display:flex;align-items:center;gap:11px;font-family:inherit;
- border-radius:0;}
-.pp-sheet-act:first-child{border-top:none;}
-.pp-sheet-act:active{background:var(--pp-fill3);}
-.pp-sheet-act svg{width:18px;height:18px;color:var(--pp-txt3);flex-shrink:0;}
-.pp-sheet-act.danger{color:#ff453a;}
-.pp-sheet-act.danger svg{color:#ff453a;}
-.pp-sheet-cancel{margin:6px 10px 0;background:var(--pp-fill2);border:none;color:var(--pp-accent);font-size:16px;
- font-weight:600;padding:14px;border-radius:15px;cursor:pointer;width:calc(100% - 20px);font-family:inherit;}
-.pp-ms-row{display:flex;align-items:center;gap:12px;width:100%;background:none;border:none;
- border-top:.5px solid var(--pp-sep2);padding:11px 16px;color:var(--pp-txt);cursor:pointer;text-align:left;font-family:inherit;}
-.pp-ms-check{width:23px;height:23px;border-radius:50%;border:1.5px solid var(--pp-fill1);display:flex;
- align-items:center;justify-content:center;color:#fff;flex-shrink:0;}
-.pp-ms-check.on{background:var(--pp-accent);border-color:var(--pp-accent);}
-.pp-ms-check svg{width:14px;height:14px;}
-.pp-quote{background:var(--pp-fill2);border-left:3px solid var(--pp-accent);border-radius:0 11px 11px 0;
- padding:8px 12px;margin-bottom:10px;}
-.pp-quote-lb{font-size:11px;color:var(--pp-accent);font-weight:600;margin-bottom:2px;}
-.pp-quote-txt{font-size:14px;color:var(--pp-txt);line-height:1.42;}
-
-/* toast */
-#pp-toast{position:absolute;bottom:88px;left:50%;transform:translateX(-50%) translateY(8px);
- background:var(--pp-glass2);color:var(--pp-txt);padding:10px 18px;border-radius:20px;font-size:14px;opacity:0;
- transition:opacity .22s,transform .28s var(--pp-spring);pointer-events:none;z-index:9900;
- backdrop-filter:blur(26px) saturate(1.6);white-space:nowrap;max-width:82%;overflow:hidden;text-overflow:ellipsis;
- box-shadow:0 8px 28px rgba(0,0,0,.4);border:.5px solid rgba(255,255,255,.12);}
-#pp-toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
-
-/* voice overlay */
-#pp-voice-ov{position:absolute;inset:0;z-index:400;background:rgba(0,0,0,.58);backdrop-filter:blur(18px);
- display:flex;align-items:center;justify-content:center;padding:40px 32px;opacity:0;transition:opacity .3s;}
-#pp-voice-ov.show{opacity:1;}
-.pp-voice-ov-inner{font-size:23px;line-height:1.5;color:#fff;text-align:center;text-shadow:0 2px 16px rgba(0,0,0,.7);}
-.pp-voice-ov-inner span{opacity:0;transform:translateY(8px);transition:opacity .35s,transform .35s;display:inline-block;}
-.pp-voice-ov-inner span.show{opacity:1;transform:none;}
-.pp-voice-ov-close{position:absolute;top:16px;right:16px;width:34px;height:34px;border-radius:50%;border:none;
- background:rgba(255,255,255,.18);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
-.pp-voice-ov-close svg{width:16px;height:16px;}
-
-/* loading */
-.pp-loading{display:flex;flex-direction:column;align-items:center;justify-content:center;height:180px;gap:10px;
- color:var(--pp-txt3);}
-.pp-spinner{width:34px;height:34px;border-radius:50%;border:3px solid var(--pp-fill2);border-top-color:var(--pp-accent);
- animation:pp-spin .9s linear infinite;}
-.pp-loading-txt{font-size:14px;}
-
-@media (max-width:440px){
- #pp-frame{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none;}
- .pp-home-clock{font-size:66px;}
- .pp-grid{gap:20px 10px;padding:16px 18px 6px;}
- .pp-grid.lay-big{gap:22px 14px;padding:16px 20px 6px;}
- .pp-grid.lay-dense{gap:14px 6px;padding:14px 10px 6px;}
- .pp-grid.lay-zen{gap:26px 12px;padding:24px 18px 6px;}
- .pp-icon{width:54px;height:54px;}
- .pp-icon svg{width:27px;height:27px;}
-}
-@media (prefers-reduced-motion:reduce){
- #pp-island,#pp-ext-island,.pp-island-av,.pp-island-body,.pp-bubble,.pp-app,.pp-gen,.pp-call-line,
- .pp-screen.pp-enter,.pp-dlg,.pp-sheet,.pp-story-ring.unseen,.pp-sv-bar i,.pp-fly-heart,.pp-spinner,
- .pp-swipe-inner,.pp-ring-fg{transition:none!important;animation:none!important;}
- .pp-sv-bar i.active{width:100%!important;}
-}
-.pp-sec-label svg{width:15px;height:15px;flex-shrink:0;}
-.pp-cmt-to svg{width:11px;height:11px;vertical-align:-1px;}
-/* ══ 1.8.2 : handoff cancel rows ══ */
-.pp-hoffrow{display:flex;align-items:flex-start;gap:9px;padding:9px 0;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-hoffrow:last-child{border-bottom:none;}
-.pp-hoffthumb{width:46px;height:46px;border-radius:11px;flex-shrink:0;
- background:var(--pp-fill3) center/cover no-repeat;display:flex;align-items:center;
- justify-content:center;color:var(--pp-txt3);}
-.pp-hoffthumb svg{width:16px;height:16px;opacity:.5;}
-.pp-hoffmeta{flex:1;min-width:0;}
-.pp-hofftop{font-size:11px;font-weight:700;color:var(--pp-accent);letter-spacing:.3px;}
-.pp-hofftxt{font-size:12px;line-height:1.5;color:var(--pp-txt2);margin-top:2px;
- word-break:break-word;}
-.pp-hoffnote{font-size:11px;color:var(--pp-txt3);margin-top:2px;font-style:italic;}
-.pp-hoffdel{border:none;background:var(--pp-fill3);color:#ff453a;border-radius:9px;
- width:30px;height:30px;display:flex;align-items:center;justify-content:center;
- padding:0;cursor:pointer;flex-shrink:0;transition:transform .13s var(--pp-spring);}
-.pp-hoffdel:active{transform:scale(.86);}
-.pp-hoffdel svg{width:14px;height:14px;}
-/* ══ 1.8.1 : caption inside image frame ══ */
-.pp-img-msg{position:relative;}
-.pp-img-cap-in{position:absolute;left:0;right:0;bottom:0;padding:16px 11px 8px;
- font-size:13px;line-height:1.42;color:#fff;border-radius:0 0 15px 15px;
- background:linear-gradient(0deg,rgba(0,0,0,.78),rgba(0,0,0,.42) 60%,transparent);
- text-shadow:0 1px 4px rgba(0,0,0,.7);word-break:break-word;
- max-height:52%;overflow-y:auto;overscroll-behavior:contain;}
-/* ══ 2.5.0 : account switcher + npc rows + token triple ══ */
-.pp-accpick{display:inline-flex;align-items:center;gap:6px;background:none;border:none;
- color:var(--pp-txt);font-size:15px;font-weight:700;cursor:pointer;padding:2px 0;
- font-family:inherit;max-width:100%;}
-.pp-accpick svg{width:13px;height:13px;opacity:.55;flex-shrink:0;
- transition:transform .2s var(--pp-ease);}
-.pp-accpick span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-accrow{display:flex;align-items:center;gap:11px;padding:11px 15px;cursor:pointer;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-accrow:last-child{border-bottom:none;}
-.pp-accrow:active{background:var(--pp-fill3);}
-.pp-accmeta{flex:1;min-width:0;}
-.pp-accname{font-size:14px;font-weight:600;color:var(--pp-txt);
- display:flex;align-items:center;gap:5px;}
-.pp-accname svg{width:12px;height:12px;color:var(--pp-txt3);flex-shrink:0;}
-.pp-acchandle{font-size:11px;color:var(--pp-txt3);margin-top:1px;}
-.pp-acccur{width:20px;height:20px;border-radius:50%;background:var(--pp-accent);
- color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
-.pp-acccur svg{width:12px;height:12px;}
-.pp-accbadge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;
- background:var(--pp-fill2);color:var(--pp-txt3);flex-shrink:0;}
-.pp-accbadge.secret{background:rgba(191,90,242,.2);color:#bf5af2;}
-.pp-npcrow{display:flex;align-items:center;gap:10px;padding:9px 14px;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-npcrow:last-child{border-bottom:none;}
-.pp-npcmeta{flex:1;min-width:0;cursor:pointer;}
-.pp-npcname{font-size:13px;font-weight:600;color:var(--pp-txt);
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-npcsub{font-size:10px;color:var(--pp-txt3);margin-top:1px;
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-npcbtns{display:flex;gap:5px;flex-shrink:0;}
-.pp-npcbtns button{width:30px;height:30px;border:none;border-radius:9px;
- background:var(--pp-fill3);color:var(--pp-accent);cursor:pointer;padding:0;
- display:flex;align-items:center;justify-content:center;
- transition:transform .13s var(--pp-spring);}
-.pp-npcbtns button:active{transform:scale(.88);}
-.pp-npcbtns svg{width:14px;height:14px;}
-.pp-toktriple{display:flex;gap:5px;flex-shrink:0;align-items:center;}
-.pp-tokfull{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;
- background:var(--pp-fill3);color:var(--pp-txt3);white-space:nowrap;}
-.pp-toksent{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;
- white-space:nowrap;}
-.pp-toksent.yes{background:rgba(48,209,88,.2);color:#30d158;}
-.pp-toksent.no{background:rgba(255,159,10,.18);color:#ff9f0a;}
-/* ══ 2.6.0 : วงคนรู้จัก ══ */
-.pp-circlebtn{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;
- background:var(--pp-fill2);border:none;border-radius:14px;padding:10px 13px;
- color:var(--pp-txt);font-size:13px;font-weight:600;cursor:pointer;
- font-family:inherit;transition:transform .14s var(--pp-spring);}
-.pp-circlebtn:active{transform:scale(.94);}
-.pp-circlebtn svg{width:15px;height:15px;flex-shrink:0;color:var(--pp-txt2);}
-.pp-circlebtn b{font-weight:700;}
-.pp-prof-stat.tapable:active{opacity:.55;}
-.pp-circrow{display:flex;align-items:center;gap:10px;padding:10px 15px;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-circrow:last-child{border-bottom:none;}
-.pp-circmeta{flex:1;min-width:0;cursor:pointer;}
-.pp-circname{font-size:14px;font-weight:600;color:var(--pp-txt);
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-circsub{font-size:11px;color:var(--pp-txt3);margin-top:1px;
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-circdir{font-size:10px;font-weight:700;padding:3px 8px;border-radius:8px;
- flex-shrink:0;cursor:pointer;white-space:nowrap;}
-.pp-circdir.follows{background:rgba(10,132,255,.18);color:#0a84ff;}
-.pp-circdir.followed{background:rgba(48,209,88,.18);color:#30d158;}
-.pp-circdir.mutual{background:rgba(191,90,242,.2);color:#bf5af2;}
-.pp-circbtns{display:flex;gap:5px;flex-shrink:0;}
-.pp-circbtns button{width:30px;height:30px;border:none;border-radius:9px;
- background:var(--pp-fill3);color:var(--pp-accent);cursor:pointer;padding:0;
- display:flex;align-items:center;justify-content:center;
- transition:transform .13s var(--pp-spring);}
-.pp-circbtns button:active{transform:scale(.88);}
-.pp-circbtns svg{width:14px;height:14px;}
-/* ══ 2.7.0 : คุมขนาดลูกศรที่เคยยืดเต็มกล่อง ══ */
-.pp-accrow > svg,
-.pp-circrow > svg,
-.pp-npcrow > svg{width:10px;height:15px;opacity:.4;flex-shrink:0;}
-.pp-accrow .pp-acccur svg{width:12px;height:12px;}
-.pp-relrow{display:flex;align-items:center;gap:10px;padding:11px 15px;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-relrow:last-child{border-bottom:none;}
-.pp-rellb{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
-.pp-rellb b{font-size:13.5px;font-weight:600;color:var(--pp-txt);}
-.pp-rellb span{font-size:11px;color:var(--pp-txt3);line-height:1.4;}
-.pp-npckwtag{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;
- background:rgba(10,132,255,.16);color:#0a84ff;flex-shrink:0;}
-.pp-npckwtag.off{background:var(--pp-fill2);color:var(--pp-txt3);}
-.pp-explall{margin-left:auto;background:var(--pp-fill3);border:none;
- color:var(--pp-accent);font-size:11px;font-weight:700;padding:4px 11px;
- border-radius:10px;cursor:pointer;font-family:inherit;}
-.pp-explall.on{background:var(--pp-accent);color:#fff;}
-/* ══ 2.7.2 : แจ้งเตือนกลางแชทกดได้ ══ */
-.pp-syswrap{align-self:center;display:flex;align-items:center;gap:8px;
- max-width:88%;margin:12px auto 4px;}
-.pp-syswrap .pp-sysline{margin:0;cursor:pointer;
- transition:background .14s,transform .13s var(--pp-spring);}
-.pp-syswrap .pp-sysline:active{background:var(--pp-fill2);transform:scale(.97);}
-.pp-syswrap .pp-ms-check{width:20px;height:20px;flex-shrink:0;}
-.pp-syswrap .pp-ms-check svg{width:12px;height:12px;}
-/* ══ 2.8.0 : แท็ก + บัญชีล็อก ══ */
-.pp-mention{font-weight:600;}
-/* ══ 2.14.0 แถบทางลัดล่างจอ ══ */
-/* ★ 2.15.1 เดิมใช้ margin บนแบบอัตโนมัติ ทำให้ตำแหน่งเปลี่ยนตามความสูงของตะแกรงแอพ
-   พอเปลี่ยนไปหน้าที่ไม่มีแอพ แถบเลยขยับขึ้นลง ตอนนี้ให้ตะแกรงดูดพื้นที่ว่างแทน
-   แถบล่างจึงอยู่ติดขอบล่างเสมอ ไม่ว่าหน้านั้นจะมีแอพกี่ตัว */
-#pp-dock{display:flex;justify-content:space-around;align-items:center;gap:8px;
- margin:0 14px 2px;padding:11px 10px;border-radius:28px;flex-shrink:0;
- background:var(--pp-fill3);backdrop-filter:blur(22px) saturate(170%);
- -webkit-backdrop-filter:blur(22px) saturate(170%);
- box-shadow:inset 0 0 0 .5px var(--pp-sep);}
-#pp-frame.pp-themed #pp-dock{background:var(--ppt-soft);}
-.pp-dockapp{flex:0 0 auto;gap:0;}
-.pp-dockapp .pp-label{display:none;}
-/* เพลงที่กำลังเล่น */
-.pp-nowplay{display:flex;align-items:center;gap:11px;margin:0 16px 12px;padding:11px 13px;
- border-radius:18px;background:var(--pp-fill2);}
-.pp-nowcover{width:46px;height:46px;border-radius:11px;flex-shrink:0;display:grid;place-items:center;
- background:var(--pp-fill3);background-size:cover;background-position:center;color:var(--pp-txt3);}
-.pp-nowcover.sm{width:38px;height:38px;border-radius:9px;}
-.pp-nowcover svg{width:20px;height:20px;}
-.pp-nowmeta{flex:1;min-width:0;}
-.pp-nowmeta b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-nowmeta span{font-size:11px;color:var(--pp-accent);}
-.pp-nowbtn{border:0;width:40px;height:40px;border-radius:50%;background:var(--pp-accent);color:#fff;
- cursor:pointer;display:grid;place-items:center;flex-shrink:0;}
-.pp-nowbtn svg{width:17px;height:17px;}
-/* ══ 2.18.1 ความรู้สึกบนข้อความ ══ */
-.pp-react{position:absolute;bottom:-11px;right:8px;z-index:3;font-size:14px;line-height:1;
- background:var(--pp-glass2,rgba(60,60,64,.9));border-radius:99px;padding:3px 6px;
- box-shadow:0 2px 7px rgba(0,0,0,.28),inset 0 0 0 .5px var(--pp-sep);}
-.pp-brow.out .pp-react{right:auto;left:8px;}
-.pp-react.mine{box-shadow:0 2px 7px rgba(0,0,0,.28),inset 0 0 0 1.2px var(--pp-accent);}
-.pp-react img{width:22px;height:22px;object-fit:contain;display:block;}
-.pp-reactrow{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:6px 0;}
-.pp-reactbtn{border:0;width:48px;height:48px;border-radius:50%;font-size:25px;cursor:pointer;
- background:var(--pp-fill2);display:grid;place-items:center;transition:transform .14s var(--pp-spring);}
-.pp-reactbtn:active{transform:scale(1.25);}
-.pp-reactbtn.on{background:var(--pp-accent);}
-.pp-reactbtn.addmore{font-size:22px;color:var(--pp-txt2);}
-.pp-reactstk{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;}
-.pp-reactstkbtn{border:0;background:var(--pp-fill3);border-radius:11px;aspect-ratio:1;cursor:pointer;
- display:grid;place-items:center;padding:4px;}
-.pp-reactstkbtn img{width:100%;height:100%;object-fit:contain;}
-.pp-reactstkbtn:active{transform:scale(.9);}
-/* ══ 2.13.0 จุดบอกหน้าจอหลัก ══ */
-#pp-homedots{display:flex;justify-content:center;gap:7px;padding:6px 0 2px;flex-shrink:0;}
-.pp-homedot{width:7px;height:7px;border-radius:50%;border:0;padding:0;cursor:pointer;
- background:currentColor;opacity:.28;transition:opacity .18s,transform .18s;}
-.pp-homedot.on{opacity:.95;transform:scale(1.25);}
-.pp-grid{transition:opacity .16s;}
-/* ══ 2.12.1 ชุดสไตล์ไอคอน ══ */
-#pp-frame.is-cute .pp-icon{background:color-mix(in srgb,currentColor 22%,#fff 78%);
- box-shadow:0 3px 10px rgba(0,0,0,.14),inset 0 0 0 2px color-mix(in srgb,currentColor 30%,#fff);}
-#pp-frame.is-cute .pp-icon svg{stroke-width:2.2;}
-#pp-frame.is-cute .pp-label{font-weight:600;}
-#pp-frame.is-cool .pp-icon{background:#141416;color:#fff!important;
- box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);}
-#pp-frame.is-cool .pp-icon svg{stroke-width:1.4;}
-#pp-frame.is-basic .pp-icon{background:var(--pp-fill2);color:var(--pp-txt)!important;box-shadow:none;}
-#pp-frame.is-basic .pp-icon svg{stroke-width:1.6;}
-#pp-frame.is-outline .pp-icon{background:none;box-shadow:inset 0 0 0 1.5px currentColor;}
-#pp-frame.is-neon .pp-icon{background:rgba(0,0,0,.55);
- box-shadow:inset 0 0 0 1px currentColor,0 0 14px currentColor,0 0 30px currentColor;}
-#pp-frame.is-neon .pp-icon svg{filter:drop-shadow(0 0 6px currentColor);}
-#pp-frame.is-pastelbg .pp-icon{background:color-mix(in srgb,currentColor 18%,#fff 82%);box-shadow:none;}
-#pp-frame.is-solid .pp-icon{background:currentColor;box-shadow:0 3px 10px rgba(0,0,0,.22);}
-#pp-frame.is-solid .pp-icon svg{stroke:#fff;}
-#pp-frame.is-solid .pp-icon svg path{stroke:#fff;}
-#pp-frame.is-ghost .pp-icon{background:rgba(255,255,255,.1);box-shadow:none;opacity:.72;}
-#pp-frame.is-stamp .pp-icon{background:none;box-shadow:inset 0 0 0 3px currentColor;}
-#pp-frame.is-stamp .pp-icon svg{stroke-width:2.4;}
-/* ══ 2.12.0 ลายพื้นหลัง วาดด้วย CSS ล้วน ══ */
-#pp-pattern{position:absolute;inset:0;pointer-events:none;z-index:0;opacity:.5;}
-#pp-frame.pt-dots #pp-pattern{background-image:radial-gradient(currentColor 1px,transparent 1px);background-size:18px 18px;}
-#pp-frame.pt-grid #pp-pattern{background-image:linear-gradient(currentColor 1px,transparent 1px),linear-gradient(90deg,currentColor 1px,transparent 1px);background-size:26px 26px;opacity:.13;}
-#pp-frame.pt-lines #pp-pattern{background-image:repeating-linear-gradient(0deg,transparent 0 17px,currentColor 17px 18px);opacity:.12;}
-#pp-frame.pt-diag #pp-pattern{background-image:repeating-linear-gradient(45deg,transparent 0 12px,currentColor 12px 13px);opacity:.1;}
-#pp-frame.pt-cross #pp-pattern{background-image:radial-gradient(currentColor 1px,transparent 1px),radial-gradient(currentColor 1px,transparent 1px);background-size:22px 22px;background-position:0 0,11px 11px;opacity:.16;}
-#pp-frame.pt-wave #pp-pattern{background-image:repeating-radial-gradient(circle at 50% 120%,transparent 0 18px,currentColor 18px 19px);opacity:.09;}
-#pp-frame.pt-checker #pp-pattern{background-image:conic-gradient(currentColor 25%,transparent 0 50%,currentColor 0 75%,transparent 0);background-size:24px 24px;opacity:.07;}
-#pp-frame.pt-snow #pp-pattern{background-image:radial-gradient(circle,currentColor 1.5px,transparent 2px),radial-gradient(circle,currentColor 1px,transparent 1.5px);background-size:44px 44px,29px 29px;background-position:0 0,14px 22px;opacity:.3;}
-#pp-frame.pt-stars #pp-pattern{background-image:radial-gradient(circle,currentColor .8px,transparent 1px);background-size:33px 33px;opacity:.35;}
-#pp-frame.pt-bubbles #pp-pattern{background-image:radial-gradient(circle at 30% 30%,transparent 6px,currentColor 6px,transparent 7px);background-size:52px 52px;opacity:.12;}
-#pp-frame.pt-noise #pp-pattern{background-image:repeating-conic-gradient(currentColor 0 0.0008turn,transparent 0 0.0016turn);opacity:.05;}
-
-/* ══ 2.12.0 การจัดวางเพิ่ม ══ */
-.pp-grid.lay-duo{grid-template-columns:repeat(2,1fr);gap:30px;padding:24px 40px 8px;}
-.pp-grid.lay-micro{grid-template-columns:repeat(6,1fr);gap:12px 5px;padding:14px 10px 6px;}
-.pp-grid.lay-lower{grid-template-columns:repeat(4,1fr);gap:22px 14px;padding:64px 24px 8px;}
-.pp-grid.lay-labside{grid-template-columns:repeat(4,1fr);gap:30px 14px;padding:20px 24px 8px;}
-.pp-grid.lay-labside .pp-app{gap:16px;}
-.pp-grid.lay-labside .pp-label{opacity:.75;letter-spacing:.5px;}
-.pp-grid.lay-duo .pp-icon,.pp-grid.lay-big .pp-icon{width:70px;height:70px;}
-.pp-grid.lay-micro .pp-icon,.pp-grid.lay-dense .pp-icon{width:44px;height:44px;}
-
-/* ══ 2.12.0 นาฬิกาเพิ่ม ══ */
-#pp-frame.ck-giant .pp-home-clock{font-size:96px;font-weight:100;letter-spacing:-5px;line-height:.95;}
-#pp-frame.ck-bold .pp-home-clock{font-weight:800;letter-spacing:-1px;}
-#pp-frame.ck-right .pp-home-clock,#pp-frame.ck-right #pp-home-date{text-align:right;padding-right:26px;}
-#pp-frame.ck-stack .pp-home-clock{font-size:64px;font-weight:200;line-height:1;}
-#pp-frame.ck-stack #pp-home-date{font-size:13px;letter-spacing:2px;}
-#pp-frame.ck-outline .pp-home-clock{color:transparent;-webkit-text-stroke:1.5px currentColor;}
-#pp-frame.ck-glow .pp-home-clock{text-shadow:0 0 18px currentColor,0 0 42px currentColor;}
-#pp-frame.ck-spaced .pp-home-clock{letter-spacing:10px;}
-#pp-frame.ck-nodate #pp-home-date{display:none;}
-
-/* ══ 2.12.0 วิดเจ็ตเพิ่ม ══ */
-#pp-frame.wg-round .pp-widget{border-radius:26px;}
-#pp-frame.wg-outline .pp-widget{background:none!important;box-shadow:inset 0 0 0 1px var(--pp-sep)!important;}
-#pp-frame.wg-compact .pp-widget{padding:6px 10px;}
-#pp-frame.wg-tallw .pp-widget{padding:18px 14px;}
-#pp-frame.wg-shadow .pp-widget{box-shadow:0 8px 22px rgba(0,0,0,.3)!important;}
-#pp-frame.wg-split .pp-home-widgets{gap:16px;}
-
-/* ══ 2.12.0 ทรงฟองเพิ่ม ══ */
-#pp-frame.tail-lean .pp-brow.out .pp-bubble{border-radius:20px 20px 4px 20px;}
-#pp-frame.tail-lean .pp-brow.in .pp-bubble{border-radius:20px 20px 20px 4px;}
-#pp-frame.tail-cut .pp-bubble{border-radius:2px 18px 18px 18px;}
-#pp-frame.tail-line .pp-bubble{background:none!important;box-shadow:inset 0 0 0 1px currentColor;border-radius:14px;}
-#pp-frame.tail-flat .pp-bubble{background:none!important;box-shadow:none!important;padding-left:0;padding-right:0;}
-#pp-frame.tail-note .pp-bubble{border-radius:2px;box-shadow:2px 2px 0 rgba(0,0,0,.18);}
-
-/* ══ 2.12.0 รายการแชทเพิ่ม ══ */
-#pp-frame.ls-airy .pp-chatrow{padding-top:16px;padding-bottom:16px;}
-#pp-frame.ls-line .pp-chatrow{box-shadow:inset 0 -.5px 0 var(--pp-sep);border-radius:0;}
-#pp-frame.ls-bubble .pp-chatrow{background:var(--pp-fill3);border-radius:20px;margin-bottom:7px;}
-#pp-frame.ls-minimal .pp-chatrow .pp-chat-sub{display:none;}
-#pp-frame.ls-big .pp-chatrow .pp-av{transform:scale(1.18);}
-
-/* ══ 2.11.2 สไตล์นาฬิกา วิดเจ็ต ภาพตกแต่ง ══ */
-#pp-frame.ck-huge .pp-home-clock{font-size:76px;font-weight:200;letter-spacing:-3px;line-height:1;}
-#pp-frame.ck-slim .pp-home-clock{font-weight:100;letter-spacing:4px;}
-#pp-frame.ck-left .pp-home-clock,#pp-frame.ck-left #pp-home-date{text-align:left;padding-left:26px;}
-#pp-frame.ck-mini .pp-home-clock{font-size:24px;font-weight:400;}
-#pp-frame.ck-mini #pp-home-date{font-size:12px;}
-#pp-frame.ck-hide .pp-home-clock,#pp-frame.ck-hide #pp-home-date{display:none;}
-#pp-frame.wg-flat .pp-widget{background:none!important;box-shadow:none!important;}
-#pp-frame.wg-pill .pp-home-widgets{display:flex;gap:0;border-radius:20px;overflow:hidden;
- background:var(--pp-fill2);margin:0 18px;}
-#pp-frame.wg-pill .pp-widget{background:none!important;box-shadow:none!important;flex:1;border-radius:0;}
-#pp-frame.wg-hide .pp-home-widgets{display:none;}
-#pp-decoimgs{position:absolute;inset:0;pointer-events:none;z-index:0;}
-.pp-decoimg{position:absolute;pointer-events:none;}
-.pp-decoimg img{width:100%;height:auto;display:block;}
-.pp-decoimg.slot-top{top:26%;left:50%;transform:translateX(-50%);}
-.pp-decoimg.slot-mid{top:52%;left:50%;transform:translate(-50%,-50%);}
-.pp-decoimg.slot-bottom{bottom:9%;left:50%;transform:translateX(-50%);}
-.pp-decoimg.slot-corner{top:9%;right:4%;}
-.pp-decoimg.slot-cornerL{top:9%;left:4%;}
-.pp-decoimg.slot-footL{bottom:9%;left:4%;}
-/* ══ 2.11.0 ชุดหน้าจอสำเร็จรูป ══ */
-.pp-themegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin:8px 0;}
-.pp-themecard{border:0;padding:6px;border-radius:13px;background:var(--pp-fill2);color:var(--pp-txt);
- cursor:pointer;text-align:left;font-family:inherit;transition:transform .14s var(--pp-spring);}
-.pp-themecard:active{transform:scale(.95);}
-.pp-themecard.on{box-shadow:inset 0 0 0 2px var(--pp-accent);}
-.pp-themeprev{display:flex;align-items:flex-end;gap:4px;height:52px;border-radius:9px;padding:7px;
- background-size:cover;margin-bottom:5px;}
-.pp-themedot{width:13px;height:13px;border-radius:30%;}
-.pp-themecard b{display:block;font-size:11px;font-weight:600;line-height:1.3;}
-.pp-themecard i{font-style:normal;font-size:9.5px;opacity:.65;}
-.pp-glyphgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;padding:4px 2px;}
-.pp-glyph{border:0;aspect-ratio:1;border-radius:12px;background:var(--pp-fill2);color:var(--pp-txt);
- cursor:pointer;display:grid;place-items:center;}
-.pp-glyph svg{width:24px;height:24px;}
-.pp-icon-glyph{font-size:26px;line-height:1;}
-.pp-glyph:active{transform:scale(.9);background:var(--pp-accent);color:#fff;}
-#pp-frame.pp-themed #pp-home{background:var(--ppt-bg)!important;color:var(--ppt-ink);}
-#pp-frame.pp-themed .pp-home-clock{color:var(--ppt-cl);}
-#pp-frame.pp-themed .pp-widget{background:var(--ppt-soft);}
-#pp-frame.pp-themed .pp-icon{background:var(--ppt-surf);box-shadow:var(--ppt-sh);}
-#pp-frame.pp-themed .pp-label{color:var(--ppt-ink);}
-#pp-frame .pp-icon{border-radius:var(--ppt-icon-r,27%);}
-#pp-frame.ic-bare .pp-icon{background:none!important;box-shadow:none!important;}
-#pp-frame.pp-glassy .pp-icon,#pp-frame.pp-glassy .pp-widget{backdrop-filter:blur(10px) saturate(160%);}
-#pp-frame.pp-vignette #pp-home::after{content:'';position:absolute;inset:0;pointer-events:none;
- box-shadow:inset 0 0 90px 18px rgba(0,0,0,.3);z-index:3;}
-#pp-frame.no-lab .pp-label,#pp-frame.lay-nolab .pp-label{display:none;}
-#pp-frame.no-badge .pp-icon-badge{display:none!important;}
-.pp-icon-glyph{font-size:26px;line-height:1;}
-.pp-icon-img{width:64%;height:64%;object-fit:contain;}
-/* ทรงฟองแชท */
-#pp-frame.tail-p .pp-bubble{border-radius:99px;padding-left:16px;padding-right:16px;}
-#pp-frame.tail-s .pp-bubble{border-radius:0;}
-/* หน้ารายการแชท */
-#pp-frame.ls-tight .pp-chatrow{padding-top:6px;padding-bottom:6px;}
-#pp-frame.ls-cards .pp-chatrow{box-shadow:inset 0 0 0 .5px var(--pp-sep2);border-radius:14px;margin-bottom:6px;}
-/* ══ 2.10.0 หมวดตกแต่ง ══ */
-.pp-icon.has-cover{background-size:cover;background-position:center;}
-.pp-icon.has-cover svg{display:none;}
-/* ★ 2.11.2 เดิมตั้ง font-size ที่กรอบทั้งเครื่องด้วย 1em
-   ซึ่งไปรับค่าจากหน้าเว็บ SillyTavern ทำให้ทุกอย่างหดตามหน้าเว็บแม่
-   ตอนนี้ยึด 16px เป็นฐานคงที่ แล้วค่อยคูณด้วยขนาดที่ผู้ใช้ตั้ง */
-#pp-frame{font-size:calc(16px * var(--pp-fontscale,1));}
-
-/* ฟองแชทตกแต่ง */
-.pp-brow.out .pp-bubble{border-radius:var(--pp-mybub-r,20px);}
-.pp-brow.in .pp-bubble{border-radius:var(--pp-theirbub-r,20px);}
-.pp-bubble{position:relative;}
-.pp-bub-deco{position:absolute;pointer-events:none;z-index:2;}
-.pp-bub-deco img{width:100%;height:auto;display:block;}
-.pp-bub-deco.tl{left:0;top:0;transform:translate(-45%,-55%);}
-.pp-bub-deco.tr{right:0;top:0;transform:translate(45%,-55%);}
-.pp-bub-deco.bl{left:0;bottom:0;transform:translate(-45%,55%);}
-.pp-bub-deco.br{right:0;bottom:0;transform:translate(45%,55%);}
-
-/* วอลเปเปอร์ในห้องแชท */
-#pp-scr-chat.has-chatbg .pp-msgs::before{content:'';position:absolute;inset:0;
- background-image:var(--pp-chatbg);background-size:cover;background-position:center;
- opacity:calc(1 - var(--pp-chatbg-dim,0));pointer-events:none;z-index:0;}
-#pp-scr-chat.has-chatbg .pp-msgs{position:relative;}
-#pp-scr-chat.has-chatbg .pp-msgs > *{position:relative;z-index:1;}
-
-/* ตัวอย่างฟองในหน้าตกแต่ง */
-.pp-bubprev{padding:16px 14px;border-radius:16px;background:var(--pp-fill2);margin:8px 0;
- display:flex;flex-direction:column;gap:9px;position:relative;overflow:hidden;}
-.pp-bubprev .row{display:flex;}
-.pp-bubprev .row.me{justify-content:flex-end;}
-.pp-bubprev .b{max-width:74%;padding:8px 13px;font-size:14px;line-height:1.45;position:relative;}
-.pp-bubprev .b.me{background:var(--pp-mybub,var(--pp-accent));color:var(--pp-mytext,#fff);
- border-radius:var(--pp-mybub-r,20px);background-image:var(--pp-mybub-img,none);background-size:cover;}
-.pp-bubprev .b.them{background:var(--pp-theirbub,var(--pp-fill3));color:var(--pp-theirtext,var(--pp-txt));
- border-radius:var(--pp-theirbub-r,20px);background-image:var(--pp-theirbub-img,none);background-size:cover;}
-
-/* แถวเลือกตำแหน่งของแต่ง */
-.pp-poschips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0;}
-.pp-poschip{padding:6px 11px;border-radius:9px;border:none;font-size:11.5px;cursor:pointer;
- background:var(--pp-fill2);color:var(--pp-txt);}
-.pp-poschip.on{background:var(--pp-accent);color:#fff;}
-.pp-fontcard{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:10px 12px;
- border-radius:11px;background:var(--pp-fill2);margin-bottom:5px;cursor:pointer;border:none;width:100%;
- text-align:left;color:var(--pp-txt);}
-.pp-fontcard.on{background:var(--pp-accent);color:#fff;}
-.pp-fontcard > svg{width:15px;height:15px;flex-shrink:0;}
-.pp-bub-deco.editable{pointer-events:auto;cursor:grab;touch-action:none;}
-.pp-bub-deco.editable::after{content:'';position:absolute;inset:-4px;border:1.5px dashed rgba(10,132,255,.7);border-radius:6px;}
-.pp-bub-deco.grab{cursor:grabbing;opacity:.8;}
-.pp-app.dragging{opacity:.75;z-index:9;}
-/* ★ 2.12.2 เดิมมี #pp-home{position:relative} ตรงนี้ ใส่ไว้ตอนทำสติกเกอร์
-   มันทับ position:absolute ของ .pp-screen หน้าจอหลักจึงหลุดจากการยึดขอบทั้งสี่ด้าน
-   ความสูงเลยกลายเป็นเท่าเนื้อหา ยิ่งไอคอนน้อยแถวยิ่งเตี้ย
-   ตอนนี้เอาออกแล้ว .pp-screen ยึดขอบเต็มกรอบเหมือนเดิม
-   ชั้นลายกับชั้นภาพตกแต่งใช้ .pp-screen เป็นจุดอ้างอิงได้อยู่แล้วเพราะมัน absolute */
-#pp-home.free-home .pp-app{touch-action:none;cursor:grab;
- user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;}
-#pp-home.free-home .pp-app *{pointer-events:none;user-select:none;-webkit-user-select:none;-webkit-user-drag:none;}
-#pp-home.free-home .pp-app.dragging{cursor:grabbing;}
-/* ชิ้นส่วนอื่นที่ลากได้ นาฬิกา วิดเจ็ต */
-#pp-home.free-home .pp-freeitem{touch-action:none;cursor:grab;z-index:4;
- user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
- outline:1.5px dashed rgba(10,132,255,.55);outline-offset:4px;border-radius:12px;}
-#pp-home.free-home .pp-freeitem.dragging{cursor:grabbing;opacity:.85;z-index:10;}
-#pp-home.free-home .pp-freeitem *{pointer-events:none;}
-#pp-home.free-home .pp-app{outline:1.5px dashed rgba(10,132,255,.45);outline-offset:2px;border-radius:14px;}
-/* ปุ่มเสร็จแล้ว ลอยอยู่ล่างจอตอนอยู่ในโหมดจัด */
-/* เส้นตารางตอนเปิดโหมดดูด */
-#pp-gridlines{position:absolute;inset:0;pointer-events:none;z-index:2;
- background-image:linear-gradient(to right,rgba(10,132,255,.22) 1px,transparent 1px),
-  linear-gradient(to bottom,rgba(10,132,255,.16) 1px,transparent 1px);}
-.pp-freebar-mode{border:0;cursor:pointer;font-family:inherit;font-size:11px;font-weight:700;
- padding:7px 12px;border-radius:14px;white-space:nowrap;
- background:rgba(128,128,128,.28);color:var(--pp-txt,inherit);}
-.pp-freebar-mode.on{background:var(--pp-accent);color:#fff;}
-#pp-freebar{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);z-index:50;
- display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:center;padding:8px 10px;border-radius:22px;
- background:var(--pp-glass,rgba(120,120,128,.28));backdrop-filter:blur(22px) saturate(170%);
- -webkit-backdrop-filter:blur(22px) saturate(170%);
- box-shadow:0 8px 26px rgba(0,0,0,.32),inset 0 0 0 .5px rgba(128,128,128,.32);
- max-width:88%;}
-.pp-freebar-tip{font-size:10.5px;line-height:1.4;color:var(--pp-txt2,inherit);opacity:.85;}
-.pp-freebar-btn{border:0;cursor:pointer;font-family:inherit;font-size:13px;font-weight:700;
- padding:9px 18px;border-radius:16px;background:var(--pp-accent);color:#fff;white-space:nowrap;
- transition:transform .14s var(--pp-spring,ease);}
-.pp-freebar-btn:active{transform:scale(.93);}
-/* เส้นตารางจาง ๆ ตอนจัดหน้าจอ */
-#pp-gridlines{position:absolute;inset:0;z-index:0;pointer-events:none;
- background-image:
-  linear-gradient(to right, rgba(10,132,255,.22) 1px, transparent 1px),
-  linear-gradient(to bottom, rgba(10,132,255,.22) 1px, transparent 1px);}
-.pp-grid{position:relative;}
-.pp-grid.free{display:block;position:relative;height:62vh;padding:0;margin:0;}
-.pp-grid.free .pp-app{position:absolute;}
-.pp-fontcard b{font-size:14px;font-weight:600;display:block;}
-.pp-fontcard i{font-style:normal;font-size:10.5px;opacity:.7;}
-.pp-mention-flat{color:inherit;opacity:.75;cursor:default;}
-.pp-tagbtn{flex-shrink:0;width:36px;height:36px;border-radius:50%;border:none;
- background:var(--pp-fill2);color:var(--pp-txt);cursor:pointer;padding:0;
- display:flex;align-items:center;justify-content:center;
- transition:transform .14s var(--pp-spring);}
-.pp-tagbtn:active{transform:scale(.86);}
-.pp-tagbtn svg{width:17px;height:17px;}
-.pp-lockpanel{margin:16px 16px 20px;padding:24px 18px;border-radius:20px;text-align:center;
- background:var(--pp-card);border:.5px solid var(--pp-sep2);}
-.pp-lockpanel > svg{width:32px;height:32px;color:var(--pp-txt3);opacity:.55;margin-bottom:10px;}
-.pp-lockpanel b{display:block;font-size:15px;font-weight:700;color:var(--pp-txt);margin-bottom:7px;}
-.pp-lockpanel p{font-size:12.5px;line-height:1.75;color:var(--pp-txt3);margin:0 0 15px;}
-.pp-lockpanel .pp-btn{width:100%;}
-.pp-lockstate{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;
- padding:3px 8px;border-radius:9px;margin-left:5px;vertical-align:1px;}
-.pp-lockstate svg{width:10px;height:10px;flex-shrink:0;}
-.pp-lockstate.locked{background:rgba(255,159,10,.18);color:#ff9f0a;}
-.pp-lockstate.pending{background:rgba(10,132,255,.16);color:#0a84ff;}
-.pp-lockstate.open{background:rgba(48,209,88,.18);color:#30d158;}
-/* ══ 2.3.0 : echo control rows ══ */
-.pp-echorow{display:flex;align-items:flex-start;gap:9px;padding:10px 13px;
- border-bottom:.5px solid var(--pp-sep2);transition:opacity .18s;}
-.pp-echorow:last-child{border-bottom:none;}
-.pp-echorow.off{opacity:.42;}
-.pp-echobody{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column;gap:2px;}
-.pp-echohead{display:flex;align-items:center;gap:7px;}
-.pp-echodot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
-.pp-echodot.on{background:#30d158;}
-.pp-echodot.off{background:var(--pp-fill1);}
-.pp-echotype{font-size:13px;font-weight:600;color:var(--pp-txt);
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-echodetail{font-size:12px;line-height:1.55;color:var(--pp-txt2);
- word-break:break-word;padding-left:14px;}
-.pp-echotime{font-size:10px;color:var(--pp-txt3);padding-left:14px;}
-.pp-echorow .pp-ms-check{width:21px;height:21px;flex-shrink:0;margin-top:2px;}
-.pp-echorow .pp-ms-check svg{width:12px;height:12px;}
-/* ══ 2.2.0 : prompt editor + keyword rows ══ */
-.pp-promptbox-edit{display:block;width:100%;box-sizing:border-box;min-height:200px;
- max-height:340px;overflow:auto;-webkit-overflow-scrolling:touch;
- background:var(--pp-fill3);border:.5px solid var(--pp-sep2);border-radius:14px;
- padding:12px 14px;font-size:12px;line-height:1.65;color:var(--pp-txt);
- font-family:ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical;}
-.pp-promptbox-edit:focus{outline:none;border-color:var(--pp-accent);}
-.pp-kwrow{display:flex;align-items:center;gap:9px;padding:10px 14px;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-kwrow:last-child{border-bottom:none;}
-.pp-kwname{flex:1;min-width:0;}
-.pp-kwtitle{font-size:14px;color:var(--pp-txt);}
-.pp-kwwords{font-size:10px;color:var(--pp-txt3);margin-top:2px;
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-kwhit{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;flex-shrink:0;}
-.pp-kwhit.on{background:rgba(48,209,88,.2);color:#30d158;}
-.pp-kwhit.off{background:var(--pp-fill2);color:var(--pp-txt3);}
-.pp-editbadge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;
- background:rgba(255,159,10,.2);color:#ff9f0a;margin-left:5px;}
-.pp-warnbox{margin:8px 0;padding:10px 13px;border-radius:12px;
- background:rgba(255,159,10,.14);border:.5px solid rgba(255,159,10,.3);
- font-size:12px;line-height:1.6;color:var(--pp-txt2);}
-.pp-warnbox b{color:#ff9f0a;}
-/* ══ 2.1.0 : heart shape lock + comment typing indicator ══ */
-.pp-post-actions svg,
-.pp-cmt-meta svg,
-.pp-igcell-stats svg,
-.pp-tlrow-foot svg{flex-shrink:0;}
-.pp-fly-heart svg{width:62px;height:62px;}
-.pp-cmt-typing{display:flex;align-items:center;gap:10px;padding:9px 16px;
- animation:pp-cmt-in .28s var(--pp-spring);}
-@keyframes pp-cmt-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-.pp-cmt-typing-bubble{display:flex;align-items:center;gap:5px;
- background:var(--pp-fill3);border-radius:15px;padding:10px 14px;}
-.pp-cmt-typing-bubble i{width:7px;height:7px;border-radius:50%;
- background:var(--pp-txt3);animation:pp-bounce .9s infinite ease-in-out;}
-.pp-cmt-typing-bubble i:nth-child(2){animation-delay:.15s;}
-.pp-cmt-typing-bubble i:nth-child(3){animation-delay:.3s;}
-.pp-cmt-typing-name{font-size:11px;color:var(--pp-txt3);}
-.pp-cmt-fresh{animation:pp-cmt-in .3s var(--pp-spring);}
-/* ══ 2.0.1 : softer icons + smaller chevron + picker search ══ */
-/* ★ 2.21.0 เดิมบรรทัดนี้ทับสีประจำหมวดด้วยสีเทา หน้าตั้งค่าเลยจืด เอาออกแล้ว */
-#pp-frame .pp-seticon svg{width:17px;height:17px;}
-.pp-verhead > svg{width:9px;height:13px;opacity:.35;flex-shrink:0;
- transition:transform .22s var(--pp-ease);}
-.pp-verrow.open .pp-verhead > svg{transform:rotate(90deg);opacity:.55;}
-.pp-verbadge{font-size:10px;padding:2px 8px;}
-.pp-vertitle{font-size:13.5px;}
-.pp-pickbar{padding:8px 16px 4px;flex-shrink:0;position:relative;}
-.pp-pickbar input{width:100%;box-sizing:border-box;padding:9px 14px 9px 34px;
- border-radius:11px;border:none;background:var(--pp-fill3);color:var(--pp-txt);
- font-size:15px;font-family:inherit;}
-.pp-pickbar input:focus{outline:none;background:var(--pp-fill2);}
-.pp-pickbar .ic{position:absolute;left:27px;top:17px;pointer-events:none;color:var(--pp-txt3);}
-.pp-pickbar .ic svg{width:15px;height:15px;}
-.pp-randrow{display:flex;align-items:center;gap:9px;padding:11px 16px;
- border-bottom:.5px solid var(--pp-sep2);}
-.pp-randrow:last-child{border-bottom:none;}
-.pp-randlb{flex:1;min-width:0;font-size:13.5px;color:var(--pp-txt);
- display:flex;align-items:center;gap:7px;}
-.pp-randlb svg{width:15px;height:15px;color:var(--pp-txt3);flex-shrink:0;}
-.pp-randbtns{display:flex;gap:5px;flex-shrink:0;}
-.pp-randbtns button{width:33px;height:33px;border:none;border-radius:10px;
- background:var(--pp-fill3);color:var(--pp-txt);font-size:14px;font-weight:700;
- cursor:pointer;font-family:inherit;transition:transform .13s var(--pp-spring);}
-.pp-randbtns button:active{transform:scale(.88);}
-/* ══ 2.0.0 : settings index + helper app ══ */
-.pp-setrow{display:flex;align-items:center;gap:13px;padding:13px 16px;cursor:pointer;
- border-bottom:.5px solid var(--pp-sep2);transition:background .14s;}
-.pp-setrow:last-child{border-bottom:none;}
-.pp-setrow:active{background:var(--pp-fill3);}
-.pp-seticon{width:36px;height:36px;border-radius:11px;flex-shrink:0;
- display:flex;align-items:center;justify-content:center;color:#fff;}
-.pp-seticon svg{width:18px;height:18px;}
-.pp-setmeta{flex:1;min-width:0;}
-.pp-setname{font-size:15px;font-weight:600;color:var(--pp-txt);}
-.pp-setsub{font-size:11px;color:var(--pp-txt3);margin-top:2px;line-height:1.4;
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-setval{font-size:12px;color:var(--pp-txt3);flex-shrink:0;display:flex;
- align-items:center;gap:5px;max-width:40%;}
-.pp-setval span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-setval svg{width:11px;height:16px;opacity:.5;flex-shrink:0;}
-.pp-setdot{width:8px;height:8px;border-radius:50%;background:#ff453a;flex-shrink:0;}
-.pp-helper-tabs{display:flex;flex-shrink:0;border-bottom:.5px solid var(--pp-sep);padding:0 6px;}
-.pp-helper-tabs button{flex:1;background:none;border:none;color:var(--pp-txt3);
- font-size:12px;font-weight:600;padding:11px 0 9px;cursor:pointer;
- border-bottom:2px solid transparent;transition:color .18s;position:relative;
- display:flex;flex-direction:column;align-items:center;gap:3px;}
-.pp-helper-tabs button.on{color:var(--pp-txt);border-bottom-color:var(--pp-accent);}
-.pp-helper-tabs svg{width:15px;height:15px;}
-.pp-helper-tabs .pp-tabdot{position:absolute;top:7px;right:calc(50% - 16px);
- width:7px;height:7px;border-radius:50%;background:#ff453a;}
-.pp-verrow{border-bottom:.5px solid var(--pp-sep2);}
-.pp-verrow:last-child{border-bottom:none;}
-.pp-verhead{display:flex;align-items:center;gap:10px;padding:12px 15px;cursor:pointer;}
-.pp-verhead:active{background:var(--pp-fill3);}
-.pp-verbadge{font-size:11px;font-weight:700;padding:3px 9px;border-radius:9px;
- background:var(--pp-fill2);color:var(--pp-txt2);flex-shrink:0;}
-.pp-verbadge.now{background:var(--pp-accent);color:#fff;}
-.pp-vertitle{flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--pp-txt);}
-.pp-verbody{padding:0 15px 14px;display:none;}
-.pp-verrow.open .pp-verbody{display:block;}
-.pp-verline{font-size:13px;line-height:1.65;color:var(--pp-txt2);
- padding:5px 0 5px 14px;position:relative;}
-.pp-verline::before{content:'';position:absolute;left:2px;top:12px;
- width:5px;height:5px;border-radius:50%;background:var(--pp-accent);opacity:.6;}
-.pp-vertip{margin-top:9px;padding:10px 12px;border-radius:12px;
- background:rgba(48,209,88,.12);border:.5px solid rgba(48,209,88,.28);
- font-size:12px;line-height:1.6;color:var(--pp-txt2);}
-.pp-vertip b{color:#30d158;font-weight:700;}
-.pp-guide{padding:13px 15px;border-bottom:.5px solid var(--pp-sep2);}
-.pp-guide:last-child{border-bottom:none;}
-.pp-guidetitle{font-size:14px;font-weight:700;color:var(--pp-txt);
- display:flex;align-items:center;gap:8px;margin-bottom:6px;}
-.pp-guidetitle svg{width:15px;height:15px;color:var(--pp-accent);flex-shrink:0;}
-.pp-guidetext{font-size:13px;line-height:1.7;color:var(--pp-txt2);}
-/* ══ 1.8.4 : call screen pinned — แป้นพิมพ์ดันไม่ได้ ══
-   สาเหตุจริงของอาการค้าง: แป้นพิมพ์เลื่อน "ทั้งกล่อง" ขึ้น แล้วไม่คืนตำแหน่ง
-   ปุ่มบนจึงหลุดพ้นขอบจอ · แก้ด้วยการตรึงแถบบนกับล่างที่ขอบจอถาวร */
-#pp-scr-call{overflow:hidden;position:absolute;inset:0;}
-.pp-call-bar{position:absolute;top:0;left:0;right:0;z-index:6;
- padding:6px 12px 8px;background:linear-gradient(180deg,rgba(0,0,0,.34),transparent);}
-.pp-call-top{position:absolute;top:46px;left:0;right:0;z-index:3;padding-top:0;}
-.pp-call-stage{position:absolute;top:44%;bottom:170px;left:0;right:0;
- overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.pp-call-typing{position:absolute;bottom:150px;left:50%;transform:translateX(-50%);z-index:4;margin:0;}
-.pp-call-inputbar{position:absolute;bottom:108px;left:0;right:0;z-index:5;
- align-items:flex-end;padding:6px 16px;}
-.pp-call-ctrls{position:absolute;bottom:0;left:0;right:0;z-index:5;
- padding:10px 0 calc(22px + env(safe-area-inset-bottom));}
-.pp-call-input{height:41px;min-height:41px;max-height:83px !important;
- overflow-y:auto;line-height:21px;box-sizing:border-box;resize:none;}
-#pp-scr-call.ringing .pp-call-top{top:0;bottom:0;display:flex;
- flex-direction:column;justify-content:center;}
-#pp-scr-call.ringing .pp-call-stage,
-#pp-scr-call.ringing .pp-call-inputbar,
-#pp-scr-call.ringing .pp-call-typing{display:none;}
-/* ★ 2.4.0 ลบ pp-kbd-lock ออก เพราะ transform ที่สั่งตรงนั้นทำให้
-   #pp-frame กลายเป็น containing block ใหม่ของ position:fixed ทุกตัว
-   ส่งผลให้ UI ของ SillyTavern ที่ลอยอยู่กระตุกหรือค้างตำแหน่งผิด
-   แม้ในคนที่ไม่เคยเปิดมือถือเลย
-   เหลือแค่ overflow ที่จำกัดใน id ของเราเอง ไม่แตะหน้าเว็บข้างนอก */
-#pp-frame{overflow:hidden;}
-/* ★ 2.4.0 ตัวแทนที่ปลอดภัย — หน้าสายหุบเองเมื่อแป้นพิมพ์เปิด
-   จำกัดใน #pp-scr-call เท่านั้น ไม่มีผลกับหน้าอื่นหรือหน้าเว็บข้างนอก */
-@media (max-height:520px){
- #pp-scr-call .pp-call-top{top:40px;}
- #pp-scr-call #pp-call-av{display:none;}
- #pp-scr-call .pp-call-name{font-size:24px;}
- #pp-scr-call .pp-call-stage{top:34%;bottom:150px;}
- #pp-scr-call .pp-call-inputbar{bottom:92px;}
- #pp-scr-call .pp-call-ctrls{padding:6px 0 calc(12px + env(safe-area-inset-bottom));}
- #pp-scr-call .pp-cc-ic,#pp-scr-call .pp-call-end{width:52px;height:52px;}
- #pp-scr-call .pp-call-active-ctrls{gap:24px;}
-}
-/* ══ 1.7.4 : icon size clamps ══ */
-.pp-sheet-act svg{width:17px;height:17px;flex-shrink:0;}
-.pp-sheet-act > span{flex:1;min-width:0;}
-.pp-cell-val svg{width:12px;height:17px;flex-shrink:0;}
-.pp-cell-lb svg{width:16px;height:16px;flex-shrink:0;}
-.pp-taglist button svg{width:11px;height:11px;vertical-align:-1px;margin-right:3px;}
-.pp-taglist button{display:inline-flex;align-items:center;gap:2px;line-height:1.3;}
-.pp-bldrow > svg{width:11px;height:16px;opacity:.45;flex-shrink:0;}
-.pp-prof-btns .pp-btn svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px;}
-.pp-row svg{max-width:16px;max-height:16px;}
-.pp-cardcard-acts .pp-btn svg{width:13px;height:13px;vertical-align:-2px;margin-right:3px;}
-/* ══ 1.7.3 : highlight story add + story video ══ */
-.pp-bldrow-add{color:var(--pp-accent) !important;}
-.pp-sv-video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000;}
-/* ══ 1.7.2 : compact builder rows + highlight viewer ══ */
-.pp-bldrow-sm{padding:8px 12px;gap:9px;}
-.pp-bldrow-sm .pp-bldthumb{width:34px;height:34px;border-radius:9px;}
-.pp-bldrow-sm .pp-bldthumb svg{width:14px;height:14px;}
-.pp-bldrow-sm .pp-bldname{font-size:13px;}
-.pp-bldrow-sm .pp-bldsub{font-size:10px;gap:8px;margin-top:1px;}
-.pp-bldrow-sm > svg{width:11px;height:16px;opacity:.45;flex-shrink:0;}
-.pp-bldrow-del{border:none;background:var(--pp-fill3);color:#ff453a;border-radius:9px;
- width:28px;height:28px;display:flex;align-items:center;justify-content:center;padding:0;
- cursor:pointer;flex-shrink:0;transition:transform .13s var(--pp-spring);}
-.pp-bldrow-del:active{transform:scale(.86);}
-.pp-bldrow-del svg{width:13px;height:13px;}
-.pp-hlview{display:flex;flex-direction:column;align-items:center;gap:14px;max-width:100%;}
-.pp-hlview-img{width:min(240px,68vw);aspect-ratio:1;border-radius:22px;
- background:var(--pp-fill3) center/cover no-repeat;box-shadow:0 14px 40px rgba(0,0,0,.5);}
-.pp-hlview-name{font-size:19px;font-weight:700;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.7);}
-.pp-hlview-sub{font-size:12px;color:rgba(255,255,255,.6);text-align:center;max-width:80%;line-height:1.5;}
-/* ══ 1.7.1 : segmented icon size fix ══ */
-.pp-seg button svg{width:14px;height:14px;vertical-align:-2px;margin-right:4px;}
-.pp-seg button{display:inline-flex;align-items:center;justify-content:center;gap:2px;font-size:12.5px;}
-/* ══ 1.7.0 : handoff · pin pad · profile builder ══ */
-.pp-handoff-bar{display:flex;align-items:center;gap:9px;margin:0 14px 10px;padding:10px 13px;border-radius:14px;
- background:rgba(10,132,255,.14);border:.5px solid rgba(10,132,255,.3);color:var(--pp-txt2);font-size:12px;
- cursor:pointer;line-height:1.45;}
-.pp-handoff-bar svg{width:14px;height:14px;flex-shrink:0;color:var(--pp-accent);}
-.pp-handoff-bar span{flex:1;min-width:0;}
-.pp-pindlg{max-width:280px;}
-.pp-pindots{display:flex;justify-content:center;gap:11px;margin:6px 0 10px;}
-.pp-pindots i{width:12px;height:12px;border-radius:50%;background:var(--pp-fill1);transition:background .16s,transform .16s var(--pp-spring);}
-.pp-pindots i.on{background:var(--pp-accent);transform:scale(1.15);}
-.pp-pinmsg{min-height:16px;text-align:center;font-size:12px;color:var(--pp-txt3);margin-bottom:8px;}
-.pp-pinmsg.bad{color:#ff453a;}
-.pp-pinpad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
-.pp-pinpad button{aspect-ratio:1.55;border:none;border-radius:14px;background:var(--pp-fill3);color:var(--pp-txt);
- font-size:19px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;
- transition:transform .12s var(--pp-spring),background .14s;}
-.pp-pinpad button:active{transform:scale(.9);background:var(--pp-fill2);}
-.pp-pinpad button[data-pinclear],.pp-pinpad button[data-pinback]{font-size:13px;color:var(--pp-txt3);}
-.pp-pinpad svg{width:12px;height:18px;}
-.pp-lockbar{display:flex;align-items:center;gap:10px;margin:10px 16px;padding:12px 14px;border-radius:16px;
- background:rgba(255,159,10,.14);border:.5px solid rgba(255,159,10,.32);color:var(--pp-txt2);font-size:12px;
- line-height:1.5;cursor:pointer;}
-.pp-lockbar svg{width:16px;height:16px;flex-shrink:0;color:#ff9f0a;}
-.pp-lockbar span{flex:1;min-width:0;}
-.pp-bldrow{display:flex;align-items:center;gap:11px;padding:11px 14px;border-bottom:.5px solid var(--pp-sep2);cursor:pointer;}
-.pp-bldrow:last-child{border-bottom:none;}
-.pp-bldrow:active{background:var(--pp-fill3);}
-.pp-bldthumb{width:44px;height:44px;border-radius:11px;flex-shrink:0;background:var(--pp-fill3) center/cover no-repeat;
- display:flex;align-items:center;justify-content:center;color:var(--pp-txt3);}
-.pp-bldthumb svg{width:17px;height:17px;opacity:.6;}
-.pp-bldmeta{flex:1;min-width:0;}
-.pp-bldname{font-size:14px;font-weight:600;color:var(--pp-txt);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-bldsub{font-size:11px;color:var(--pp-txt3);margin-top:2px;display:flex;gap:10px;flex-wrap:wrap;}
-.pp-bldsub b{color:var(--pp-txt2);font-weight:600;}
-.pp-cardcard{margin:0 0 8px;border-radius:18px;padding:15px 17px;color:#fff;position:relative;overflow:hidden;
- background:linear-gradient(150deg,rgba(94,92,230,.9),rgba(10,132,255,.76));box-shadow:0 10px 28px rgba(0,0,0,.32);}
-.pp-cardcard-top{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;opacity:.9;letter-spacing:.4px;}
-.pp-cardcard-top svg{width:14px;height:14px;}
-.pp-cardcard-main{font-size:15px;font-weight:600;margin:9px 0 3px;line-height:1.5;}
-.pp-cardcard-sub{font-size:11px;opacity:.86;line-height:1.5;}
-.pp-cardcard-acts{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px;}
-.pp-cardcard-acts .pp-btn{background:rgba(255,255,255,.2);color:#fff;padding:8px 13px;font-size:12px;}
-.pp-cardcard-acts .pp-btn.primary{background:#fff;color:#0a84ff;}
-.pp-cmtbld{display:flex;align-items:flex-start;gap:9px;padding:9px 12px;border-bottom:.5px solid var(--pp-sep2);}
-.pp-cmtbld:last-child{border-bottom:none;}
-.pp-cmtbld-body{flex:1;min-width:0;}
-.pp-cmtbld-who{font-size:12px;font-weight:700;color:var(--pp-txt);}
-.pp-cmtbld-txt{font-size:13px;line-height:1.45;color:var(--pp-txt2);margin-top:2px;word-break:break-word;}
-.pp-cmtbld-meta{font-size:10px;color:var(--pp-txt3);margin-top:3px;}
-.pp-urlrow{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
-.pp-urlrow .pp-bldthumb{width:38px;height:38px;border-radius:9px;}
-.pp-urlrow-txt{flex:1;min-width:0;font-size:11px;color:var(--pp-txt3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-/* ══ 1.6.0 : media core + IG profile ══ */
-.pp-lp-row{display:flex;align-items:center;gap:10px;margin-top:9px;}
-.pp-lp-result{font-size:11px;color:var(--pp-txt3);flex:1;min-width:0;line-height:1.4;}
-.pp-lp-result.ok{color:#30d158;}
-.pp-lp-result.bad{color:#ff453a;}
-.pp-lp-result.testing{color:#ff9f0a;}
-.pp-audio-btn{position:absolute;right:11px;bottom:11px;width:38px;height:38px;border-radius:50%;border:none;
- background:rgba(0,0,0,.55);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;
- z-index:4;padding:0;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
- box-shadow:0 3px 12px rgba(0,0,0,.42);transition:transform .14s var(--pp-spring),background .16s;}
-.pp-audio-btn:active{transform:scale(.88);}
-.pp-audio-btn.on{background:rgba(255,255,255,.92);color:#000;}
-.pp-audio-btn svg{width:18px;height:18px;}
-.pp-media-badge{position:absolute;left:11px;top:11px;display:flex;align-items:center;gap:5px;
- background:rgba(0,0,0,.5);color:#fff;font-size:10px;font-weight:600;padding:4px 9px;border-radius:11px;
- z-index:4;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-.pp-media-badge svg{width:11px;height:11px;}
-.pp-post-video{width:100%;aspect-ratio:1/1;background:#000;object-fit:cover;display:block;}
-.pp-linktag{display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:600;
- padding:2px 7px;border-radius:9px;margin-left:5px;vertical-align:1px;}
-.pp-linktag svg{width:10px;height:10px;}
-.pp-linktag.local{background:var(--pp-fill2);color:var(--pp-txt3);}
-.pp-linktag.remote{background:rgba(48,209,88,.2);color:#30d158;}
-
-/* profile header */
-.pp-prof-scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
-.pp-prof-back{display:flex;align-items:center;gap:8px;padding:10px 16px 4px;}
-.pp-prof-back button{background:none;border:none;color:var(--pp-accent);cursor:pointer;display:flex;
- align-items:center;gap:6px;font-size:14px;font-weight:600;font-family:inherit;padding:4px 0;}
-.pp-prof-back svg{width:11px;height:17px;}
-.pp-prof-cover{height:92px;background:linear-gradient(150deg,#5e5ce6,#bf5af2);position:relative;}
-.pp-prof-cover.custom{background-size:cover;background-position:center;}
-.pp-prof-cover::after{content:'';position:absolute;inset:0;
- background:linear-gradient(180deg,transparent,rgba(0,0,0,.28));}
-.pp-prof-avwrap{margin-top:-38px;padding:0 18px;position:relative;z-index:2;}
-.pp-prof-avwrap .pp-avatar{border:3px solid var(--pp-surface);}
-
-/* IG grid */
-.pp-iggrid{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;padding:2px;}
-.pp-igcell{position:relative;aspect-ratio:1;background:var(--pp-fill3) center/cover no-repeat;cursor:pointer;
- overflow:hidden;display:flex;align-items:center;justify-content:center;}
-.pp-igcell-txt{font-size:10px;line-height:1.45;color:var(--pp-txt2);padding:7px;text-align:center;
- display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;}
-.pp-igcell-icons{position:absolute;top:5px;right:5px;display:flex;gap:3px;color:#fff;
- filter:drop-shadow(0 1px 3px rgba(0,0,0,.6));}
-.pp-igcell-icons svg{width:13px;height:13px;}
-.pp-igcell-stats{position:absolute;inset:0;display:none;align-items:center;justify-content:center;gap:14px;
- background:rgba(0,0,0,.45);color:#fff;font-size:12px;font-weight:700;}
-.pp-igcell:active .pp-igcell-stats{display:flex;}
-.pp-igcell-stats span{display:flex;align-items:center;gap:4px;}
-.pp-igcell-stats svg{width:13px;height:13px;}
-
-/* timeline rows */
-.pp-tlrow{padding:13px 16px;border-bottom:.5px solid var(--pp-sep);cursor:pointer;}
-.pp-tlrow:active{background:var(--pp-fill3);}
-.pp-tlrow-top{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
-.pp-tlrow-when{font-size:11px;color:var(--pp-txt3);}
-.pp-tlrow-badge{font-size:10px;font-weight:600;padding:2px 7px;border-radius:9px;
- background:var(--pp-fill2);color:var(--pp-txt3);display:inline-flex;align-items:center;gap:4px;}
-.pp-tlrow-badge svg{width:10px;height:10px;}
-.pp-tlrow-text{font-size:14px;line-height:1.55;color:var(--pp-txt);white-space:pre-wrap;
- word-break:break-word;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;}
-.pp-tlrow-thumb{width:100%;height:150px;border-radius:12px;margin-top:8px;
- background:var(--pp-fill3) center/cover no-repeat;}
-.pp-tlrow-foot{display:flex;align-items:center;gap:16px;margin-top:9px;font-size:12px;color:var(--pp-txt3);}
-.pp-tlrow-foot span{display:flex;align-items:center;gap:5px;}
-.pp-tlrow-foot svg{width:14px;height:14px;}
-.pp-tlrow-cmt{margin-top:9px;padding:8px 11px;background:var(--pp-fill3);border-radius:12px;}
-.pp-tlrow-cmt-line{font-size:12px;line-height:1.5;color:var(--pp-txt2);
- overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.pp-tlrow-cmt-line b{color:var(--pp-txt);font-weight:700;}
-.pp-tlrow-cmt-more{font-size:11px;color:var(--pp-accent);margin-top:4px;}
-/* ══ 1.4.4 : voice text + slower overlay ══ */
-.pp-voice-text{font-size:13px;line-height:1.5;padding:7px 4px 1px;opacity:.9;word-break:break-word;
- border-top:.5px solid rgba(255,255,255,.16);margin-top:7px;}
-.pp-brow.in .pp-voice-text{border-top-color:var(--pp-sep);}
-.pp-voice-ov-box{display:flex;flex-direction:column;align-items:center;gap:20px;max-width:100%;}
-.pp-voice-ov-full{font-size:14px;line-height:1.65;color:rgba(255,255,255,.62);text-align:center;
- max-width:88%;text-shadow:0 1px 6px rgba(0,0,0,.7);border-top:1px solid rgba(255,255,255,.16);padding-top:16px;}
-#pp-voice-ov.paused .pp-voice-ov-box::after{content:'หยุดไว้ · แตะเพื่อเล่นต่อ';font-size:12px;
- color:rgba(255,255,255,.55);letter-spacing:.4px;}
-#pp-voice-ov:not(.paused) .pp-voice-ov-box::after{content:'แตะเพื่อหยุดอ่าน';font-size:11px;
- color:rgba(255,255,255,.3);letter-spacing:.4px;}
-/* ══ 1.4.1 : compact picker rows ══ */
-.pp-ms-row.pp-ms-compact{padding:8px 16px;gap:10px;}
-.pp-ms-row.pp-ms-compact svg{width:13px;height:13px;opacity:.5;flex-shrink:0;}
-/* ══ 1.4.0 : profile tab icons + wallet action ══ */
-.pp-proftabs button{display:flex;align-items:center;justify-content:center;gap:5px;padding:10px 0 8px;}
-.pp-proftabs svg{width:15px;height:15px;flex-shrink:0;}
-.pp-proftabs span{font-size:12px;}
-.pp-wact svg{width:19px;height:19px;}
-.pp-wact{padding:11px 5px;font-size:11px;gap:5px;}
-/* ══ 1.4.0 : unsend bubble + system line ══ */
-.pp-bubble-unsent{display:flex;align-items:center;gap:7px;}
-.pp-bubble-unsent svg{width:13px;height:13px;flex-shrink:0;opacity:.7;}
-.pp-bubble-unsent.peekable{cursor:pointer;}
-.pp-peek-hint{font-size:10px;opacity:.55;font-style:normal;margin-left:2px;}
-.pp-sysline{align-self:center;max-width:82%;text-align:center;font-size:12px;line-height:1.55;
- color:var(--pp-txt3);background:var(--pp-fill3);border-radius:13px;padding:7px 14px;margin:12px auto 4px;}
-.pp-sysline svg{width:12px;height:12px;vertical-align:-2px;margin-right:4px;opacity:.7;}
-/* ══ 1.3.0 : call bar + call history ══ */
-.pp-call-bar{position:relative;z-index:2;display:flex;align-items:center;justify-content:space-between;
- padding:6px 12px 0;gap:8px;}
-.pp-call-barbtn{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.14);border:none;color:#fff;
- border-radius:16px;padding:7px 13px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;
- backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);transition:background .16s,transform .14s var(--pp-spring);}
-.pp-call-barbtn:active{transform:scale(.94);}
-.pp-call-barbtn.on{background:#fff;color:#000;}
-.pp-call-barbtn svg{width:13px;height:13px;}
-#pp-scr-call.ringing .pp-call-bar{display:none;}
-.pp-call-stage.pp-call-hist-mode{justify-content:flex-start;overflow-y:auto;overscroll-behavior:contain;
- -webkit-overflow-scrolling:touch;align-items:stretch;gap:10px;padding:16px 22px;text-align:left;}
-.pp-call-stage.pp-call-hist-mode .pp-call-line{font-size:16px;line-height:1.5;opacity:1;transform:none;
- background:rgba(255,255,255,.1);border-radius:16px;padding:9px 14px;max-width:86%;align-self:flex-start;
- backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);}
-.pp-call-stage.pp-call-hist-mode .pp-call-line.me{align-self:flex-end;background:rgba(255,255,255,.2);
- color:#fff;font-size:15px;}
-.pp-bubble-unsent{opacity:.7;font-style:italic;background:var(--pp-fill3)!important;color:var(--pp-txt3)!important;box-shadow:none!important;cursor:pointer;}
-
-/* ══ 1.0.0 : repost / mention / clout / news ══ */
-.pp-repost-tag{display:flex;align-items:center;gap:6px;padding:0 16px 4px;font-size:12px;color:var(--pp-txt3);font-weight:600;}
-.pp-repost-tag svg{width:13px;height:13px;}
-.pp-quote-card{margin:0 16px 9px;border:.5px solid var(--pp-sep);border-radius:15px;overflow:hidden;background:var(--pp-fill3);cursor:pointer;}
-.pp-quote-card-head{display:flex;align-items:center;gap:8px;padding:9px 11px 4px;}
-.pp-quote-card-name{font-size:12px;font-weight:700;color:var(--pp-txt);}
-.pp-quote-card-age{font-size:11px;color:var(--pp-txt3);}
-.pp-quote-card-text{font-size:13px;line-height:1.45;padding:0 11px 9px;color:var(--pp-txt2);}
-.pp-quote-card-img{width:100%;height:150px;background:var(--pp-sep) center/cover no-repeat;}
-.pp-quote-card-gone{padding:14px;text-align:center;font-size:12px;color:var(--pp-txt3);}
-.pp-post-actions .rp{color:var(--pp-txt2);}
-.pp-post-actions .rp.on{color:#30d158;}
-.pp-mention{color:var(--pp-accent);cursor:pointer;font-weight:600;}
-.pp-heat{display:inline-flex;align-items:center;gap:3px;font-size:11px;padding:2px 8px;border-radius:10px;margin-left:6px;vertical-align:1px;}
-.pp-heat svg{width:11px;height:11px;}
-.pp-heat.h1{background:rgba(255,159,10,.18);color:#ff9f0a;}
-.pp-heat.h2{background:rgba(255,100,130,.2);color:#ff6482;}
-.pp-heat.h3{background:rgba(255,69,58,.24);color:#ff453a;}
-.pp-tone{font-size:11px;padding:2px 8px;border-radius:10px;margin-left:6px;}
-.pp-tone.good{background:rgba(48,209,88,.18);color:#30d158;}
-.pp-tone.bad{background:rgba(255,69,58,.2);color:#ff453a;}
-.pp-tone.mid{background:var(--pp-fill2);color:var(--pp-txt3);}
-.pp-clout-card{margin:10px 16px;border-radius:18px;padding:14px 16px;color:#fff;overflow:hidden;position:relative;
- background:linear-gradient(150deg,rgba(191,90,242,.9),rgba(255,55,95,.78));box-shadow:0 10px 30px rgba(0,0,0,.34);}
-.pp-clout-top{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;opacity:.9;letter-spacing:.4px;}
-.pp-clout-top svg{width:14px;height:14px;}
-.pp-clout-main{font-size:29px;font-weight:800;letter-spacing:-.8px;margin:8px 0 2px;}
-.pp-clout-sub{font-size:12px;opacity:.9;display:flex;align-items:center;gap:5px;}
-.pp-clout-sub svg{width:12px;height:12px;}
-.pp-newsrow{display:flex;gap:12px;padding:12px 16px;border-bottom:.5px solid var(--pp-sep);cursor:pointer;}
-.pp-newsrow:active{background:var(--pp-fill3);}
-.pp-newsrow-meta{flex:1;min-width:0;}
-.pp-newsrow-src{font-size:11px;font-weight:700;color:var(--pp-accent);text-transform:uppercase;letter-spacing:.4px;}
-.pp-newsrow-title{font-size:15px;font-weight:600;line-height:1.4;color:var(--pp-txt);margin:2px 0 3px;
- display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
-.pp-newsrow-foot{font-size:11px;color:var(--pp-txt3);display:flex;gap:10px;}
-.pp-newsrow-thumb{width:78px;height:78px;border-radius:12px;flex-shrink:0;background:var(--pp-fill3) center/cover no-repeat;
- display:flex;align-items:center;justify-content:center;color:var(--pp-txt3);}
-.pp-newsrow-thumb svg{width:24px;height:24px;opacity:.5;}
-.pp-newsrow.unseen .pp-newsrow-title::after{content:'';display:inline-block;width:6px;height:6px;border-radius:50%;
- background:var(--pp-accent);margin-left:6px;vertical-align:2px;}
-.pp-ghost-badge{font-size:10px;padding:1px 6px;border-radius:8px;background:var(--pp-fill2);color:var(--pp-txt3);margin-left:4px;}
-/* ══ 1.3.0 : token card + chip ══ */
-.pp-tokcard{position:relative;border-radius:20px;padding:16px 18px;color:#fff;overflow:hidden;margin-bottom:8px;
- background:linear-gradient(150deg,rgba(48,209,88,.85),rgba(10,132,255,.72));
- box-shadow:0 12px 32px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.22);}
-.pp-tokcard-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
-.pp-tokcard-lb{font-size:12px;font-weight:700;opacity:.9;letter-spacing:.5px;text-transform:uppercase;}
-.pp-tokcard-num{font-size:27px;font-weight:800;letter-spacing:-.6px;}
-.pp-tokcard-sub{font-size:11px;opacity:.85;margin-top:5px;line-height:1.5;}
-.pp-tokcard-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px;}
-.pp-tokcard-acts .pp-btn{background:rgba(255,255,255,.2);color:#fff;padding:7px 12px;font-size:12px;}
-.pp-tokcard-acts .pp-btn.primary{background:#fff;color:#0a84ff;}
-.pp-tokchip{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;background:var(--pp-fill3);
- color:var(--pp-txt3);font-variant-numeric:tabular-nums;white-space:nowrap;}
-.pp-tokchip.on{background:rgba(255,159,10,.2);color:#ff9f0a;}
-.pp-searchpick{padding:8px 16px 4px;flex-shrink:0;position:relative;}
-.pp-searchpick input{width:100%;box-sizing:border-box;padding:9px 14px 9px 34px;border-radius:11px;border:none;
- background:var(--pp-fill3);color:var(--pp-txt);font-size:15px;font-family:inherit;}
-.pp-searchpick input:focus{outline:none;background:var(--pp-fill2);}
-.pp-searchpick .ic{position:absolute;left:27px;top:17px;pointer-events:none;color:var(--pp-txt3);}
-.pp-searchpick .ic svg{width:15px;height:15px;}
-
-/* ══════════════════════════════════════════════════════════
- * ★ 2.21.0 iGlassOS — ชั้นวัสดุและความลึก
- * วางไว้ท้ายสุดเพื่อทับของเดิม ไม่แตะขนาดกรอบและกฎจอเล็ก
- * แนวคิด กระจกจริงมีสามอย่าง ความเบลอ ขอบสว่างด้านบน และเงาด้านล่าง
- * ของเดิมมีแค่ความเบลอ เลยดูแบนกว่าที่ควร
- * ══════════════════════════════════════════════════════════ */
-#pp-frame{
- --pp-blur: 34px;
- --pp-sat: 1.9;
- --pp-hair: .5px;
- --pp-r-sm: 12px; --pp-r-md: 18px; --pp-r-lg: 26px; --pp-r-xl: 34px;
- --pp-rim: inset 0 var(--pp-hair) 0 rgba(255,255,255,.20), inset 0 calc(var(--pp-hair) * -1) 0 rgba(0,0,0,.22);
- --pp-lift-1: 0 1px 2px rgba(0,0,0,.16), 0 4px 14px rgba(0,0,0,.14);
- --pp-lift-2: 0 3px 8px rgba(0,0,0,.20), 0 14px 34px rgba(0,0,0,.24);
- --pp-lift-3: 0 8px 20px rgba(0,0,0,.28), 0 28px 70px rgba(0,0,0,.34);
- --pp-ease-out: cubic-bezier(.22,.9,.28,1);
- --pp-snap: cubic-bezier(.34,1.42,.42,1);
- -webkit-tap-highlight-color: transparent;
-}
-#pp-frame.light{
- --pp-rim: inset 0 var(--pp-hair) 0 rgba(255,255,255,.9), inset 0 calc(var(--pp-hair) * -1) 0 rgba(0,0,0,.07);
- --pp-lift-1: 0 1px 2px rgba(0,0,0,.06), 0 4px 14px rgba(0,0,0,.07);
- --pp-lift-2: 0 3px 8px rgba(0,0,0,.08), 0 14px 34px rgba(0,0,0,.10);
- --pp-lift-3: 0 8px 20px rgba(0,0,0,.12), 0 28px 70px rgba(0,0,0,.16);
-}
-
-/* ── แถบบน กระจกหนาขึ้น มีขอบสว่าง ── */
-.pp-nav, .pp-chat-hdr, .pp-tabbar, .pp-inputbar{
- backdrop-filter: blur(var(--pp-blur)) saturate(var(--pp-sat));
- -webkit-backdrop-filter: blur(var(--pp-blur)) saturate(var(--pp-sat));
- box-shadow: var(--pp-rim);
- border-bottom-color: transparent;
-}
-.pp-inputbar{ border-top-color: transparent; }
-
-/* ── การ์ดแบบรายการจัดกลุ่ม ยกลอยมีมิติ ── */
-.pp-card{
- border-radius: var(--pp-r-md);
- border-color: transparent;
- background: var(--pp-card);
- box-shadow: var(--pp-rim), var(--pp-lift-1);
-}
-/* เส้นคั่นเยื้องซ้ายแบบรายการ iOS ไม่ลากเต็มความกว้าง */
-.pp-card .pp-cell{ border-bottom: none; position: relative; }
-.pp-card .pp-cell + .pp-cell::before{
- content:''; position:absolute; left:15px; right:0; top:0; height: var(--pp-hair);
- background: var(--pp-sep2);
-}
-.pp-cell{ padding-top:11px; padding-bottom:11px; transition: background .12s linear; }
-.pp-cell.tap:active{ background: var(--pp-fill3); }
-.pp-cell-val svg{ opacity:.5; }
-
-/* ── หัวข้อกลุ่ม แบบ iOS ตัวเล็กไม่ตะโกน ── */
-.pp-sec-label{
- text-transform:none; letter-spacing:-.1px; font-weight:600;
- font-size:12.5px; color:var(--pp-txt3); margin:20px 6px 7px;
-}
-
-/* ── ปุ่ม กดแล้วยุบจริง ── */
-.pp-btn{
- border-radius:var(--pp-r-sm); box-shadow:var(--pp-rim);
- transition: transform .12s var(--pp-ease-out), filter .12s linear;
-}
-.pp-btn:active{ transform: scale(.965); filter: brightness(.92); }
-.pp-btn.primary{ box-shadow: var(--pp-rim), 0 4px 14px rgba(10,132,255,.34); }
-.pp-round-btn:active, .pp-gen:active{ transform: scale(.9); }
-.pp-gen{ box-shadow: var(--pp-rim), 0 4px 16px rgba(10,132,255,.4); }
-
-/* ── สวิตช์ ให้เด้งแบบ iOS ── */
-.pp-switch span{ transition: background .24s var(--pp-ease-out); }
-.pp-switch span::before{ transition: transform .34s var(--pp-snap), width .2s var(--pp-ease-out); }
-.pp-switch input:checked + span{ box-shadow: inset 0 0 0 var(--pp-hair) rgba(255,255,255,.18); }
-
-/* ── ฟองแชท เงานุ่มขึ้น มุมโค้งขึ้น ── */
-.pp-bubble{ box-shadow: var(--pp-lift-1); }
-.pp-brow.out .pp-bubble{ box-shadow: var(--pp-lift-1), inset 0 var(--pp-hair) 0 rgba(255,255,255,.24); }
-
-/* ── ชีตล่างจอ ยกสูงและมนขึ้น ── */
-.pp-sheet{
- border-radius: var(--pp-r-xl) var(--pp-r-xl) 0 0;
- box-shadow: var(--pp-lift-3), var(--pp-rim);
- backdrop-filter: blur(40px) saturate(1.8);
- -webkit-backdrop-filter: blur(40px) saturate(1.8);
-}
-.pp-dlg{
- border-radius: var(--pp-r-lg);
- box-shadow: var(--pp-lift-3), var(--pp-rim);
- border-color: transparent;
-}
-.pp-sheet-act:active{ background: var(--pp-fill3); }
-
-/* ── ตัวควบคุมแบบแบ่งส่วน ให้ตัวเลือกที่เลือกลอยขึ้น ── */
-.pp-seg{ border-radius:var(--pp-r-sm); padding:2.5px; }
-.pp-seg button{ border-radius:10px; transition: color .18s linear; }
-.pp-seg button.on{ box-shadow: var(--pp-lift-1), var(--pp-rim); }
-
-/* ── ช่องกรอก ── */
-.pp-input, .pp-input-line, .pp-search, .pp-num, .pp-sel{
- border-color: transparent; box-shadow: var(--pp-rim);
- transition: background .16s linear, box-shadow .16s linear;
-}
-.pp-input:focus, .pp-input-line:focus, .pp-search:focus{
- box-shadow: var(--pp-rim), 0 0 0 3px color-mix(in srgb, var(--pp-accent) 22%, transparent);
-}
-
-/* ── ไอคอนแอพ ยกลอยแบบไอคอนจริง ── */
-.pp-icon{ box-shadow: var(--pp-lift-1), var(--pp-rim); transition: transform .14s var(--pp-ease-out); }
-.pp-app:active .pp-icon{ transform: scale(.9); }
-.pp-label{ letter-spacing:-.2px; text-shadow: 0 1px 3px rgba(0,0,0,.35); }
-
-/* ── วิดเจ็ตหน้าจอหลัก ── */
-.pp-widget{
- border-radius: var(--pp-r-lg);
- box-shadow: var(--pp-lift-1), var(--pp-rim);
- backdrop-filter: blur(22px) saturate(1.6);
- -webkit-backdrop-filter: blur(22px) saturate(1.6);
-}
-.pp-widget:active{ transform: scale(.97); }
-
-/* ── ฟีด ให้โพสต์เป็นการ์ดลอย แทนที่จะเป็นเส้นคั่นแบน ── */
-.pp-post{
- border-bottom:none;
- margin:10px 12px; padding:12px 0 6px;
- border-radius: var(--pp-r-md);
- background: var(--pp-card);
- box-shadow: var(--pp-rim), var(--pp-lift-1);
- overflow:hidden;
-}
-.pp-post-img{ border-radius:0; }
-.pp-post-actions button:active{ transform: scale(.86); }
-.pp-gridcell{ border-radius:3px; }
-.pp-story-ring{ box-shadow: var(--pp-lift-1); }
-
-/* ── รายการแชท กดแล้วมีปฏิกิริยา ── */
-.pp-row{ transition: background .12s linear; }
-.pp-avatar{ box-shadow: var(--pp-rim); }
-.pp-badge{ box-shadow: 0 2px 8px rgba(255,59,48,.4); }
-
-/* ── หน้าตั้งค่า แผ่นไอคอนสีแบบ iOS ── */
-.pp-setrow{ transition: background .12s linear; }
-.pp-setrow:active{ background: var(--pp-fill3); }
-.pp-setrow{ border-bottom:none; position:relative; }
-.pp-setrow + .pp-setrow::before{
- content:''; position:absolute; left:62px; right:0; top:0; height:var(--pp-hair); background:var(--pp-sep2);
-}
-.pp-seticon{
- border-radius:10px;
- box-shadow: var(--pp-lift-1), inset 0 var(--pp-hair) 0 rgba(255,255,255,.34);
- position:relative; overflow:hidden;
-}
-/* แสงตกบนแผ่นไอคอน ทำให้ดูเป็นวัสดุ ไม่ใช่สี่เหลี่ยมสีแบน */
-.pp-seticon::after{
- content:''; position:absolute; inset:0;
- background: linear-gradient(160deg, rgba(255,255,255,.30), rgba(255,255,255,0) 52%, rgba(0,0,0,.14));
- pointer-events:none;
-}
-.pp-seticon svg{ position:relative; z-index:1; filter: drop-shadow(0 1px 1px rgba(0,0,0,.22)); }
-.pp-setrow:active .pp-seticon{ transform: scale(.94); }
-.pp-seticon{ transition: transform .14s var(--pp-ease-out); }
-
-/* ── ขนมปังปิ้งกับตัวหมุน ── */
-#pp-toast{ box-shadow: var(--pp-lift-2), var(--pp-rim); backdrop-filter: blur(24px) saturate(1.7); -webkit-backdrop-filter: blur(24px) saturate(1.7); }
-
-/* ── เข้าหน้าจอใหม่ ให้เนื้อหาไล่กันขึ้นมา ── */
-@keyframes pp-rise{ from{ opacity:0; transform: translateY(10px); } to{ opacity:1; transform:none; } }
-.pp-screen.show .pp-body > .pp-card,
-.pp-screen.show .pp-body > .pp-sec-label{ animation: pp-rise .34s var(--pp-ease-out) both; }
-.pp-screen.show .pp-body > *:nth-child(1){ animation-delay:.01s; }
-.pp-screen.show .pp-body > *:nth-child(2){ animation-delay:.04s; }
-.pp-screen.show .pp-body > *:nth-child(3){ animation-delay:.07s; }
-.pp-screen.show .pp-body > *:nth-child(4){ animation-delay:.10s; }
-.pp-screen.show .pp-body > *:nth-child(5){ animation-delay:.13s; }
-.pp-screen.show .pp-body > *:nth-child(n+6){ animation-delay:.16s; }
-
-@media (prefers-reduced-motion: reduce){
- .pp-screen.show .pp-body > *{ animation:none !important; }
- #pp-frame *{ transition-duration:.01ms !important; }
-}
-
-/* ══════════════════════════════════════════════════════════
- * ★ 2.22.0 iGlassOS — ชั้นความละมุน
- * แนวคิด อลังการไม่ได้แปลว่าสีจัด แต่แปลว่าพื้นที่หายใจเยอะ
- * ขอบมนพอดี เงาฟุ้งไม่คม และตัวอักษรมีลำดับชัด
- * ══════════════════════════════════════════════════════════ */
-#pp-frame{
- --pp-soft-1: 0 2px 10px rgba(0,0,0,.10), 0 10px 30px rgba(0,0,0,.12);
- --pp-soft-2: 0 4px 18px rgba(0,0,0,.14), 0 20px 56px rgba(0,0,0,.18);
- --pp-inner: inset 0 0 0 var(--pp-hair) rgba(255,255,255,.10);
-}
-#pp-frame.light{
- --pp-soft-1: 0 2px 10px rgba(0,0,0,.045), 0 10px 30px rgba(0,0,0,.06);
- --pp-soft-2: 0 4px 18px rgba(0,0,0,.07), 0 20px 56px rgba(0,0,0,.09);
- --pp-inner: inset 0 0 0 var(--pp-hair) rgba(0,0,0,.06);
-}
-
-/* ── ฟีด ออกแบบใหม่ให้เป็นการ์ดหายใจได้ ── */
-.pp-post{
- margin:14px 14px 0; padding:0 0 4px;
- border-radius:24px;
- background:var(--pp-card);
- box-shadow: var(--pp-inner), var(--pp-soft-1);
- border:none;
-}
-.pp-post-head{ padding:14px 16px 10px; gap:11px; }
-.pp-post-name{ font-size:14.5px; font-weight:650; letter-spacing:-.2px; }
-.pp-post-age{ font-size:11.5px; opacity:.75; margin-top:1px; }
-.pp-post-text{ padding:0 17px 12px; font-size:15px; line-height:1.62; letter-spacing:-.1px; }
-/* รูปในโพสต์ มนทุกมุมและมีขอบในบาง ๆ ไม่ให้ชนขอบการ์ด */
-.pp-post-img{
- aspect-ratio:4/5;
- margin:0 10px; width:auto;
- border-radius:18px;
- box-shadow: var(--pp-inner);
-}
-.pp-post-actions{ padding:12px 16px 6px; gap:20px; }
-.pp-post-actions button{ font-size:13px; gap:6px; opacity:.85; transition:opacity .14s linear, transform .14s var(--pp-ease-out); }
-.pp-post-actions button:active{ transform:scale(.88); opacity:1; }
-.pp-post-actions svg{ width:22px; height:22px; stroke-width:1.6; }
-.pp-post-stats{ padding:2px 17px 10px; font-size:12.5px; gap:14px; opacity:.7; }
-
-/* แถวสตอรี่ ให้โปร่งขึ้น */
-.pp-story-tray{ padding:14px 12px 12px; gap:16px; border-bottom:none; }
-.pp-story-ring{ box-shadow: var(--pp-soft-1); }
-.pp-story-cell-name{ font-size:11.5px; margin-top:7px; opacity:.72; }
-
-/* คอมเมนต์ ให้ดูเป็นฟองนุ่ม */
-.pp-cmt-bubble{ border-radius:19px; padding:10px 14px; box-shadow: var(--pp-inner); }
-.pp-cmt-txt{ font-size:14.5px; line-height:1.55; }
-.pp-cmt-head{ font-size:12.5px; letter-spacing:-.1px; padding:16px 17px 6px; }
-
-/* ตารางรูปในโปรไฟล์ เว้นร่องให้หายใจ */
-.pp-gridview{ gap:4px; padding:4px; }
-.pp-gridcell{ border-radius:10px; }
-
-/* ── ทั้งเครื่อง ให้พื้นที่หายใจมากขึ้น ── */
-.pp-body{ padding-bottom:26px; }
-.pp-card{ border-radius:20px; box-shadow: var(--pp-inner), var(--pp-soft-1); margin-bottom:10px; }
-.pp-cell{ padding-left:16px; padding-right:16px; min-height:48px; }
-.pp-cell-lb{ font-size:15.5px; letter-spacing:-.2px; }
-.pp-sec-label{ margin:24px 8px 8px; font-size:12.5px; opacity:.62; }
-.pp-hint{ margin:8px 10px 16px; line-height:1.62; opacity:.72; }
-
-/* ตัวอักษร ให้ลำดับชัดขึ้นแบบ iOS */
-.pp-nav-title{ font-size:16.5px; font-weight:650; letter-spacing:-.3px; }
-.pp-row-name{ font-size:16.5px; font-weight:600; letter-spacing:-.25px; }
-.pp-row-sub{ font-size:14.5px; opacity:.72; margin-top:2px; }
-.pp-setname{ font-size:15.5px; letter-spacing:-.2px; }
-
-/* ฟองแชท มนขึ้นและหายใจขึ้น */
-.pp-bubble{ padding:9px 15px; line-height:1.48; box-shadow: var(--pp-soft-1); }
-.pp-brow{ margin-top:3px; }
-
-/* แถบล่างจอกับชีต ให้ฟุ้งนุ่ม */
-.pp-sheet{ box-shadow: var(--pp-soft-2), var(--pp-rim); }
-.pp-dlg{ box-shadow: var(--pp-soft-2), var(--pp-rim); }
-#pp-toast{ box-shadow: var(--pp-soft-2); border-radius:22px; padding:11px 20px; }   /* ★ เป็น id ไม่ใช่ class */
-
-/* ปุ่มลอย ให้เงาฟุ้งแทนเงาคม */
-.pp-fab{ box-shadow: var(--pp-soft-2); }
-.pp-gen{ box-shadow: var(--pp-inner), 0 4px 18px color-mix(in srgb, var(--pp-accent) 42%, transparent); }
-.pp-btn.primary{ box-shadow: var(--pp-inner), 0 4px 16px color-mix(in srgb, var(--pp-accent) 34%, transparent); }
-
-/* ไอคอนแอพ เงาฟุ้งขึ้น ป้ายชื่ออ่อนลง */
-.pp-icon{ box-shadow: var(--pp-soft-1), var(--pp-rim); }
-.pp-label{ font-size:11.5px; opacity:.9; letter-spacing:-.15px; }
-
-/* วิดเจ็ต ให้มนและโปร่งขึ้น */
-.pp-widget{ border-radius:28px; padding:15px 17px; }
-.pp-widget-head{ font-size:11.5px; letter-spacing:.2px; opacity:.66; }
-
-/* แถบค้นหา ให้กลมแบบ iOS */
-.pp-search{ border-radius:12px; padding-top:10px; padding-bottom:10px; }
-
-/* กลุ่มเลือก ให้ตัวที่เลือกนุ่ม */
-.pp-seg button.on{ box-shadow: var(--pp-soft-1), var(--pp-inner); }
-
-/* แถบบน ให้เส้นคั่นบางลงจนแทบไม่เห็น เห็นแค่ตอนเลื่อน */
-.pp-nav, .pp-chat-hdr{ box-shadow: var(--pp-rim), 0 1px 0 var(--pp-sep2); }
-
-/* ══════════════════════════════════════════════════════════
- * ★ 2.23.0 iGlassOS — ยกเครื่องรายแอพ
- * รอบก่อนปรับแค่วัสดุกับระยะ เลยรู้สึกว่าเปลี่ยนน้อย
- * รอบนี้แตะโครงของแต่ละแอพจริง ๆ การ์ดฮีโร่ ตัวเลขใหญ่ และลำดับสายตา
- * ══════════════════════════════════════════════════════════ */
-#pp-frame{
- --pp-hero-r: 30px;
- --pp-tile-r: 22px;
- --pp-glow: 0 0 0 var(--pp-hair) rgba(255,255,255,.14), 0 6px 22px rgba(0,0,0,.16), 0 22px 60px rgba(0,0,0,.20);
-}
-#pp-frame.light{ --pp-glow: 0 0 0 var(--pp-hair) rgba(0,0,0,.05), 0 6px 22px rgba(0,0,0,.07), 0 22px 60px rgba(0,0,0,.09); }
-
-/* ══ กระเป๋าเงิน ══ การ์ดยอดเงินเป็นพระเอก ตัวเลขใหญ่ อ่านทีเดียวจบ */
-.pp-wcard{
- border-radius: var(--pp-hero-r);
- padding: 22px 22px 18px;
- margin: 14px;
- box-shadow: var(--pp-glow);
- position: relative; overflow: hidden;
-}
-/* แสงเฉียงพาดการ์ด ให้ดูเป็นวัสดุมีผิว */
-.pp-wcard::after{
- content:''; position:absolute; inset:0; pointer-events:none;
- background: linear-gradient(140deg, rgba(255,255,255,.16), rgba(255,255,255,0) 44%, rgba(0,0,0,.10));
-}
-.pp-wcard-lb{ font-size:12px; letter-spacing:.4px; opacity:.68; text-transform:uppercase; }
-.pp-wcard-bal{ font-size:40px; font-weight:800; letter-spacing:-1.6px; line-height:1.06; margin-top:4px; }
-.pp-wcard-chg{ font-size:12.5px; opacity:.78; margin-top:3px; }
-.pp-wcard-foot{ margin-top:16px; font-size:12px; opacity:.62; }
-.pp-wacts{ gap:9px; padding:0 14px; }
-.pp-wact{ border-radius: var(--pp-tile-r); padding:15px 6px; box-shadow: var(--pp-inner), var(--pp-soft-1); }
-.pp-wact:active{ transform: scale(.94); }
-.pp-wchart, .pp-whist{ border-radius: var(--pp-tile-r); margin:12px 14px; box-shadow: var(--pp-inner), var(--pp-soft-1); border:none; }
-.pp-wrow, .pp-wbot{ padding:13px 16px; }
-.pp-wrow-name{ font-size:15.5px; letter-spacing:-.2px; }
-.pp-whist-day{ background:transparent; font-size:11.5px; opacity:.6; padding:12px 16px 4px; letter-spacing:.3px; }
-
-/* ══ ประจำเดือน ══ วงแหวนเป็นพระเอก */
-.pp-ring-lb{ font-size:13.5px; letter-spacing:-.2px; }
-.pp-ring-phase{ border-radius:14px; padding:5px 14px; font-size:12.5px; box-shadow: var(--pp-inner); }
-.pp-pstat{ border-radius: var(--pp-tile-r); padding:15px 10px; box-shadow: var(--pp-inner), var(--pp-soft-1); border:none; }
-.pp-pstat b{ font-size:21px; letter-spacing:-.6px; }
-.pp-cal-cell{ font-size:14.5px; transition: transform .14s var(--pp-ease-out), background .16s linear; }
-.pp-cal-cell:active{ transform: scale(.88); }
-.pp-tag-btn{ border-radius:16px; padding:8px 15px; box-shadow: var(--pp-inner); }
-.pp-cyclerow{ padding:13px 16px; }
-
-/* ══ โทรศัพท์ ══ จอโทรให้ดูลึกและสงบ */
-.pp-call-name{ font-size:31px; font-weight:300; letter-spacing:-.9px; }
-.pp-call-status, .pp-call-sub{ font-size:14px; opacity:.66; letter-spacing:.2px; }
-.pp-call-dur{ font-size:15px; opacity:.72; font-variant-numeric: tabular-nums; }
-.pp-call-barbtn, .pp-call-ctrls button{ box-shadow: var(--pp-inner), var(--pp-soft-1); }
-.pp-call-ctrls button:active{ transform: scale(.9); }
-.pp-calllog-row{ padding:13px 16px; border-bottom:none; position:relative; }
-.pp-calllog-row + .pp-calllog-row::before{
- content:''; position:absolute; left:60px; right:0; top:0; height:var(--pp-hair); background:var(--pp-sep2);
-}
-
-/* ══ เพลง ══ แถบกำลังเล่นเป็นการ์ดใหญ่ */
-.pp-nowplay{
- margin:14px; padding:16px;
- border-radius: var(--pp-hero-r);
- box-shadow: var(--pp-glow);
- gap:14px;
-}
-.pp-nowcover{ width:58px; height:58px; border-radius:16px; box-shadow: var(--pp-soft-1); }
-.pp-nowmeta b{ font-size:16px; letter-spacing:-.3px; }
-.pp-nowbtn{ width:46px; height:46px; box-shadow: var(--pp-inner), 0 4px 16px color-mix(in srgb, var(--pp-accent) 40%, transparent); }
-.pp-nowbtn:active{ transform: scale(.9); }
-
-/* ══ ผู้ช่วยกับแท็บทั่วไป ══ */
-.pp-helper-tabs button, .pp-proftabs button, .pp-tabs button{
- font-size:14.5px; letter-spacing:-.2px; transition: color .18s linear;
-}
-.pp-tabs, .pp-proftabs, .pp-helper-tabs{ border-bottom:none; box-shadow: inset 0 calc(var(--pp-hair) * -1) 0 var(--pp-sep2); }
-
-/* ══ โปรไฟล์ในฟีด ══ */
-.pp-prof-cover{ border-radius:0 0 26px 26px; }
-.pp-prof-name{ font-size:20px; font-weight:750; letter-spacing:-.5px; }
-.pp-prof-handle{ font-size:13.5px; opacity:.62; }
-.pp-prof-bio{ font-size:14.5px; line-height:1.6; }
-.pp-prof-stat b{ font-size:18px; letter-spacing:-.4px; }
-.pp-prof-btns .pp-btn{ border-radius:14px; padding:11px 18px; }
-
-/* ══ แชท ══ หัวห้องและช่องพิมพ์ */
-.pp-chat-hdr-name{ font-size:16.5px; font-weight:650; letter-spacing:-.3px; }
-/* [2.39.0] ไฟจัง — 4 ระดับตามจำนวนวันที่คุยติดต่อกัน ออกแบบให้เล็ก ไม่แย่งพื้นที่ชื่อ */
-.pp-streak-flame{
- display:inline-flex; align-items:center; gap:1px;
- margin-left:6px; padding:1.5px 6px 1.5px 4px;
- border-radius:999px; vertical-align:1px;
- background:var(--s-bg); box-shadow:inset 0 0 0 1px var(--s-ring);
-}
-.pp-streak-flame svg{ width:12.5px; height:12.5px; flex-shrink:0; filter:drop-shadow(0 0 4px var(--s-glow)); }
-.pp-streak-flame b{ font-size:11px; font-weight:800; line-height:1; color:var(--s-txt);
- font-variant-numeric:tabular-nums; letter-spacing:-.2px; padding-left:1px; }
-.pp-streak-flame.t-warm  { --s-bg:rgba(255,149,10,.14); --s-ring:rgba(255,170,60,.32); --s-txt:#ffc46b; --s-glow:rgba(255,140,20,.5);  --f1:#ff6b1a; --f2:#ffd166; }
-.pp-streak-flame.t-blue  { --s-bg:rgba(10,132,255,.16); --s-ring:rgba(100,190,255,.34); --s-txt:#7cc8ff; --s-glow:rgba(30,140,255,.55); --f1:#0a6fff; --f2:#8fe0ff; }
-.pp-streak-flame.t-purple{ --s-bg:rgba(175,82,222,.16); --s-ring:rgba(200,130,250,.34); --s-txt:#d79cff; --s-glow:rgba(170,70,235,.55); --f1:#8a2be2; --f2:#e0a6ff; }
-.pp-streak-flame.t-rain  { --s-bg:rgba(255,255,255,.09); --s-ring:rgba(255,255,255,.22); --s-glow:rgba(255,120,200,.5); --f1:#ff2d92; --f2:#ffd166; }
-.pp-streak-flame.t-rain b{ color:#ff9ad5; }
-.pp-streak-flame.t-rain svg, .pp-streak-flame.t-rain b{ animation:pp-streak-hue 5s linear infinite; }
-@keyframes pp-streak-hue{ to{ filter:hue-rotate(360deg) drop-shadow(0 0 4px var(--s-glow)); } }
-@media (prefers-reduced-motion:reduce){ .pp-streak-flame.t-rain svg, .pp-streak-flame.t-rain b{ animation:none; } }
-#pp-frame.pp-lowpower .pp-streak-flame.t-rain svg, #pp-frame.pp-lowpower .pp-streak-flame.t-rain b{ animation:none; }
-.pp-sumcard{ max-width:88%; margin:10px auto; padding:10px 14px; border-radius:16px; background:var(--pp-fill2);
- box-shadow:inset 0 0 0 1px var(--pp-sep2); cursor:pointer; }
-.pp-sumcard-head{ display:flex; align-items:center; gap:6px; font-size:11px; font-weight:700; color:var(--pp-accent); text-transform:uppercase; letter-spacing:.3px; margin-bottom:4px; }
-.pp-sumcard-head svg{ width:12px; height:12px; }
-.pp-sumcard-body{ font-size:12.5px; color:var(--pp-txt2); line-height:1.5; }
-.pp-lg .pp-sumcard{ background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5)); border-radius:var(--lg-r-card); }
-.pp-inputbar{ padding:9px 12px 11px; gap:9px; }
-.pp-input{ border-radius:22px; padding:10px 16px; font-size:16px; }
-.pp-sys, .pp-sysline{ font-size:12.5px; opacity:.6; }
-.pp-time-divider{ font-size:11.5px; opacity:.55; letter-spacing:.3px; margin:20px auto 8px; }
-.pp-msg-meta{ font-size:10.5px; opacity:.55; }
-
-/* ══ รายการแชท ══ */
-.pp-row{ padding:12px 16px; }
-.pp-row-time{ font-size:12.5px; opacity:.55; }
-.pp-badge{ border-radius:12px; font-weight:700; }
-
-/* ══ หน้าตั้งค่า ══ ให้เป็นรายการจัดกลุ่มแบบ iOS เต็มตัว */
-.pp-setrow{ padding:12px 16px; gap:13px; }
-.pp-seticon{ width:32px; height:32px; border-radius:9px; }
-.pp-seticon svg{ width:17px; height:17px; }
-.pp-setsub{ font-size:11.5px; opacity:.6; margin-top:1px; }
-.pp-cardcard{ border-radius: var(--pp-hero-r); padding:20px; margin:14px; box-shadow: var(--pp-glow); }
-.pp-cardcard-main{ font-size:34px; font-weight:800; letter-spacing:-1.2px; }
-
-/* ══ ชีตกับกล่องข้อความ ══ */
-.pp-sheet-title{ font-size:17px; letter-spacing:-.3px; }
-.pp-sheet-act{ padding:14px 18px; font-size:16px; letter-spacing:-.2px; }
-.pp-dlg-title{ font-size:17.5px; letter-spacing:-.35px; }
-
-/* ══ สถานะว่างเปล่า ══ ให้ดูตั้งใจ ไม่ใช่ลืมใส่ */
-.pp-empty{ padding:70px 30px; font-size:15px; opacity:.55; line-height:1.75; }
-.pp-empty svg{ width:44px; height:44px; opacity:.4; margin-bottom:14px; }
-
-/* ══ ตัวเลขทุกที่ ใช้ความกว้างเท่ากัน จะได้ไม่กระตุกตอนนับ ══ */
-.pp-wcard-bal, .pp-cardcard-main, .pp-call-dur, .pp-row-time,
-.pp-prof-stat b, .pp-pstat b, .pp-msg-meta{ font-variant-numeric: tabular-nums; }
-
-/* ══════════════════════════════════════════════════════════
- * ★ 2.24.0 รีโนเวทรายแอพ — โครงใหม่ ไม่ใช่แค่แต่งผิว
- * ══════════════════════════════════════════════════════════ */
-
-/* ══ เพลง ══ ปกใหญ่เป็นพระเอก รายการเป็นแถวมีเลขลำดับ */
-.pp-mu-hero{
- display:flex; flex-direction:column; align-items:center;
- padding:26px 24px 22px; margin:14px; border-radius:var(--pp-hero-r);
- background:var(--pp-card); box-shadow:var(--pp-glow); position:relative; overflow:hidden;
-}
-.pp-mu-hero::after{
- content:''; position:absolute; inset:0; pointer-events:none;
- background:linear-gradient(160deg,rgba(255,255,255,.12),transparent 46%,rgba(0,0,0,.10));
-}
-.pp-mu-art{
- width:62%; aspect-ratio:1; border-radius:22px; margin-bottom:16px;
- background:var(--pp-fill3) center/cover no-repeat;
- display:grid; place-items:center; color:var(--pp-txt3);
- box-shadow:0 10px 34px rgba(0,0,0,.30), var(--pp-inner);
-}
-.pp-mu-art svg{ width:38px; height:38px; }
-.pp-mu-title{ font-size:19px; font-weight:700; letter-spacing:-.4px; text-align:center; line-height:1.3;
- max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pp-mu-sub{ font-size:12.5px; color:var(--pp-accent); margin-top:4px; }
-.pp-mu-ctrls{ display:flex; gap:16px; align-items:center; margin-top:18px; }
-.pp-mu-side{
- width:58px; height:58px; border-radius:50%; border:0; cursor:pointer;
- background:var(--pp-accent); color:#fff; display:grid; place-items:center;
- box-shadow:var(--pp-inner), 0 6px 22px color-mix(in srgb, var(--pp-accent) 46%, transparent);
- transition:transform .14s var(--pp-ease-out);
-}
-.pp-mu-side:active{ transform:scale(.9); }
-.pp-mu-side svg{ width:22px; height:22px; }
-.pp-mu-idle{
- display:flex; flex-direction:column; align-items:center; gap:10px;
- padding:44px 24px; margin:14px; border-radius:var(--pp-hero-r);
- background:var(--pp-card); box-shadow:var(--pp-inner); color:var(--pp-txt3); font-size:14px;
-}
-.pp-mu-idle svg{ width:34px; height:34px; opacity:.5; }
-
-.pp-mu-row{ display:flex; align-items:center; gap:12px; padding:9px 14px; position:relative; }
-.pp-mu-row + .pp-mu-row::before{
- content:''; position:absolute; left:74px; right:0; top:0; height:var(--pp-hair); background:var(--pp-sep2);
-}
-.pp-mu-num{ width:20px; text-align:center; font-size:13px; color:var(--pp-txt3); flex-shrink:0;
- font-variant-numeric:tabular-nums; }
-.pp-mu-num svg{ width:14px; height:14px; color:var(--pp-accent); }
-.pp-mu-cover{ width:44px; height:44px; border-radius:9px; flex-shrink:0;
- background:var(--pp-fill3) center/cover no-repeat; box-shadow:var(--pp-inner); }
-.pp-mu-meta{ flex:1; min-width:0; cursor:pointer; }
-.pp-mu-name{ display:block; font-size:15.5px; letter-spacing:-.2px; overflow:hidden;
- text-overflow:ellipsis; white-space:nowrap; }
-.pp-mu-row.on .pp-mu-name{ color:var(--pp-accent); font-weight:600; }
-.pp-mu-from{ display:block; font-size:11.5px; color:var(--pp-txt3); margin-top:1px; }
-.pp-mu-more{ background:none; border:0; color:var(--pp-txt3); cursor:pointer; padding:6px; flex-shrink:0; }
-.pp-mu-more:active{ transform:scale(.85); }
-
-/* ══ ประจำเดือน ══ การ์ดวงแหวนเป็นฮีโร่ */
-.pp-ring-wrap{ padding:20px 16px 16px; margin:14px; border-radius:var(--pp-hero-r);
- background:var(--pp-card); box-shadow:var(--pp-glow); }
-.pp-pstats{ gap:9px; padding:0 14px; }
-
-/* ══ โทรศัพท์ ══ ประวัติสายเป็นการ์ดจัดกลุ่ม */
-#pp-calllog-list{ padding:0 12px; }
-.pp-calllog-row{
- border-radius:16px; margin-bottom:5px; background:var(--pp-card);
- box-shadow:var(--pp-inner); padding:12px 14px;
-}
-.pp-calllog-row + .pp-calllog-row::before{ display:none; }
-.pp-calllog-row:active{ background:var(--pp-fill2); }
-
-/* ══ แชท ══ หัวห้องหนาขึ้น ช่องพิมพ์ลอย */
-.pp-inputbar{ padding:10px 12px 12px; }
-.pp-input{ box-shadow:var(--pp-inner), var(--pp-soft-1); }
-.pp-msgs{ padding-top:8px; }
-
-/* ══ ทุกแอพ ══ หัวเรื่องใหญ่ใต้แถบบน แบบ iOS */
-.pp-body > .pp-sec-label:first-child{ margin-top:14px; }
-
-/* ══════════════════════════════════════════════════════════
- * ★ 2.26.0 รีโนเวททั้งเครื่อง — หัวเรื่องใหญ่ + ทุกแอพที่เหลือ
- * ══════════════════════════════════════════════════════════ */
-
-/* ══ หัวเรื่องใหญ่ ══ เปิดหน้ามาเห็นตัวใหญ่ เลื่อนแล้วยุบขึ้นแถบ */
-.pp-lt{
- font-size:33px; font-weight:800; letter-spacing:-1.2px; line-height:1.15;
- padding:10px 18px 14px; color:var(--pp-txt);
- transform-origin:left center;
- transition:opacity .22s var(--pp-ease-out), transform .26s var(--pp-ease-out), margin .26s var(--pp-ease-out);
-}
-.pp-body.lt-small > .pp-lt{ opacity:0; transform:translateY(-8px) scale(.86); margin-bottom:-34px; pointer-events:none; }
-/* ชื่อบนแถบซ่อนไว้ก่อน โผล่ตอนหัวใหญ่ยุบ เหมือน iOS */
-.pp-nav .pp-nav-title{ opacity:0; transition:opacity .2s var(--pp-ease-out); }
-.pp-nav.lt-solid .pp-nav-title{ opacity:1; }
-/* [2.39.0] หน้าจอที่ไม่มีหัวเรื่องใหญ่ (.pp-lt) ไม่เคยได้ lt-solid ชื่อบนแถบจึงหายไปเงียบ ๆ */
-.pp-screen:not(:has(.pp-lt)) .pp-nav .pp-nav-title{ opacity:1; }
-.pp-nav{ transition:box-shadow .22s var(--pp-ease-out); box-shadow:var(--pp-rim); }
-.pp-nav.lt-solid{ box-shadow:var(--pp-rim), 0 1px 0 var(--pp-sep2); }
-
-/* ══ รายการแชท ══ แถวสูงขึ้น รูปใหญ่ขึ้น อ่านง่ายขึ้น */
-.pp-row{ padding:11px 16px; gap:13px; }
-.pp-avatar{ box-shadow:var(--pp-inner), var(--pp-soft-1); }
-.pp-row-name{ font-size:16.5px; font-weight:620; }
-.pp-row-sub{ font-size:14.5px; line-height:1.35; }
-.pp-row.unread .pp-row-name{ font-weight:750; }
-.pp-row:active{ background:var(--pp-fill3); }
-
-/* ══ ฟีด ══ หัวโพสต์กับปุ่มให้โปร่ง */
-.pp-post-head{ padding:15px 17px 11px; }
-.pp-post-more{ opacity:.45; }
-.pp-post-actions{ border-top:none; }
-.pp-post-hearts{ font-size:13px; opacity:.72; padding:0 17px 8px; }
-.pp-story-plus{ box-shadow:var(--pp-soft-1); }
-.pp-feed-scroll{ padding-bottom:26px; }
-
-/* ══ กระเป๋าเงิน ══ ปุ่มลัดเป็นแผ่นสี */
-.pp-wact{ display:flex; flex-direction:column; align-items:center; gap:7px; font-size:12.5px; }
-.pp-wact svg{ width:21px; height:21px; }
-.pp-wbar{ border-radius:14px; overflow:hidden; box-shadow:var(--pp-inner); }
-.pp-wbar-lb{ font-size:11.5px; opacity:.66; }
-
-/* ══ ประจำเดือน ══ ปฏิทินโปร่งขึ้น */
-.pp-cal-grid{ gap:3px; padding:6px 10px 12px; }
-.pp-cal-cell{ border-radius:12px; aspect-ratio:1; }
-.pp-cal-head{ font-size:11.5px; opacity:.55; letter-spacing:.4px; }
-.pp-cal-nav button{ border-radius:11px; }
-
-/* ══ ผู้ช่วย ══ แท็บกับรายการ */
-.pp-helper-tabs{ padding:4px 12px 0; gap:4px; }
-
-/* ══ แชท ══ ฟองกับเวลาให้หายใจ */
-.pp-brow{ padding-left:12px; padding-right:12px; }
-.pp-grp-sender{ font-size:12px; opacity:.66; margin:2px 0 3px 10px; letter-spacing:-.1px; }
-.pp-grp-msg-av{ box-shadow:var(--pp-inner); }
-
-/* ══ ทุกหน้า ══ ปุ่มย้อนกลับกับปุ่มบนแถบ */
-.pp-nav-back, .pp-nav-action{
- border-radius:50%; transition:background .14s linear, transform .14s var(--pp-ease-out);
-}
-.pp-nav-back:active, .pp-nav-action:active{ background:var(--pp-fill3); transform:scale(.9); }
-
-/* ══ แถบสถานะบนสุด ══ */
-#pp-statusbar{ font-size:13.5px; font-weight:650; letter-spacing:-.2px; }
-
-/* ══ ★ 2.27.0 แอพตั้งค่า โครงใหม่ ══ */
-.pp-setme{
- display:flex; align-items:center; gap:14px;
- margin:6px 14px 14px; padding:16px 18px;
- border-radius:var(--pp-hero-r);
- background:var(--pp-card);
- box-shadow:var(--pp-glow);
- cursor:pointer; position:relative; overflow:hidden;
- transition:transform .14s var(--pp-ease-out);
-}
-.pp-setme::after{
- content:''; position:absolute; inset:0; pointer-events:none;
- background:linear-gradient(155deg,rgba(255,255,255,.13),transparent 48%,rgba(0,0,0,.08));
-}
-.pp-setme:active{ transform:scale(.985); }
-.pp-setme-av{
- width:58px; height:58px; border-radius:50%; flex-shrink:0;
- display:grid; place-items:center; overflow:hidden;
- background:linear-gradient(158deg,var(--pp-accent),color-mix(in srgb,var(--pp-accent) 70%,#000));
- color:#fff; font-size:23px; font-weight:700;
- box-shadow:var(--pp-soft-1), var(--pp-inner);
-}
-.pp-setme-av img{ width:100%; height:100%; object-fit:cover; }
-.pp-setme-meta{ flex:1; min-width:0; }
-.pp-setme-name{ display:block; font-size:19px; font-weight:700; letter-spacing:-.4px;
- overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pp-setme-sub{ display:block; font-size:12.5px; color:var(--pp-txt3); margin-top:3px; }
-.pp-setme-go{ color:var(--pp-txt3); flex-shrink:0; display:flex; }
-
-.pp-setsearch{
- position:relative; margin:0 14px 6px;
-}
-.pp-setsearch .ic{
- position:absolute; left:13px; top:50%; transform:translateY(-50%);
- color:var(--pp-txt3); pointer-events:none; display:flex;
-}
-.pp-setsearch .ic svg{ width:16px; height:16px; }
-.pp-setsearch input{
- width:100%; border:0; outline:none; font-family:inherit;
- background:var(--pp-fill2); color:var(--pp-txt);
- border-radius:13px; padding:11px 14px 11px 38px; font-size:16px;
- box-shadow:var(--pp-inner);
- transition:background .16s linear, box-shadow .16s linear;
-}
-.pp-setsearch input::placeholder{ color:var(--pp-txt3); }
-.pp-setsearch input:focus{
- background:var(--pp-fill1);
- box-shadow:var(--pp-inner), 0 0 0 3px color-mix(in srgb, var(--pp-accent) 20%, transparent);
-}
-
-/* ══════════════════════════════════════════════════════════
- * ★ 2.28.0 รีโนเวทแชท ฟีด ประจำเดือน กระเป๋าเงิน ผู้ช่วย
- * ══════════════════════════════════════════════════════════ */
-
-/* ══ แชท ══ หัวห้องมีสถานะ ฟองหายใจ ช่องพิมพ์ลอย */
-.pp-chat-header{ padding:6px 8px; gap:4px; }
-.pp-chat-hdr-center{ gap:10px; }
-.pp-chat-hdr-txt{ display:flex; flex-direction:column; align-items:flex-start; min-width:0; }
-.pp-chat-hdr-name{ font-size:16px; font-weight:650; letter-spacing:-.3px; line-height:1.2;
- overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:44vw; }
-.pp-chat-hdr-status{ font-size:11px; color:#30d158; line-height:1.3; margin-top:1px;
- overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:44vw; }
-.pp-chat-hdr-status.busy{ color:var(--pp-txt3); }
-.pp-chat-hdr-status:empty{ display:none; }
-
-.pp-msgs{ padding:10px 0 6px; }
-.pp-brow{ margin-top:2px; }
-.pp-bubble{ border-radius:20px; padding:9px 15px; font-size:16px; line-height:1.46; }
-.pp-brow.out .pp-bubble{ border-bottom-right-radius:7px; }
-.pp-brow.in .pp-bubble{ border-bottom-left-radius:7px; }
-.pp-time-divider{ font-size:11px; opacity:.5; letter-spacing:.4px; text-transform:uppercase;
- margin:22px auto 10px; }
-.pp-msg-meta{ font-size:10.5px; opacity:.5; padding:0 4px; }
-.pp-typing{ box-shadow:var(--pp-inner), var(--pp-soft-1); border-radius:20px; }
-
-.pp-inputbar{ padding:8px 10px 10px; gap:8px; align-items:flex-end; }
-.pp-input{ border-radius:21px; padding:10px 16px; font-size:16px; line-height:1.4;
- box-shadow:var(--pp-inner), var(--pp-soft-1); }
-.pp-inputbar .pp-round-btn{ box-shadow:var(--pp-inner), var(--pp-soft-1); }
-
-/* ══ ฟีด ══ แถบบนโปร่ง โพสต์เด่น */
-.pp-feed-scroll{ padding-top:4px; }
-.pp-post{ margin:0 12px 14px; border-radius:26px; }
-.pp-post-name{ font-size:15px; font-weight:680; }
-.pp-post-text{ font-size:15.5px; line-height:1.6; padding:0 18px 13px; }
-.pp-post-img{ margin:0 8px; border-radius:20px; }
-.pp-post-actions{ padding:13px 18px 8px; gap:22px; }
-.pp-post-actions svg{ width:23px; height:23px; }
-.pp-story-tray{ padding:12px 12px 14px; gap:15px; }
-.pp-story-ring{ padding:2.5px; }
-
-/* ══ ประจำเดือน ══ */
-.pp-cyclerow{ border-radius:16px; margin:0 14px 6px; background:var(--pp-card);
- box-shadow:var(--pp-inner); padding:13px 16px; }
-.pp-pstat{ padding:16px 10px; }
-.pp-pstat b{ font-size:23px; }
-.pp-cal-cell.today{ box-shadow:inset 0 0 0 2px var(--pp-accent); }
-
-/* ══ กระเป๋าเงิน ══ */
-.pp-wrow{ border-radius:0; }
-.pp-whist{ padding-bottom:6px; }
-.pp-wcard-bal{ font-size:42px; }
-
-/* ══ ผู้ช่วย ══ */
-.pp-helper-tabs{ padding:6px 12px 2px; }
-.pp-helper-tabs button{ border-radius:12px; padding:8px 14px; font-size:13.5px; }
-.pp-helper-tabs button.on{ box-shadow:var(--pp-soft-1), var(--pp-inner); }
-
-/* ══ รายการแชท ══ ให้ห้องที่ยังไม่อ่านเด่นชัด */
-.pp-row.unread{ background:color-mix(in srgb, var(--pp-accent) 7%, transparent); }
-.pp-row.unread .pp-row-sub{ opacity:.9; }
-
-/* ══ ★ 2.29.0 ประจำเดือน กับ กระเป๋าเงิน โครงใหม่ ══ */
-
-/* ── ประจำเดือน การ์ดฮีโร่ ── */
-.pp-phero{
- margin:6px 14px 14px; padding:22px 18px 18px;
- border-radius:var(--pp-hero-r);
- background:linear-gradient(168deg, color-mix(in srgb,#ff375f 13%, var(--pp-card)), var(--pp-card));
- box-shadow:var(--pp-glow);
- display:flex; flex-direction:column; align-items:center;
- position:relative; overflow:hidden;
-}
-.pp-phero::after{
- content:''; position:absolute; inset:0; pointer-events:none;
- background:linear-gradient(155deg,rgba(255,255,255,.12),transparent 50%);
-}
-.pp-phero .pp-ring{ width:194px; height:194px; position:relative; }
-.pp-phero .pp-ring svg{ width:100%; height:100%; transform:rotate(-90deg); }
-.pp-ring-bg{ fill:none; stroke:var(--pp-fill3); stroke-width:13; }
-.pp-ring-fg{ fill:none; stroke:url(#pp-ring-grad); stroke-width:13; stroke-linecap:round;
- transition:stroke-dashoffset .7s var(--pp-ease-out); filter:drop-shadow(0 0 10px rgba(255,55,95,.42)); }
-.pp-ring-mid{ position:absolute; inset:0; display:flex; flex-direction:column;
- align-items:center; justify-content:center; gap:2px; }
-.pp-ring-day{ font-size:52px; font-weight:800; letter-spacing:-2px; line-height:1;
- font-variant-numeric:tabular-nums; }
-.pp-ring-lb{ font-size:12px; color:var(--pp-txt3); }
-.pp-phero .pp-ring-phase{
- margin-top:14px; padding:7px 18px; border-radius:99px; font-size:13px; font-weight:600;
- background:rgba(255,55,95,.16); color:#ff8fa8; box-shadow:var(--pp-inner);
-}
-/* แถวเจ็ดวัน ให้เห็นว่าอยู่ตรงไหนของรอบ */
-.pp-pweek{ display:flex; gap:6px; margin-top:18px; width:100%; justify-content:space-between; }
-.pp-pday{ flex:1; display:flex; flex-direction:column; align-items:center; gap:5px;
- padding:7px 0 8px; border-radius:14px; transition:background .16s linear; }
-.pp-pday-lb{ font-size:10.5px; color:var(--pp-txt3); }
-.pp-pday-num{ font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
-.pp-pday.on{ background:rgba(255,55,95,.20); }
-.pp-pday.on .pp-pday-num{ color:#ff8fa8; }
-.pp-pday.now{ box-shadow:inset 0 0 0 1.5px var(--pp-accent); }
-.pp-pmark{
- margin-top:16px; width:100%; border:0; cursor:pointer; font-family:inherit;
- padding:14px; border-radius:17px; font-size:15.5px; font-weight:650; letter-spacing:-.2px;
- background:linear-gradient(160deg,#ff5c7c,#ff375f); color:#fff;
- display:flex; align-items:center; justify-content:center; gap:8px;
- box-shadow:var(--pp-inner), 0 5px 18px rgba(255,55,95,.36);
- transition:transform .14s var(--pp-ease-out);
-}
-.pp-pmark:active{ transform:scale(.97); }
-.pp-pmark.off{ background:var(--pp-fill2); color:var(--pp-txt); box-shadow:var(--pp-inner); }
-.pp-pmark svg{ width:18px; height:18px; }
-.pp-pcard{ padding:4px 0; }
-.pp-pblock{ padding:13px 16px; position:relative; }
-.pp-pblock + .pp-pblock::before{
- content:''; position:absolute; left:16px; right:0; top:0; height:var(--pp-hair); background:var(--pp-sep2);
-}
-.pp-pblock-lb{ font-size:12.5px; color:var(--pp-txt3); margin-bottom:9px; letter-spacing:-.1px; }
-
-/* ── กระเป๋าเงิน บัตรจริง ── */
-.pp-wcard{
- background:linear-gradient(148deg,#2b2f57,#171a33 58%,#0e1020);
- color:#fff; aspect-ratio:1.62; display:flex; flex-direction:column;
- justify-content:space-between; padding:20px 22px;
-}
-#pp-frame.light .pp-wcard{ background:linear-gradient(148deg,#4a5090,#2b2f57 60%,#1b1e38); }
-.pp-wcard-sheen{
- position:absolute; inset:0; pointer-events:none;
- background:
-  radial-gradient(70% 50% at 84% 8%, rgba(255,255,255,.20), transparent 62%),
-  linear-gradient(115deg, transparent 34%, rgba(255,255,255,.10) 46%, transparent 56%);
-}
-.pp-wcard-top{ display:flex; align-items:center; justify-content:space-between; }
-.pp-wcard-lb{ color:rgba(255,255,255,.72); }
-/* ชิปบัตร วาดด้วย CSS ล้วน */
-.pp-wcard-chip{
- width:36px; height:26px; border-radius:6px;
- background:linear-gradient(150deg,#e8c874,#b8912f 52%,#f0d98a);
- box-shadow:inset 0 0 0 .5px rgba(0,0,0,.22);
- position:relative;
-}
-.pp-wcard-chip::after{
- content:''; position:absolute; inset:5px 7px;
- background:
-  linear-gradient(to right, rgba(0,0,0,.30) 1px, transparent 1px) 0 0/8px 100%,
-  linear-gradient(to bottom, rgba(0,0,0,.30) 1px, transparent 1px) 0 0/100% 7px;
-}
-.pp-wcard-bal{ color:#fff; }
-.pp-wcard-chg{ display:flex; align-items:center; gap:5px; color:rgba(255,255,255,.78); }
-.pp-wcard-chg.up{ color:#5ce07f; }
-.pp-wcard-chg.down{ color:#ff8fa0; }
-.pp-wcard-chg svg{ width:14px; height:14px; }
-.pp-wcard-foot{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
-.pp-wcard-owner{ font-size:12.5px; color:rgba(255,255,255,.82); letter-spacing:.3px; }
-.pp-wcard-acc{
- font-size:13px; letter-spacing:2.2px; color:rgba(255,255,255,.9);
- font-variant-numeric:tabular-nums; font-family:ui-monospace,Menlo,monospace;
-}
-
-/* ★ 2.32.0 ถอดชั้นเกรนกับความเงาออก ตามที่ผู้ใช้บอกว่าไม่ชอบและไม่ใช่แนว iOS */
-
-/* ══ ★ 2.33.0 ปุ่มวาปไปล่าสุด และชั้นพื้นหลังแชท ══ */
-#pp-jumplatest{
- position:absolute; right:14px; bottom:78px; z-index:20;
- width:38px; height:38px; border-radius:50%; border:0; cursor:pointer;
- background:var(--pp-glass2); color:var(--pp-txt);
- backdrop-filter:blur(20px) saturate(1.7); -webkit-backdrop-filter:blur(20px) saturate(1.7);
- box-shadow:var(--pp-soft-1), var(--pp-inner);
- display:grid; place-items:center;
- opacity:0; transform:translateY(10px) scale(.85); pointer-events:none;
- transition:opacity .2s var(--pp-ease-out), transform .24s var(--pp-snap);
-}
-#pp-jumplatest.show{ opacity:1; transform:none; pointer-events:auto; }
-#pp-jumplatest svg{ width:17px; height:17px; transform:rotate(90deg); }
-#pp-jumplatest:active{ transform:scale(.88); }
-
-/* พื้นหลังแชท ตรึงกับกรอบ ไม่เลื่อนตามข้อความ
-   และพื้นหลังเฉพาะห้องต้องอยู่ทับพื้นหลังรวมจากหมวดตกแต่ง */
-#pp-scr-chat.has-chatbg .pp-msgs::before{ z-index:0; }
-.pp-msgs{ background-attachment:local; background-position:center; background-size:cover; }
-.pp-msgs > *{ position:relative; z-index:1; }
-
-/* ปิดส่วนขยายแล้วซ่อนแผงตั้งค่าใน ST ด้วย */
-.pp-drawer-off .inline-drawer-content{ opacity:.45; }
-
-/* ══ ★ 2.35.0 โหมดเปิดบทหลักเป็นแอพ และซ่อนแถบบน ══ */
-#pp-frame.no-statusbar #pp-screens{ top:0; }
-#pp-frame.no-statusbar #pp-home{ padding-top:14px; }
-
-/* ปุ่มกลับบ้าน ลอยอยู่นอกมือถือ ตอนอยู่ในบทหลัก */
-#pp-sthome{
- position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom, 0px));
- z-index:2147483000;
- width:52px; height:52px; border-radius:50%; border:0; cursor:pointer;
- background:rgba(28,28,30,.82); color:#fff;
- backdrop-filter:blur(22px) saturate(1.7); -webkit-backdrop-filter:blur(22px) saturate(1.7);
- box-shadow:0 4px 16px rgba(0,0,0,.34), inset 0 0 0 .5px rgba(255,255,255,.20);
- display:grid; place-items:center; touch-action:none;
- transition:transform .16s cubic-bezier(.34,1.42,.42,1), background .18s linear;
-}
-#pp-sthome:active{ transform:scale(.9); background:rgba(60,60,64,.9); }
-/* ขีดกลางแบบแถบกลับบ้านของ iOS */
-.pp-sthome-bar{
- display:block; width:22px; height:4px; border-radius:99px;
- background:rgba(255,255,255,.92);
-}
-@media (prefers-color-scheme: light){
- #pp-sthome{ background:rgba(250,250,252,.88); box-shadow:0 4px 16px rgba(0,0,0,.16), inset 0 0 0 .5px rgba(0,0,0,.10); }
- .pp-sthome-bar{ background:rgba(0,0,0,.78); }
-}
-
-/* ══ ★ 2.36.0 เว็บบอร์ด และแอพค้นหา ══ */
-.pp-brooms{ display:flex; align-items:center; gap:7px; overflow-x:auto; padding:4px 14px 10px; scrollbar-width:none; }
-.pp-brooms::-webkit-scrollbar{ display:none; }
-.pp-broom{ flex-shrink:0; border:0; cursor:pointer; font-family:inherit; font-size:13px; white-space:nowrap; line-height:1.3;
- padding:8px 15px; border-radius:99px; background:var(--pp-fill2); color:var(--pp-txt);
- box-shadow:var(--pp-inner); transition:transform .14s var(--pp-ease-out); }
-.pp-broom.on{ background:var(--pp-accent); color:#fff; }
-.pp-broom:active{ transform:scale(.94); }
-
-.pp-bhot{ display:flex; flex-direction:column; gap:6px; margin:0 14px 10px; padding:16px 18px;
- border-radius:var(--pp-hero-r); background:var(--pp-card); box-shadow:var(--pp-glow); cursor:pointer; }
-.pp-bhot:active{ transform:scale(.985); }
-.pp-bhot-room{ font-size:11.5px; color:var(--pp-accent); font-weight:600; }
-.pp-bhot-title{ font-size:18px; font-weight:700; letter-spacing:-.4px; line-height:1.34; }
-.pp-bhot-meta{ font-size:12px; color:var(--pp-txt3); }
-
-.pp-brow2{ display:flex; align-items:center; gap:12px; padding:13px 16px; position:relative; cursor:pointer; }
-.pp-brow2 + .pp-brow2::before{ content:''; position:absolute; left:16px; right:0; top:0;
- height:var(--pp-hair); background:var(--pp-sep2); }
-.pp-brow2:active{ background:var(--pp-fill3); }
-.pp-brow2-main{ flex:1; min-width:0; }
-.pp-brow2-title{ display:block; font-size:15.5px; letter-spacing:-.2px; line-height:1.4;
- display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.pp-brow2-sub{ display:block; font-size:11.5px; color:var(--pp-txt3); margin-top:3px; }
-.pp-brow2-side{ flex-shrink:0; display:flex; flex-direction:column; align-items:center;
- min-width:38px; padding:5px 0; border-radius:11px; background:var(--pp-fill3); }
-.pp-brow2-n{ font-size:15px; font-weight:700; font-variant-numeric:tabular-nums; }
-.pp-brow2-lb{ font-size:9.5px; color:var(--pp-txt3); }
-
-.pp-bhead{ margin:0 14px 6px; padding:18px; border-radius:var(--pp-hero-r);
- background:var(--pp-card); box-shadow:var(--pp-glow); }
-.pp-bhead-room{ font-size:11.5px; color:var(--pp-accent); font-weight:600; }
-.pp-bhead-title{ font-size:21px; font-weight:750; letter-spacing:-.5px; line-height:1.34; margin:6px 0 12px; }
-.pp-bhead-meta{ display:flex; align-items:center; gap:10px; margin-bottom:14px; }
-.pp-bhead-av{ width:34px; height:34px; border-radius:50%; flex-shrink:0; display:grid; place-items:center;
- background:var(--pp-fill2); font-size:14px; font-weight:700; box-shadow:var(--pp-inner); }
-.pp-bhead-meta b{ display:block; font-size:14px; font-weight:600; }
-.pp-bhead-meta i{ display:block; font-style:normal; font-size:11.5px; color:var(--pp-txt3); margin-top:1px; }
-.pp-bhead-body{ font-size:15.5px; line-height:1.68; white-space:pre-wrap; }
-.pp-bhead-acts{ display:flex; gap:9px; margin-top:16px; }
-.pp-bact{ flex:1; border:0; cursor:pointer; font-family:inherit; font-size:13.5px;
- padding:11px; border-radius:15px; background:var(--pp-fill2); color:var(--pp-txt);
- display:flex; align-items:center; justify-content:center; gap:7px; box-shadow:var(--pp-inner);
- transition:transform .14s var(--pp-ease-out); }
-.pp-bact:active{ transform:scale(.95); }
-.pp-bact.on{ color:#ff375f; }
-.pp-bact svg{ width:17px; height:17px; }
-
-.pp-brep{ display:flex; gap:11px; padding:13px 16px; position:relative; align-items:flex-start; }
-.pp-brep + .pp-brep::before{ content:''; position:absolute; left:16px; right:0; top:0;
- height:var(--pp-hair); background:var(--pp-sep2); }
-.pp-brep-n{ flex-shrink:0; min-width:22px; font-size:11.5px; color:var(--pp-txt3);
- font-variant-numeric:tabular-nums; padding-top:2px; }
-.pp-brep-main{ flex:1; min-width:0; }
-.pp-brep-who{ display:block; font-size:13.5px; font-weight:650; letter-spacing:-.2px; }
-.pp-brep-who .pp-ghost-badge{ font-style:normal; font-size:10px; font-weight:400;
- color:var(--pp-txt3); margin-left:6px; }
-.pp-brep-txt{ display:block; font-size:15px; line-height:1.6; margin-top:3px; }
-.pp-brep-meta{ display:block; font-size:11px; color:var(--pp-txt3); margin-top:5px; }
-.pp-brep-like{ flex-shrink:0; background:none; border:0; cursor:pointer; color:var(--pp-txt3);
- display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; padding:2px 4px; }
-.pp-brep-like.on{ color:#ff375f; }
-.pp-brep-like svg{ width:15px; height:15px; }
-.pp-brep-like:active{ transform:scale(.86); }
-
-/* แอพค้นหา */
-.pp-brsearch{ position:relative; margin:6px 14px 14px; }
-.pp-brsearch .ic{ position:absolute; left:14px; top:50%; transform:translateY(-50%);
- color:var(--pp-txt3); pointer-events:none; display:flex; }
-.pp-brsearch .ic svg{ width:17px; height:17px; }
-.pp-brsearch input{ width:100%; border:0; outline:none; font-family:inherit; font-size:16px;
- background:var(--pp-fill2); color:var(--pp-txt); border-radius:15px; padding:13px 16px 13px 42px;
- box-shadow:var(--pp-inner); }
-.pp-brgame{ margin:0 14px; border-radius:var(--pp-tile-r); overflow:hidden;
- background:var(--pp-card); box-shadow:var(--pp-inner), var(--pp-soft-1); }
-.pp-brgame canvas{ display:block; width:100%; height:auto; cursor:pointer; touch-action:manipulation; }
-.pp-brgame-foot{ display:flex; align-items:center; justify-content:space-between; gap:10px;
- padding:11px 14px; font-size:12.5px; color:var(--pp-txt3);
- box-shadow:inset 0 var(--pp-hair) 0 var(--pp-sep2); }
-.pp-brres{ padding:13px 16px; position:relative; }
-.pp-brres + .pp-brres::before{ content:''; position:absolute; left:16px; right:0; top:0;
- height:var(--pp-hair); background:var(--pp-sep2); }
-.pp-brres-t{ display:block; font-size:15.5px; color:var(--pp-accent); letter-spacing:-.2px; }
-.pp-brres-d{ display:block; font-size:13px; color:var(--pp-txt3); line-height:1.55; margin-top:3px; }
-
-/* ══ ★ 2.35.0 ปิดแถบสถานะ ══
-   ซ่อนแล้วเนื้อหาต้องขยายขึ้นแทนที่ ไม่ทิ้งช่องว่าง */
-#pp-frame.no-statusbar #pp-statusbar{ display:none; }
-#pp-frame.no-statusbar #pp-screens{ padding-top:0; }
-#pp-frame.no-statusbar .pp-nav,
-#pp-frame.no-statusbar .pp-chat-hdr{ padding-top:10px; }
-#pp-frame.no-statusbar #pp-home{ padding-top:14px; }
-#pp-frame.no-statusbar .pp-body > .pp-lt{ padding-top:16px; }
-
-/* ══ ★ 2.36.0 ปุ่มออกสำรอง ศูนย์ควบคุม หน้าล็อก อนิเมชันเปิดแอพ ══ */
-
-/* ปุ่มออกที่ลอยไว้เมื่อซ่อนแถบสถานะ */
-#pp-escape-btn{
- position:absolute; top:10px; right:10px; z-index:400;
- width:30px; height:30px; border-radius:50%; border:0; cursor:pointer;
- background:var(--pp-glass2); color:var(--pp-txt);
- backdrop-filter:blur(18px) saturate(1.6); -webkit-backdrop-filter:blur(18px) saturate(1.6);
- box-shadow:var(--pp-soft-1), var(--pp-inner);
- display:grid; place-items:center; opacity:.62;
- transition:opacity .16s linear, transform .14s var(--pp-ease-out);
-}
-#pp-escape-btn:hover{ opacity:1; }
-#pp-escape-btn:active{ transform:scale(.88); opacity:1; }
-#pp-escape-btn svg{ width:13px; height:13px; }
-
-/* ── ศูนย์ควบคุม ── */
-#pp-cc{
- position:absolute; inset:0; z-index:380; display:flex; align-items:flex-start; justify-content:center;
- background:rgba(0,0,0,.42); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
- opacity:0; transition:opacity .22s var(--pp-ease-out);
-}
-#pp-cc.show{ opacity:1; }
-.pp-cc-sheet{
- width:100%; margin:0 10px; padding:10px 14px 16px;
- border-radius:0 0 var(--pp-r-xl) var(--pp-r-xl);
- background:var(--pp-sheet); box-shadow:var(--pp-soft-2), var(--pp-rim);
- backdrop-filter:blur(40px) saturate(1.8); -webkit-backdrop-filter:blur(40px) saturate(1.8);
- transform:translateY(-14px); transition:transform .28s var(--pp-snap);
-}
-#pp-cc.show .pp-cc-sheet{ transform:none; }
-.pp-cc-grab{ width:38px; height:4px; border-radius:99px; background:var(--pp-fill1); margin:2px auto 12px; }
-.pp-cc-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:9px; }
-.pp-cc-row{ display:grid; grid-template-columns:repeat(2,1fr); gap:9px; margin-top:9px; }
-.pp-cc-tile{
- border:0; cursor:pointer; font-family:inherit;
- background:var(--pp-fill2); color:var(--pp-txt2);
- border-radius:18px; padding:13px 6px 11px;
- display:flex; flex-direction:column; align-items:center; gap:6px; font-size:11px;
- box-shadow:var(--pp-inner);
- transition:background .18s linear, color .18s linear, transform .14s var(--pp-ease-out);
-}
-.pp-cc-tile svg{ width:20px; height:20px; }
-.pp-cc-tile.on{ background:var(--pp-accent); color:#fff; }
-.pp-cc-tile:active{ transform:scale(.93); }
-.pp-cc-slider{ display:flex; align-items:center; gap:11px; margin-top:11px; padding:0 2px; }
-.pp-cc-slider .lb{ font-size:12px; color:var(--pp-txt3); display:flex; align-items:center; gap:6px; white-space:nowrap; }
-.pp-cc-slider .lb svg{ width:15px; height:15px; }
-.pp-cc-slider input{ flex:1; accent-color:var(--pp-accent); }
-.pp-cc-done{
- width:100%; margin-top:14px; border:0; cursor:pointer; font-family:inherit;
- padding:12px; border-radius:15px; font-size:15px; font-weight:650;
- background:var(--pp-fill2); color:var(--pp-txt); box-shadow:var(--pp-inner);
-}
-.pp-cc-done:active{ transform:scale(.97); }
-
-/* ผลของศูนย์ควบคุมที่เห็นจริง */
-#pp-frame{ filter:brightness(var(--pp-bright,1)); }
-#pp-frame.pp-air .pp-sb-right svg:nth-child(1),
-#pp-frame.pp-nowifi .pp-sb-right svg:nth-child(2){ opacity:.28; }
-
-/* ── หน้าล็อก ── */
-#pp-lock{
- position:absolute; inset:0; z-index:390;
- display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px;
- background:rgba(0,0,0,.34); backdrop-filter:blur(18px) saturate(1.4);
- -webkit-backdrop-filter:blur(18px) saturate(1.4);
- opacity:0; transition:opacity .3s var(--pp-ease-out), transform .38s var(--pp-ease-out);
- cursor:pointer; touch-action:none;
-}
-#pp-lock.show{ opacity:1; }
-#pp-lock.gone{ opacity:0; transform:translateY(-100%); }
-.pp-lock-clock{ font-size:76px; font-weight:200; letter-spacing:-3px; line-height:1;
- color:#fff; text-shadow:0 2px 20px rgba(0,0,0,.4); font-variant-numeric:tabular-nums; }
-.pp-lock-date{ font-size:15px; color:rgba(255,255,255,.82); margin-top:2px; }
-.pp-lock-notif{
- margin-top:26px; display:flex; align-items:center; gap:9px;
- padding:12px 18px; border-radius:18px; font-size:13.5px; color:#fff;
- background:rgba(255,255,255,.14); box-shadow:var(--pp-inner);
- backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
-}
-.pp-lock-notif svg{ width:17px; height:17px; }
-.pp-lock-hint{ position:absolute; bottom:34px; font-size:12.5px; color:rgba(255,255,255,.6); }
-
-/* ── อนิเมชันเปิดแอพ ── */
-@keyframes pp-app-in{ from{ opacity:0; transform:scale(.96); } to{ opacity:1; transform:none; } }
-@keyframes pp-page-slide{ from{ transform:translateX(calc(var(--pp-page-dir,1) * 34px)); opacity:.35; } to{ transform:none; opacity:1; } }
-#pp-appgrid{ animation-fill-mode:both; }
-@media (prefers-reduced-motion:reduce){ #pp-appgrid{ animation:none !important; } }
-@keyframes pp-app-back{ from{ opacity:0; transform:translateX(24px); } to{ opacity:1; transform:none; } }
-.pp-anim-in{ animation:pp-app-in .30s var(--pp-ease-out) both; }
-.pp-anim-back{ animation:pp-app-back .26s var(--pp-ease-out) both; }
-.pp-anim-in,.pp-anim-back{ will-change:transform,opacity; }
-/* [2.64.0] ระหว่างสลับหน้า ปิดเบลอกระจกชั่วคราว (backdrop-filter คิดใหม่ทุกเฟรม ทำให้กระตุกบนมือถือ) */
-#pp-frame.pp-moving .pp-screen, #pp-frame.pp-moving .pp-screen *{ -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
-@media (pointer:coarse){ #pp-msgs.gx-bg-mesh, #pp-chat-bgl.gx-bg-mesh{ animation:none !important; } }
-#pp-gamehub:not(.show), #pp-gamehub:not(.show) *{ animation-play-state:paused !important; }
-.pp-body, .pp-list{ overscroll-behavior:contain; }
-@media (prefers-reduced-motion: reduce){
- .pp-anim-in, .pp-anim-back{ animation:none !important; }
- #pp-lock, #pp-cc, .pp-cc-sheet{ transition:none !important; }
-}
-
-/* ══ ★ 2.37.0 → [2.40.0] เกมเต็มจอ รื้อเป็นเครื่องเกมพกพา ══ */
-#pp-gamewrap{
- position:absolute; inset:0; z-index:370;
- display:flex; flex-direction:column; align-items:center; justify-content:center;
- background:var(--pp-surface);
- opacity:0; transform:scale(.96);
- transition:opacity .22s var(--pp-ease-out), transform .26s var(--pp-snap);
-}
-#pp-gamewrap.show{ opacity:1; transform:none; }
-/* [2.40.0] เครื่องเกมเต็มจอ ไม่เหลือขอบรอบนอกให้ดูแปลก */
-.pp-console{
- width:100%; height:100%; border-radius:0; padding:14px 16px 18px;
- display:flex; flex-direction:column; justify-content:center; gap:10px;
- background:linear-gradient(155deg,#4a4658,#312d3d);
- box-shadow:inset 0 1px 0 rgba(255,255,255,.12);
-}
-.pp-console-top{ flex:0 0 auto; }
-.pp-console-screen{ flex:0 0 auto; }
-#pp-gamewrap canvas{ width:100%; height:auto; display:block; }
-.pp-console-pad{ flex:0 0 auto; padding:0 14px; }
-.pp-console-top{ display:flex; align-items:center; gap:8px; margin-bottom:10px; }
-.pp-console-led{ width:7px; height:7px; border-radius:50%; background:#5cff8a; box-shadow:0 0 6px #5cff8a; }
-.pp-console-brand{ flex:1; font-size:10.5px; font-weight:800; letter-spacing:2px; color:rgba(255,255,255,.55); }
-.pp-game-x{
- border:0; cursor:pointer; width:26px; height:26px; border-radius:50%;
- background:rgba(255,255,255,.12); color:#fff; display:grid; place-items:center;
-}
-.pp-game-x:active{ transform:scale(.88); }
-.pp-game-x svg{ width:12px; height:12px; }
-.pp-console-screen{
- position:relative; border-radius:14px; padding:10px 8px 8px; background:#1a1820;
- box-shadow:inset 0 3px 10px rgba(0,0,0,.6), inset 0 0 0 3px #0c0b10;
-}
-.pp-game-top{ display:flex; align-items:center; justify-content:flex-end; padding:0 4px 6px; }
-.pp-game-best{ font-size:12px; color:rgba(255,255,255,.4); font-variant-numeric:tabular-nums; }
-#pp-gamewrap canvas{
- display:block; width:100%; height:auto; border-radius:8px;
- background:var(--pp-fill3);
- touch-action:manipulation;
-}
-.pp-console-tip{ text-align:center; font-size:11px; color:rgba(255,255,255,.4); margin:10px 0 14px; }
-.pp-console-pad{ display:flex; align-items:center; justify-content:space-between; padding:0 14px; }
-.pp-console-dpad{ position:relative; width:108px; height:108px; flex-shrink:0; }
-.pp-console-dpad span{ position:absolute; background:linear-gradient(180deg,#38343f,#242029); border-radius:3px; }
-.pp-console-dpad .u, .pp-console-dpad .d{ width:30px; height:36px; left:38px; }
-.pp-console-dpad .u{ top:0; } .pp-console-dpad .d{ bottom:0; }
-.pp-console-dpad .l, .pp-console-dpad .r{ height:30px; width:36px; top:36px; }
-.pp-console-dpad .l{ left:0; } .pp-console-dpad .r{ right:0; }
-.pp-console-dpad .c{ width:36px; height:36px; left:36px; top:36px; background:#1e1a24; border-radius:5px; }
-.pp-console-ab{ display:flex; align-items:center; gap:12px; flex-shrink:0; }
-.pp-console-btn{
- border:0; cursor:pointer; width:72px; height:72px; border-radius:50%; font-weight:800; font-size:19px;
- background:linear-gradient(180deg,#e0577a,#b93f60); color:#fff;
- box-shadow:0 4px 0 #8a2f47, inset 0 1px 0 rgba(255,255,255,.35);
-}
-.pp-console-btn.b{ width:56px; height:56px; font-size:15px; background:linear-gradient(180deg,#8a86a0,#67637c); box-shadow:0 3px 0 #4c4860, inset 0 1px 0 rgba(255,255,255,.3); }
-.pp-console-btn:active{ transform:translateY(3px); box-shadow:0 1px 0 #8a2f47, inset 0 1px 0 rgba(255,255,255,.35); }
-.pp-console-btn.b:active{ box-shadow:0 1px 0 #4c4860, inset 0 1px 0 rgba(255,255,255,.3); }
-
-/* ══ ★ 2.38.0 เว็บบอร์ด หน้าตาใหม่ ══ */
-.pp-bsearch{ position:relative; margin:6px 14px 10px; }
-.pp-bsearch .ic{ position:absolute; left:13px; top:50%; transform:translateY(-50%);
- color:var(--pp-txt3); pointer-events:none; display:flex; }
-.pp-bsearch .ic svg{ width:15px; height:15px; }
-.pp-bsearch input{
- width:100%; border:0; outline:none; font-family:inherit; font-size:15.5px;
- background:var(--pp-fill2); color:var(--pp-txt);
- border-radius:13px; padding:10px 14px 10px 37px; box-shadow:var(--pp-inner);
-}
-.pp-bsearch input::placeholder{ color:var(--pp-txt3); }
-
-.pp-bstrip{ display:flex; gap:9px; margin:0 14px 12px; }
-.pp-bstat{
- flex:1; display:flex; flex-direction:column; align-items:center; gap:2px;
- padding:11px 6px; border-radius:16px; background:var(--pp-card); box-shadow:var(--pp-inner);
-}
-.pp-bstat b{ font-size:19px; font-weight:750; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
-.pp-bstat i{ font-style:normal; font-size:10.5px; color:var(--pp-txt3); }
-
-.pp-bhotrow{ display:flex; gap:9px; overflow-x:auto; padding:2px 14px 4px; scrollbar-width:none; }
-.pp-bhotrow::-webkit-scrollbar{ display:none; }
-.pp-bhotcard{
- flex:0 0 62%; display:flex; flex-direction:column; gap:5px;
- padding:13px 14px; border-radius:18px; cursor:pointer;
- background:linear-gradient(158deg, color-mix(in srgb,var(--pp-accent) 16%, var(--pp-card)), var(--pp-card));
- box-shadow:var(--pp-inner), var(--pp-soft-1);
- transition:transform .14s var(--pp-ease-out);
-}
-.pp-bhotcard:active{ transform:scale(.97); }
-.pp-bhot-n{ font-size:12px; font-weight:800; color:var(--pp-accent); }
-.pp-bhot-t{ font-size:14px; font-weight:600; line-height:1.35; letter-spacing:-.2px; }
-.pp-bhot-m{ font-size:11px; color:var(--pp-txt3); }
-
-.pp-bsort{ display:flex; align-items:center; gap:7px; margin:0 14px 10px; flex-wrap:wrap; }
-.pp-bsortbtn{
- border:0; cursor:pointer; font-family:inherit; font-size:12.5px; white-space:nowrap; line-height:1.3;
- padding:7px 14px; border-radius:12px;
- background:var(--pp-fill2); color:var(--pp-txt2); box-shadow:var(--pp-inner);
-}
-.pp-bsortbtn.on{ background:var(--pp-accent); color:#fff; box-shadow:none; }
-.pp-bsortbtn:active{ transform:scale(.94); }
-
-.pp-bcard{
- margin:0 14px 10px; padding:14px 16px; border-radius:20px; cursor:pointer;
- background:var(--pp-card); box-shadow:var(--pp-inner), var(--pp-soft-1);
- transition:transform .14s var(--pp-ease-out), background .14s linear;
-}
-.pp-bcard:active{ transform:scale(.985); background:var(--pp-fill3); }
-.pp-bcard-top{ display:flex; align-items:center; gap:6px; margin-bottom:8px; }
-.pp-bchip{
- font-size:10.5px; padding:3px 9px; border-radius:8px;
- background:color-mix(in srgb,var(--pp-accent) 18%, transparent); color:var(--pp-accent);
-}
-.pp-bchip.warn{ background:rgba(255,159,10,.18); color:#ff9f0a; }
-.pp-bchip.mark{ background:rgba(255,204,0,.18); color:#ffcc00; display:flex; padding:3px 7px; }
-.pp-bchip svg{ width:11px; height:11px; }
-.pp-bcard-age{ margin-left:auto; font-size:11px; color:var(--pp-txt3); }
-.pp-bcard-title{ font-size:15.5px; font-weight:650; line-height:1.4; letter-spacing:-.2px; }
-.pp-bcard-body{ font-size:13px; color:var(--pp-txt2); line-height:1.5; margin-top:4px; opacity:.82; }
-.pp-btags{ display:flex; gap:5px; flex-wrap:wrap; margin-top:8px; }
-.pp-btag{ font-size:10.5px; color:var(--pp-txt3); background:var(--pp-fill3);
- padding:3px 8px; border-radius:7px; }
-.pp-bcard-foot{
- display:flex; align-items:center; justify-content:space-between; gap:10px;
- margin-top:11px; padding-top:10px; box-shadow:inset 0 var(--pp-hair) 0 var(--pp-sep2);
-}
-.pp-bmeta{ display:flex; align-items:center; gap:5px; font-size:11.5px; color:var(--pp-txt3); }
-.pp-bmeta svg{ width:12px; height:12px; }
-.pp-bstats{ display:flex; gap:12px; font-size:11.5px; color:var(--pp-txt3);
- font-variant-numeric:tabular-nums; }
-.pp-bstats span{ display:flex; align-items:center; gap:4px; }
-.pp-bstats svg{ width:12px; height:12px; opacity:.7; }
-
-/* ══════════════════════════════════════════════════════════════
- * [2.39.0] iGlassOS — Liquid Glass design layer
- * ทุกอย่างในนี้ครอบด้วย #pp-frame.pp-lg เท่านั้น ปิดสวิตช์แล้วกลับ
- *ไปใช้กฎด้านบนตามปกติ (ไม่ลบของเดิม ไม่แก้ของเดิม)
- * ══════════════════════════════════════════════════════════════ */
-#pp-frame.pp-lg{
- --lg-fill:      rgba(255,255,255,.07);
- --lg-fill-hi:   rgba(255,255,255,.13);
- --lg-blur:      24px; --lg-sat: 1.8;
- --lg-edge: inset 0 1px 0 rgba(255,255,255,.30), inset 0 -1px 0 rgba(255,255,255,.05),
-            inset 0 0 0 .5px rgba(255,255,255,.14);
- --lg-float: 0 10px 30px rgba(0,0,0,.30), 0 2px 6px rgba(0,0,0,.18);
- --lg-r-pill: 999px; --lg-r-card: 26px; --lg-r-sheet: 34px;
- --lg-spring: var(--pp-spring, cubic-bezier(.32,1.35,.36,1));
- --lg-edge-a: .7;
-}
-#pp-frame.pp-lg.light{
- --lg-fill:      rgba(255,255,255,.55);
- --lg-fill-hi:   rgba(255,255,255,.75);
- --lg-edge: inset 0 1px 0 rgba(255,255,255,.75), inset 0 -1px 0 rgba(0,0,0,.04),
-            inset 0 0 0 .5px rgba(255,255,255,.5);
- --lg-float: 0 10px 26px rgba(0,0,0,.12), 0 2px 6px rgba(0,0,0,.06);
-}
-/* วัสดุ 3 แบบ สลับด้วยคลาสบนเฟรม (ปรับได้ในตั้งค่า) */
-#pp-frame.pp-lg.lg-clear{ --lg-fill: rgba(255,255,255,.045); --lg-blur:16px; --lg-sat:1.6; }
-#pp-frame.pp-lg.lg-clear.light{ --lg-fill: rgba(255,255,255,.4); }
-#pp-frame.pp-lg.lg-tinted{ --lg-fill: color-mix(in srgb, var(--pp-accent) 9%, rgba(255,255,255,.08)); --lg-blur:22px; --lg-sat:1.9; }
-#pp-frame.pp-lg.lg-tinted.light{ --lg-fill: color-mix(in srgb, var(--pp-accent) 7%, rgba(255,255,255,.6)); }
-#pp-frame.pp-lg.lg-frosted{ --lg-fill: rgba(255,255,255,.11); --lg-blur:34px; --lg-sat:1.4; }
-#pp-frame.pp-lg.lg-frosted.light{ --lg-fill: rgba(255,255,255,.82); --lg-blur:30px; }
-
-/* โหมดประหยัดพลังงาน: ปิดเบลอหนักและอนิเมชัน ไม่ปิดเลย์เอาต์กระจก */
-#pp-frame.pp-lowpower.pp-lg{ --lg-blur:8px; --lg-sat:1.05; }
-#pp-frame.pp-lowpower.pp-lg *{ animation:none !important; transition-duration:.01ms !important; }
-
-/* ── แถบนำทาง ── */
-.pp-lg .pp-nav{ background:transparent !important; box-shadow:none !important; border-bottom:none !important; }
-.pp-lg .pp-nav.lt-solid{ box-shadow:none !important; }
-.pp-lg .pp-nav-back{
- width:36px; height:36px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center;
- background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
- backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
-}
-.pp-lg .pp-nav-back svg{ width:18px; height:18px; }
-.pp-lg .pp-nav-tools{ display:inline-flex; align-items:center; gap:2px; background:var(--lg-fill); border-radius:var(--lg-r-pill);
- box-shadow:var(--lg-edge); padding:3px; -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
- backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); }
-.pp-lg .pp-nav-tools button, .pp-lg .pp-nav-action{ border-radius:var(--lg-r-pill); }
-.pp-lg .pp-nav.lt-solid{ -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
- background:color-mix(in srgb, var(--pp-surface) 55%, transparent) !important; }
-
-/* ── แถบแท็บล่าง ── */
-.pp-lg .pp-tabbar{
- position:relative; margin:0 12px 8px; border-radius:var(--lg-r-pill);
- background:var(--lg-fill); box-shadow:var(--lg-edge), var(--lg-float);
- -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
- border-top:none !important;
-}
-
-/* ── สวิตช์แบ่งหมวด / แท็บ (เส้นใต้เดิมกลายเป็นหยด) ── */
-.pp-lg .pp-seg, .pp-lg .pp-helper-tabs, .pp-lg .pp-tabs, .pp-lg .pp-chat-tabs{
- position:relative; border-radius:var(--lg-r-pill); background:var(--pp-fill3);
-}
-.pp-lg .pp-tabs, .pp-lg .pp-helper-tabs{ border-bottom:none !important; box-shadow:none !important; }
-.pp-lg .pp-seg::before, .pp-lg .pp-helper-tabs::before, .pp-lg .pp-tabs::before, .pp-lg .pp-tabbar::before{
- content:''; position:absolute; left:var(--i-x,0px); width:var(--i-w,0px); top:3px; bottom:3px;
- border-radius:var(--lg-r-pill); background:var(--lg-fill-hi); box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .6)); backdrop-filter:blur(calc(var(--lg-blur) * .6));
- transition:left .32s var(--lg-spring), width .32s var(--lg-spring); z-index:0; pointer-events:none;
-}
-.pp-lg .pp-seg button, .pp-lg .pp-helper-tabs button, .pp-lg .pp-tabs button{ position:relative; z-index:1; background:none !important; box-shadow:none !important; border-bottom-color:transparent !important; padding-bottom:9px; }
-.pp-lg .pp-seg button.on, .pp-lg .pp-helper-tabs button.on, .pp-lg .pp-tabs button.on{ background:none !important; border-bottom-color:transparent !important; }
-
-/* ── การ์ดและรายการ ── */
-.pp-lg .pp-card{
- border-radius:var(--lg-r-card); background:var(--lg-fill); box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)) saturate(var(--lg-sat)); backdrop-filter:blur(calc(var(--lg-blur) * .5)) saturate(var(--lg-sat));
- border:none !important;
-}
-.pp-lg .pp-cell{ transition:background .15s var(--pp-ease-out), transform .15s var(--pp-ease-out); }
-.pp-lg .pp-cell:active{ transform:scale(.99); background:var(--lg-fill-hi); }
-
-/* ── ชีต ── */
-.pp-lg .pp-sheet{
- border-radius:var(--lg-r-sheet) var(--lg-r-sheet) 0 0; margin:0 8px; max-width:calc(393px - 16px);
- background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.3)) saturate(var(--lg-sat)); backdrop-filter:blur(calc(var(--lg-blur) * 1.3)) saturate(var(--lg-sat));
-}
-.pp-lg .pp-sheet-act{ border-radius:var(--lg-r-pill); margin:2px 0; }
-.pp-lg .pp-sheet-cancel{ border-radius:var(--lg-r-pill); background:var(--lg-fill); box-shadow:var(--lg-edge); }
-
-/* ── กล่องถาม ── */
-.pp-lg .pp-dlg{
- border-radius:28px; background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.4)) saturate(var(--lg-sat)); backdrop-filter:blur(calc(var(--lg-blur) * 1.4)) saturate(var(--lg-sat));
- animation:pp-lg-dlg-in .22s var(--lg-spring) both;
-}
-@keyframes pp-lg-dlg-in{ from{ opacity:0; transform:scale(.9); } to{ opacity:1; transform:none; } }
-.pp-lg .pp-dlg .pp-btn{ border-radius:var(--lg-r-pill); }
-
-/* ── แจ้งเตือนสั้น ── */
-.pp-lg #pp-toast{
- border-radius:var(--lg-r-pill); background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * 1.1)) saturate(var(--lg-sat)); backdrop-filter:blur(calc(var(--lg-blur) * 1.1)) saturate(var(--lg-sat));
-}
-
-/* ── ช่องค้นหา ── */
-.pp-lg .pp-search, .pp-lg .pp-setsearch input{
- border-radius:var(--lg-r-pill) !important; background:var(--lg-fill) !important; box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5));
- transition:box-shadow .18s var(--pp-ease-out);
-}
-.pp-lg .pp-search:focus, .pp-lg .pp-setsearch input:focus{ box-shadow:var(--lg-edge), 0 0 0 2px color-mix(in srgb, var(--pp-accent) 45%, transparent); }
-.pp-lg .pp-search-ic, .pp-lg .pp-setsearch .ic{ transition:transform .18s var(--lg-spring); }
-.pp-lg .pp-search:focus + .pp-search-ic, .pp-lg .pp-setsearch input:focus ~ .ic{ transform:scale(1.12); }
-
-/* ── สวิตช์ ── */
-.pp-lg .pp-switch{ }
-.pp-lg .pp-switch i{ box-shadow:var(--lg-edge), 0 1px 4px rgba(0,0,0,.3); transition:transform .22s var(--lg-spring), width .16s var(--lg-spring); }
-.pp-lg .pp-switch input:active + i{ width:34px; }
-
-/* ── ปุ่ม ── */
-.pp-lg .pp-btn{ border-radius:var(--lg-r-pill); background:var(--lg-fill); box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5));
- transition:transform .15s var(--lg-spring); }
-.pp-lg .pp-btn:active{ transform:scale(.96); }
-.pp-lg .pp-btn.primary{ background:color-mix(in srgb, var(--pp-accent) 78%, var(--lg-fill-hi)); box-shadow:var(--lg-edge), 0 4px 14px color-mix(in srgb, var(--pp-accent) 40%, transparent); }
-.pp-lg .pp-btn.danger{ background:color-mix(in srgb, #ff453a 75%, var(--lg-fill-hi)); }
-
-/* ── หน้าโฮม ── */
-#pp-frame.pp-lg.is-default .pp-icon:not(.pp-themed){
- background:color-mix(in srgb, currentColor 20%, var(--lg-fill-hi)); box-shadow:var(--lg-edge), 0 6px 16px rgba(0,0,0,.25);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .4)); backdrop-filter:blur(calc(var(--lg-blur) * .4));
-}
-.pp-lg #pp-dock{
- border-radius:var(--lg-r-sheet); background:var(--lg-fill); box-shadow:var(--lg-edge), var(--lg-float);
- -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
-}
-#pp-frame.pp-lg.wg-card .pp-widget:not(.pp-themed){
- background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5));
-}
-.pp-lg #pp-homedots{ }
-.pp-lg #pp-homedots.pp-lg-search{
- justify-content:center; padding:6px 0 2px;
-}
-.pp-lg #pp-homedots.pp-lg-search .pp-homedot-search{
- display:flex; align-items:center; gap:6px; padding:6px 16px; border-radius:var(--lg-r-pill);
- background:var(--lg-fill); box-shadow:var(--lg-edge); font-size:12px; color:var(--pp-txt3);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5));
-}
-#pp-frame.pp-lg.ck-std .pp-home-clock:not(.pp-themed){ text-shadow:0 2px 10px rgba(0,0,0,.4); }
-
-/* ── แถบสถานะ ── */
-.pp-lg #pp-battery-pct{ font-variant-numeric:tabular-nums; }
-.pp-lg #pp-frame.pp-charging #pp-battery-pct, .pp-lg .pp-batt-ic.charging{ color:#30d158; }
-.pp-lg #pp-frame.pp-lowpower #pp-battery-pct, .pp-lg .pp-batt-ic.lowpower{ color:#ffd60a; }
-.pp-lg .pp-batt-ic.low{ color:#ff453a; }
-
-/* ── เฟรมเครื่อง (จอกว้างเกิน 440px) ── */
-@media (min-width:441px){
- .pp-lg#pp-frame{ box-shadow:0 0 0 3px #2b2b30, 0 0 0 11px #17171a, 0 0 0 13px #0b0b0d, var(--lg-float), 0 40px 110px rgba(0,0,0,.85); }
- .pp-lg#pp-frame.light{ box-shadow:0 0 0 3px #d8d8dc, 0 0 0 11px #efeff2, 0 0 0 13px #cfcfd4, var(--lg-float), 0 40px 110px rgba(0,0,0,.35); }
- #pp-dialog:has(.pp-lg)::before, #pp-dialog:has(.pp-lg)::after{
-  content:''; position:absolute; left:calc(50% - 208px); width:3px; background:#3a3a3e; border-radius:2px 0 0 2px; pointer-events:none;
- }
- #pp-dialog:has(.pp-lg)::before{ top:calc(50% - 130px); height:60px; }
- #pp-dialog:has(.pp-lg)::after{ top:calc(50% - 40px); height:96px; }
-}
-
-/* ── ลดการเคลื่อนไหว ── */
-@media (prefers-reduced-motion:reduce){
- .pp-lg *{ animation:none !important; transition-duration:.01ms !important; }
-}
-
-/* ── ศูนย์การแจ้งเตือน ── */
-#pp-nc{
- position:absolute; inset:0; z-index:380; display:flex; align-items:flex-start; justify-content:center;
- background:rgba(0,0,0,.42); backdrop-filter:blur(3px); -webkit-backdrop-filter:blur(3px);
- opacity:0; transition:opacity .22s var(--pp-ease-out);
-}
-#pp-nc.show{ opacity:1; }
-.pp-nc-sheet{
- width:100%; margin:0 10px; padding:10px 14px 16px;
- border-radius:0 0 var(--pp-r-xl,22px) var(--pp-r-xl,22px);
- background:var(--pp-sheet); box-shadow:var(--pp-soft-2), var(--pp-rim);
- backdrop-filter:blur(40px) saturate(1.8); -webkit-backdrop-filter:blur(40px) saturate(1.8);
- transform:translateY(-14px); transition:transform .28s var(--pp-snap,cubic-bezier(.32,1.35,.36,1));
-}
-#pp-nc.show .pp-nc-sheet{ transform:none; }
-.pp-nc-title{ font-size:15px; font-weight:700; margin:2px 4px 10px; }
-.pp-nc-row{ display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:.5px solid var(--pp-sep2); }
-.pp-nc-row:last-of-type{ border-bottom:none; }
-.pp-nc-ic{ width:30px; height:30px; border-radius:50%; flex-shrink:0; display:flex; align-items:center; justify-content:center;
- background:var(--pp-fill2); color:var(--pp-accent); }
-.pp-nc-ic svg{ width:15px; height:15px; }
-.pp-nc-body{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; font-size:12.5px; }
-.pp-nc-body b{ font-size:13px; }
-.pp-nc-body span{ color:var(--pp-txt2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.pp-nc-age{ font-size:10.5px; color:var(--pp-txt3); flex-shrink:0; }
-.pp-nc-empty{ text-align:center; padding:20px 0; color:var(--pp-txt3); font-size:13px; }
-#pp-nc-all{ width:100%; margin-top:10px; }
-.pp-lg .pp-nc-sheet{ background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); }
-.pp-lg .pp-nc-ic{ background:var(--lg-fill); box-shadow:var(--lg-edge); }
-
-/* ── สลับแอพ ── */
-#pp-sw{
- position:absolute; inset:0; z-index:385; display:flex; align-items:center; justify-content:center;
- background:rgba(0,0,0,.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
- opacity:0; transition:opacity .22s var(--pp-ease-out);
-}
-#pp-sw.show{ opacity:1; }
-.pp-sw-inner{
- width:100%; margin:0 14px; padding:18px 14px; border-radius:26px;
- background:var(--pp-sheet); box-shadow:var(--pp-soft-2), var(--pp-rim);
- backdrop-filter:blur(40px) saturate(1.8); -webkit-backdrop-filter:blur(40px) saturate(1.8);
- transform:scale(.92); transition:transform .28s var(--pp-snap,cubic-bezier(.32,1.35,.36,1));
-}
-#pp-sw.show .pp-sw-inner{ transform:none; }
-.pp-sw-title{ font-size:14px; font-weight:700; text-align:center; margin-bottom:14px; color:var(--pp-txt2); }
-.pp-sw-row{ display:flex; gap:10px; overflow-x:auto; padding:2px 2px 14px; }
-.pp-sw-card{
- flex:0 0 auto; width:84px; display:flex; flex-direction:column; align-items:center; gap:8px;
- padding:14px 8px; border-radius:18px; background:var(--pp-fill3); border:none;
-}
-.pp-sw-card.on{ box-shadow:0 0 0 2px var(--pp-accent); }
-.pp-sw-ic{ width:44px; height:44px; border-radius:14px; display:flex; align-items:center; justify-content:center;
- background:var(--pp-fill2); color:var(--pp-accent); }
-.pp-sw-ic svg{ width:22px; height:22px; }
-.pp-sw-lb{ font-size:11px; color:var(--pp-txt2); text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
-.pp-lg .pp-sw-inner{ background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); border-radius:var(--lg-r-sheet); }
-.pp-lg .pp-sw-card{ background:var(--lg-fill); box-shadow:var(--lg-edge); border-radius:var(--lg-r-card); }
-.pp-lg .pp-sw-ic{ background:var(--lg-fill-hi); box-shadow:var(--lg-edge); }
-
-
-
-
-
-/* [2.40.0] เกมรับของ + เครื่องเกมโทนชมพู */
-.pp-console.pink{ background:linear-gradient(170deg,#ffe6f1,#ffc0da 60%,#ffb0d0); box-shadow:inset 0 1px 0 rgba(255,255,255,.7); }
-.pp-console.pink .pp-console-brand{ color:rgba(120,60,90,.6); }
-.pp-console.pink .pp-console-screen{ background:#fff6fa; box-shadow:inset 0 3px 10px rgba(190,120,155,.3), inset 0 0 0 3px #ffa8cb; }
-.pp-console.pink .pp-console-tip{ color:rgba(120,60,90,.55); }
-.pp-console.pink .pp-game-x{ background:rgba(255,255,255,.55); color:#a85c82; }
-.pp-console.pink .pp-game-best{ color:#c07a9c; }
-.pp-console-btn.dir{ width:64px; height:64px; font-size:22px; background:linear-gradient(180deg,#fff,#ffe3ee); color:#d1739c; box-shadow:0 3px 0 #e59cbd, inset 0 1px 0 rgba(255,255,255,.9); }
-.pp-console-btn.dir:active{ transform:translateY(3px); box-shadow:0 1px 0 #e59cbd; }
-#pp-gamewrap.catch .pp-console-pad{ justify-content:space-around; }
-#pp-gamewrap.catch .pp-console-btn.a{ width:96px; height:64px; border-radius:26px; font-size:17px; }
-.pp-catch-res{ display:flex; flex-direction:column; align-items:center; gap:6px; padding:20px 18px; }
-.pp-catch-res-cat{ width:110px; height:auto; image-rendering:pixelated; }
-.pp-catch-res-score{ font-size:13px; color:var(--pp-txt2); margin-bottom:6px; }
-.pp-catch-res-grid{ display:grid; grid-template-columns:repeat(4,1fr); gap:8px; width:100%; margin-bottom:12px; }
-.pp-catch-res-item{ position:relative; display:flex; flex-direction:column; align-items:center; gap:2px;
- padding:7px 2px; border-radius:14px; background:var(--pp-fill2); }
-.pp-catch-res-item.bad{ background:rgba(255,69,58,.12); }
-.pp-catch-res-item img{ width:28px; height:28px; object-fit:contain; }
-.pp-catch-res-item .x{ position:absolute; top:-3px; right:-3px; background:#f77aa9; color:#fff;
- font-size:10px; font-weight:800; padding:1px 5px; border-radius:999px; }
-.pp-catch-res-item .nm{ font-size:9px; color:var(--pp-txt3); }
-
-/* ══ [2.41.0] ศูนย์รวมเกม + เครื่องเกมโทนใหม่ ══ */
-#pp-gamehub{
- position:absolute; inset:0; z-index:360;
- display:flex; flex-direction:column; overflow:hidden;
- background:linear-gradient(180deg,#ffeef6 0%,#f4eaff 42%,#e2f2ff 100%);
- opacity:0; transform:scale(.97);
- transition:opacity .22s var(--pp-ease-out), transform .26s var(--pp-snap);
-}
-#pp-gamehub.show{ opacity:1; transform:none; }
-.pp-gh-sky{ position:absolute; inset:0; pointer-events:none; }
-.pp-gh-sky .c{
- position:absolute; width:120px; height:38px; border-radius:999px;
- background:rgba(255,255,255,.62); filter:blur(.4px);
- box-shadow:34px -12px 0 -6px rgba(255,255,255,.62), -30px -8px 0 -8px rgba(255,255,255,.62);
- animation:pp-gh-drift 34s linear infinite;
-}
-.pp-gh-sky .c1{ top:12%; left:-30%; }
-.pp-gh-sky .c2{ top:44%; left:-45%; transform:scale(.72); animation-duration:46s; }
-.pp-gh-sky .c3{ top:74%; left:-38%; transform:scale(.9); animation-duration:40s; animation-delay:-14s; }
-@keyframes pp-gh-drift{ from{ transform:translateX(0) } to{ transform:translateX(160vw) } }
-@media (prefers-reduced-motion:reduce){ .pp-gh-sky .c{ animation:none !important; } }
-.pp-gh-bar{
- position:relative; z-index:2; flex:0 0 auto;
- display:flex; align-items:center; gap:10px; padding:14px 16px 10px;
-}
-.pp-gh-x{
- border:0; cursor:pointer; width:30px; height:30px; border-radius:50%;
- background:rgba(255,255,255,.8); color:#8a6a7d; display:grid; place-items:center;
- box-shadow:0 2px 6px rgba(160,120,145,.22);
-}
-.pp-gh-x:active{ transform:scale(.9); }
-.pp-gh-x svg{ width:12px; height:12px; }
-.pp-gh-title{ flex:1; font-size:16px; font-weight:800; color:#5a4a55; }
-.pp-gh-coin{
- font-size:13px; font-weight:800; color:#b8657f; background:rgba(255,255,255,.82);
- padding:5px 12px; border-radius:999px; box-shadow:0 2px 6px rgba(160,120,145,.2);
-}
-.pp-gh-scroll{ position:relative; z-index:2; flex:1 1 auto; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px 14px 22px; }
-.pp-gh-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-.pp-gh-card{
- position:relative; border:0; cursor:pointer; text-align:left;
- display:flex; flex-direction:column; gap:3px; padding:0 12px 12px;
- border-radius:20px; background:#fff; overflow:hidden;
- box-shadow:0 4px 14px rgba(150,115,140,.16);
- transition:transform .16s var(--pp-snap);
-}
-.pp-gh-card:active{ transform:scale(.96); }
-.pp-gh-art{
- position:relative; display:block; height:92px; margin:0 -12px 8px;
- background:linear-gradient(160deg,#dff0ff,#c8e6ff);
-}
-.pp-gh-card.mint .pp-gh-art{ background:linear-gradient(160deg,#ddf7e9,#c2edda); }
-.pp-gh-card.cream .pp-gh-art{ background:linear-gradient(160deg,#fff2dd,#ffe4c9); }
-.pp-gh-art img{ position:absolute; image-rendering:pixelated; object-fit:contain; }
-.pp-gh-art .a1{ width:66px; height:66px; left:10px; bottom:6px; }
-.pp-gh-art .a2{ width:38px; height:38px; right:10px; top:10px; opacity:.92; }
-.pp-gh-nm{ font-size:14px; font-weight:800; color:#4f434b; }
-.pp-gh-ds{ font-size:10.5px; line-height:1.4; color:#9b8b95; min-height:29px; }
-.pp-gh-bs{ font-size:10.5px; font-weight:700; color:#c2799a; }
-.pp-gh-card.locked, .pp-gh-card.soon{ filter:grayscale(.72); opacity:.72; }
-.pp-gh-card.locked .pp-gh-bs, .pp-gh-card.soon .pp-gh-bs{ color:#8c8c8c; }
-.pp-gh-card.locked .pp-gh-art::after, .pp-gh-card.soon .pp-gh-art::after{
- content:''; position:absolute; inset:0; background:rgba(60,50,58,.28);
-}
-.pp-gh-note{ text-align:center; font-size:10.5px; color:#a495a0; margin-top:16px; }
-
-/* เครื่องเกมโทนบ่อปลา / โทนสวน */
-.pp-console.pond{ background:linear-gradient(170deg,#dff0ff,#a9d6f5 62%,#8dc4ea); }
-.pp-console.pond .pp-console-brand{ color:rgba(40,80,110,.6); }
-.pp-console.pond .pp-console-screen{ background:#eef8ff; box-shadow:inset 0 3px 10px rgba(80,130,170,.32), inset 0 0 0 3px #8fc6e8; }
-.pp-console.pond .pp-console-tip{ color:rgba(40,80,110,.6); }
-.pp-console.pond .pp-game-x{ background:rgba(255,255,255,.6); color:#3f7699; }
-.pp-console.pond .pp-game-best{ color:#4b86ab; }
-.pp-console.pond .pp-console-btn.a{ background:linear-gradient(180deg,#fff,#dcefff); color:#3f7699; box-shadow:0 4px 0 #8fc0dd, inset 0 1px 0 rgba(255,255,255,.9); }
-.pp-console.garden{ background:linear-gradient(170deg,#e6f7dd,#bfe7ab 62%,#a8dc92); }
-.pp-console.garden .pp-console-brand{ color:rgba(60,95,50,.6); }
-.pp-console.garden .pp-console-screen{ background:#f3fbee; box-shadow:inset 0 3px 10px rgba(95,140,80,.3), inset 0 0 0 3px #9ed387; }
-.pp-console.garden .pp-console-tip{ color:rgba(60,95,50,.6); }
-.pp-console.garden .pp-game-x{ background:rgba(255,255,255,.6); color:#5d8c4c; }
-.pp-console.garden .pp-game-best{ color:#61924f; }
-.pp-console.garden .pp-console-btn.a{ background:linear-gradient(180deg,#fff,#e4f6da); color:#5d8c4c; box-shadow:0 4px 0 #9dcd8a, inset 0 1px 0 rgba(255,255,255,.9); }
-.pp-console-btn.wide{ width:180px; height:62px; border-radius:26px; font-size:17px; font-weight:800; }
-#pp-gamewrap.fish .pp-console-pad,
-#pp-gamewrap.bubble .pp-console-pad,
-#pp-gamewrap.mouse .pp-console-pad{ justify-content:center; }
-.pp-game-top{ justify-content:space-between !important; }
-.pp-game-best.warn{ color:#ff5f6d !important; animation:pp-g3-blink .7s steps(2,end) infinite; }
-@keyframes pp-g3-blink{ 50%{ opacity:.25 } }
-@media (prefers-reduced-motion:reduce){ .pp-game-best.warn{ animation:none !important; } }
-.pp-g3-newbest{
- font-size:12px; font-weight:800; color:#e0a21c; background:rgba(255,206,61,.16);
- padding:4px 12px; border-radius:999px; margin-bottom:4px;
-}
-
-/* [2.40.0] แอพสัตว์เลี้ยง — บังคับธีมขาวมินิมอล สดใส อ่านง่ายเสมอ ไม่ว่าธีมหลักจะเป็นสีอะไร */
-#pp-scr-pet{
- --pp-txt:#4a3f46; --pp-txt2:#7b6c74; --pp-txt3:#a89aa2;
- --pp-card:#ffffff; --pp-fill2:#fdf2f6; --pp-fill3:#f6e9ef; --pp-sep2:#f0e2ea;
- background:linear-gradient(180deg,#fffdfe,#fff6fa) !important;
- color:#4a3f46 !important;
-}
-#pp-scr-pet .pp-nav{ background:rgba(255,255,255,.86) !important; box-shadow:0 1px 0 #f2e4ec !important; }
-#pp-scr-pet .pp-nav-title, #pp-scr-pet .pp-nav-back, #pp-scr-pet .pp-nav-action{ color:#4a3f46 !important; }
-#pp-scr-pet .pp-nav-back, #pp-scr-pet .pp-nav-action{ background:#fdf2f6 !important; }
-#pp-scr-pet .pp-hint{ color:#a89aa2 !important; }
-.pp-pet-sec{ font-size:12px; font-weight:800; color:#c98aa6; letter-spacing:.3px; margin:0 18px 8px; }
-.pp-pet-invwrap{ margin-bottom:14px; }
-.pp-pet-inv{ display:grid; grid-template-columns:repeat(4,1fr); gap:9px; padding:0 16px; }
-.pp-pet-invitem{
- position:relative; border:0; border-radius:18px; padding:9px 4px 7px; background:#fff;
- box-shadow:0 2px 8px rgba(201,138,166,.14), inset 0 0 0 1px #f7e6ee;
- display:flex; flex-direction:column; align-items:center; gap:4px; font-family:inherit;
- transition:transform .14s var(--pp-ease-out,ease);
-}
-.pp-pet-invitem:active{ transform:scale(.93); }
-.pp-pet-invitem img{ width:34px; height:34px; object-fit:contain; }
-.pp-pet-invitem .nm{ font-size:9.5px; color:#7b6c74; line-height:1.2; text-align:center;
- display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-.pp-pet-invitem .ct{
- position:absolute; top:-4px; right:-4px; min-width:19px; height:19px; padding:0 5px;
- border-radius:999px; background:linear-gradient(180deg,#ff9ec4,#f77aa9); color:#fff;
- font-size:11px; font-weight:800; display:grid; place-items:center;
- box-shadow:0 2px 5px rgba(247,122,169,.45);
-}
-.pp-pet-invempty{ grid-column:1/-1; text-align:center; font-size:11.5px; color:#bcaeb6; padding:14px 0; }
-#pp-scr-pet .pp-pet-act{
- background:#fff !important; color:#5c4d55 !important;
- box-shadow:0 2px 8px rgba(201,138,166,.14), inset 0 0 0 1px #f7e6ee !important;
- border-radius:20px; gap:4px;
-}
-#pp-scr-pet .pp-pet-act img{ width:34px; height:34px; object-fit:contain; }
-#pp-scr-pet .pp-pet-act svg{ width:22px; height:22px; color:#d190ad; }
-#pp-scr-pet .pp-pet-act span{ font-size:10.5px; font-weight:600; }
-.pp-pet-acts2{ display:flex; gap:9px; margin:9px 16px 0; }
-.pp-pet-act2{
- flex:1; border:0; border-radius:16px; padding:10px; background:#fff; color:#7b6c74;
- display:flex; align-items:center; justify-content:center; gap:6px; font-size:11.5px; font-family:inherit;
- box-shadow:0 2px 8px rgba(201,138,166,.12), inset 0 0 0 1px #f7e6ee;
-}
-.pp-pet-act2 svg{ width:15px; height:15px; color:#d190ad; }
-#pp-scr-pet .pp-pet-stat .bar{ background:#f3e6ed; }
-#pp-scr-pet .pp-pet-name{ color:#4a3f46; }
-#pp-scr-pet .pp-pet-stage-tag{ background:#fdeaf2; color:#c97fa0; }
-#pp-scr-pet .pp-pet-father button{ background:#fdeaf2; color:#d1739c; }
-.pp-pet-coins{ color:#b9a3ae !important; font-weight:600; }
-.pp-plog-sheet .pp-sheet-body{ max-height:46vh; overflow-y:auto; }
-.pp-plog-row{ display:flex; align-items:center; gap:8px; padding:8px 4px; border-bottom:1px solid var(--pp-sep2); }
-.pp-plog-who{ font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; flex-shrink:0; }
-.pp-plog-who.me{ background:#e8f4ff; color:#4a8fd4; }
-.pp-plog-who.bot{ background:#ffeef5; color:#d1739c; }
-.pp-plog-tx{ flex:1; font-size:12.5px; min-width:0; }
-.pp-plog-ts{ font-size:10.5px; color:var(--pp-txt3); flex-shrink:0; }
-
-/* [2.40.0] ร้านค้าสัตว์เลี้ยง */
-#pp-shop{
- position:absolute; inset:0; z-index:390; display:flex; align-items:flex-end; justify-content:center;
- background:rgba(0,0,0,.5); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
- opacity:0; transition:opacity .2s var(--pp-ease-out);
-}
-#pp-shop.show{ opacity:1; }
-.pp-shop-sheet{
- width:100%; max-height:78%; overflow-y:auto; padding:10px 16px 24px;
- border-radius:26px 26px 0 0; background:var(--pp-sheet); box-shadow:var(--pp-soft-2), var(--pp-rim);
- backdrop-filter:blur(40px) saturate(1.8); -webkit-backdrop-filter:blur(40px) saturate(1.8);
- transform:translateY(16px); transition:transform .28s var(--pp-snap,cubic-bezier(.32,1.35,.36,1));
-}
-#pp-shop.show .pp-shop-sheet{ transform:none; }
-.pp-shop-title{ display:flex; align-items:center; justify-content:space-between; font-size:15px; font-weight:700; margin:4px 4px 12px; }
-.pp-shop-title span{ font-size:12px; font-weight:600; color:var(--pp-txt3); }
-.pp-shop-cat{ margin-bottom:14px; }
-.pp-shop-cat-label{ font-size:12px; font-weight:700; color:var(--pp-txt3); text-transform:uppercase; letter-spacing:.4px; margin:0 4px 6px; }
-.pp-shop-items{ display:flex; flex-direction:column; gap:8px; }
-.pp-shop-item{
- display:flex; align-items:center; gap:10px; padding:8px 10px; border-radius:16px; border:0;
- background:var(--pp-fill2); text-align:left; font-family:inherit;
-}
-.pp-shop-item-ic{ width:38px; height:38px; object-fit:contain; flex-shrink:0; }
-.pp-shop-item .tx{ flex:1; display:flex; flex-direction:column; gap:1px; min-width:0; }
-.pp-shop-item .nm{ font-size:13px; font-weight:650; }
-.pp-shop-item .fx{ font-size:11px; color:var(--pp-txt3); }
-.pp-shop-item .pr{ font-size:13px; font-weight:700; color:var(--pp-accent); flex-shrink:0; }
-.pp-lg .pp-shop-sheet{ background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); }
-.pp-lg .pp-shop-item{ background:var(--lg-fill); box-shadow:var(--lg-edge); }
-
-/* พ่อของน้อง */
-.pp-pet-father{ font-size:11.5px; color:var(--pp-txt3); margin-top:4px; display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; }
-.pp-pet-father button{ border:0; background:var(--pp-fill2); color:var(--pp-accent); font-size:11px; font-weight:650; padding:2px 9px; border-radius:999px; font-family:inherit; }
-.pp-pet-father-aware{ display:flex; align-items:center; gap:4px; font-size:10.5px; width:100%; justify-content:center; margin-top:2px; }
-.pp-pet-father-aware input{ accent-color:var(--pp-accent); }
-
-/* ══ [2.40.0] สัตว์เลี้ยง ══ */
-#pp-scr-pet .pp-body{ padding-bottom:16px; }
-.pp-pet-stage{
- position:relative; height:232px; margin:0 0 12px; overflow:hidden;
- background:var(--pet-bg) center/cover no-repeat, #2a2530;
- box-shadow:inset 0 -24px 40px rgba(0,0,0,.35);
-}
-.pp-pet-stage.night{ box-shadow:inset 0 -24px 44px rgba(0,0,0,.5); }
-.pp-pet-sprite{
- position:absolute; left:50%; bottom:8px; transform:translateX(-50%);
- height:150px; width:auto; image-rendering:pixelated; cursor:pointer;
- filter:drop-shadow(0 6px 10px rgba(0,0,0,.4));
- animation:pp-pet-breathe 3.4s ease-in-out infinite;
-}
-@keyframes pp-pet-breathe{ 0%,100%{ transform:translateX(-50%) translateY(0) scaleY(1); }
- 50%{ transform:translateX(-50%) translateY(-2px) scaleY(1.018); } }
-.pp-pet-sprite.sleep, .pp-pet-sprite.dead{ animation-duration:5.5s; }
-.pp-pet-sprite.noimg{ width:120px; height:120px; background:var(--pp-fill2); border-radius:20px;
- box-shadow:inset 0 0 0 1px var(--pp-sep2); }
-.pp-pet-sprite.dead{ filter:drop-shadow(0 6px 10px rgba(0,0,0,.4)) grayscale(.45); }
-.pp-pet-sprite.pat{ animation:pp-pet-pat .5s var(--pp-spring,cubic-bezier(.32,1.35,.36,1)); }
-@keyframes pp-pet-pat{ 0%{ transform:translateX(-50%) scaleY(1); }
- 35%{ transform:translateX(-50%) translateY(4px) scaleY(.9) scaleX(1.05); }
- 100%{ transform:translateX(-50%) scaleY(1); } }
-@media (prefers-reduced-motion:reduce){ .pp-pet-sprite{ animation:none !important; } }
-.pp-pet-poop{
- position:absolute; width:20px; height:16px; border:none; padding:0; cursor:pointer;
- background:radial-gradient(circle at 50% 70%, #8a6242 0 42%, #6b4a31 43% 100%);
- border-radius:50% 50% 46% 46%; box-shadow:0 2px 4px rgba(0,0,0,.35);
-}
-.pp-pet-poop::after{ content:''; position:absolute; left:4px; top:-5px; width:12px; height:9px;
- background:#8a6242; border-radius:50% 50% 40% 40%; }
-.pp-pet-away, .pp-pet-earn{
- position:absolute; left:50%; transform:translateX(-50%); padding:5px 12px; border-radius:999px;
- font-size:11.5px; font-weight:600; background:rgba(0,0,0,.55); color:#fff; backdrop-filter:blur(8px);
-}
-.pp-pet-away{ top:10px; }
-.pp-pet-earn{ bottom:10px; background:rgba(48,209,88,.85); }
-.pp-pet-head{ text-align:center; margin-bottom:10px; }
-.pp-pet-name{ font-size:18px; font-weight:700; display:flex; align-items:center; justify-content:center; gap:6px; }
-.pp-pet-sex{ font-size:11px; color:var(--pp-txt3); font-weight:500; }
-.pp-pet-stage-tag{ font-size:10px; padding:2px 8px; border-radius:999px; background:var(--pp-fill2); color:var(--pp-txt2); }
-.pp-pet-mood{ font-size:12px; color:var(--pp-txt3); margin-top:2px; }
-.pp-pet-stats{ display:flex; flex-direction:column; gap:8px; margin:0 16px 14px; }
-.pp-pet-stat{ display:flex; align-items:center; gap:9px; }
-.pp-pet-stat .lb{ font-size:11.5px; width:46px; color:var(--pp-txt3); }
-.pp-pet-stat .bar{ flex:1; height:9px; border-radius:99px; background:var(--pp-fill3); overflow:hidden;
- box-shadow:inset 0 1px 2px rgba(0,0,0,.25); }
-.pp-pet-stat .bar i{ display:block; height:100%; border-radius:99px; transition:width .4s var(--pp-ease-out,ease); }
-.pp-pet-stat .pct{ font-size:11px; color:var(--pp-txt3); width:26px; text-align:right; font-variant-numeric:tabular-nums; }
-.pp-pet-acts{ display:grid; grid-template-columns:repeat(3,1fr); gap:9px; margin:0 16px; }
-.pp-pet-act{ border:0; border-radius:18px; padding:12px 4px; background:var(--pp-fill2); color:var(--pp-txt);
- display:flex; flex-direction:column; align-items:center; gap:6px; font-size:11px; font-family:inherit;
- box-shadow:inset 0 1px 0 rgba(255,255,255,.14); transition:transform .14s var(--pp-ease-out,ease); }
-.pp-pet-act:active{ transform:scale(.95); }
-.pp-pet-act:disabled{ opacity:.4; }
-.pp-pet-act svg{ width:20px; height:20px; }
-.pp-lg .pp-pet-act{ background:var(--lg-fill); box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-.pp-pet-coins{ text-align:center; font-size:12px; color:var(--pp-txt3); margin-top:14px;
- display:flex; align-items:center; justify-content:center; gap:5px; }
-.pp-pet-coins svg{ width:13px; height:13px; }
-.pp-pet-empty{ text-align:center; padding:44px 24px; }
-.pp-pet-empty-ic{ width:56px; height:56px; margin:0 auto 12px; border-radius:50%;
- background:var(--pp-fill2); color:#ff8fa8; display:flex; align-items:center; justify-content:center; }
-.pp-pet-empty-ic svg{ width:26px; height:26px; }
-.pp-pet-empty-t{ font-size:16px; font-weight:650; }
-.pp-pet-empty-s{ font-size:12px; color:var(--pp-txt3); margin:4px 0 18px; }
-
-/* ══════════════════════════════════════════════════════════
- * [2.39.0] สไตล์แอพใหม่ 5 ตัว
- * ══════════════════════════════════════════════════════════ */
-.pp-clock-tz-time{ font-size:19px; font-weight:300; font-variant-numeric:tabular-nums; margin-left:auto; }
-.pp-clock-tz-del{ width:26px; height:26px; border-radius:50%; border:none; background:var(--pp-fill2); color:var(--pp-txt3);
- display:flex; align-items:center; justify-content:center; margin-left:8px; flex-shrink:0; }
-.pp-clock-tz-del svg{ width:13px; height:13px; }
-.pp-clock-sw-wrap{ display:flex; flex-direction:column; align-items:center; gap:16px; padding:20px 16px; }
-.pp-clock-sw-time{ font-size:52px; font-weight:200; font-variant-numeric:tabular-nums; letter-spacing:-1px; }
-.pp-clock-sw-btns{ display:flex; gap:10px; width:100%; }
-.pp-clock-cd-wrap{ display:flex; flex-direction:column; align-items:center; gap:18px; padding:24px 16px; }
-.pp-clock-cd-ring{
- width:210px; height:210px; border-radius:50%; position:relative; display:flex; align-items:center; justify-content:center;
- background:conic-gradient(var(--pp-accent) calc(var(--pct,1) * 360deg), var(--pp-fill3) 0);
- transition:background .3s linear;
-}
-.pp-clock-cd-ring::before{ content:''; position:absolute; inset:10px; border-radius:50%; background:var(--pp-surface); }
-.pp-clock-cd-ring span{ position:relative; z-index:1; font-size:38px; font-weight:300; font-variant-numeric:tabular-nums; }
-.pp-clock-cd-set{ display:flex; align-items:center; gap:6px; font-size:13px; color:var(--pp-txt2); flex-wrap:wrap; justify-content:center; }
-.pp-clock-ring-dlg{ display:flex; flex-direction:column; align-items:center; gap:6px; padding:26px 20px; }
-.pp-clock-ring-ic{ width:52px; height:52px; border-radius:50%; background:var(--pp-fill2); color:var(--pp-accent);
- display:flex; align-items:center; justify-content:center; margin-bottom:6px; animation:pp-gx-breathe 1s ease-in-out infinite; }
-.pp-clock-ring-ic svg{ width:26px; height:26px; }
-
-.pp-calc-hist{ padding:4px 20px 0; text-align:right; font-size:13px; color:var(--pp-txt3); min-height:18px; }
-.pp-calc-display{ padding:10px 20px 18px; text-align:right; font-size:58px; font-weight:200; font-variant-numeric:tabular-nums;
- letter-spacing:-1px; transition:font-size .15s; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pp-calc-display.shrink{ font-size:38px; }
-.pp-calc-grid{ display:flex; flex-direction:column; gap:10px; padding:0 12px 16px; flex:1; justify-content:flex-end;
- max-width:360px; width:100%; margin:0 auto; }
-.pp-calc-row{ display:flex; gap:10px; justify-content:center; }
-.pp-calc-key{ flex:1; aspect-ratio:1; max-width:74px; max-height:74px; border-radius:50%; border:none; background:var(--pp-fill2); color:var(--pp-txt);
- font-size:22px; font-weight:500; transition:transform .1s, filter .1s; }
-.pp-calc-key.fn{ background:var(--pp-fill3); color:var(--pp-txt); font-size:18px; }
-.pp-calc-key.op{ background:var(--pp-accent); color:#fff; }
-.pp-calc-key.wide{ flex:2.06; max-width:158px; border-radius:32px; text-align:left; padding-left:26px; }
-.pp-calc-key.press{ filter:brightness(1.3); transform:scale(.94); }
-.pp-lg .pp-calc-key{ background:var(--lg-fill); box-shadow:var(--lg-edge); backdrop-filter:blur(calc(var(--lg-blur) * .5)); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-.pp-lg .pp-calc-key.op{ background:color-mix(in srgb, var(--pp-accent) 80%, var(--lg-fill-hi)); }
-
-.pp-note-card{ padding:12px 14px; }
-.pp-note-row{ display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
-.pp-note-title{ font-size:15px; font-weight:650; }
-.pp-note-age{ font-size:11px; color:var(--pp-txt3); flex-shrink:0; }
-.pp-note-preview{ font-size:12.5px; color:var(--pp-txt2); margin-top:3px; opacity:.8; }
-.pp-note-editor textarea{ resize:vertical; }
-
-.pp-wx-head{ display:flex; flex-direction:column; align-items:center; gap:2px; padding:20px 0 8px; text-align:center; }
-.pp-wx-city{ background:var(--pp-fill2); border:none; border-radius:999px; padding:5px 14px; font-size:13px; color:var(--pp-txt2);
- display:flex; align-items:center; gap:4px; margin-bottom:8px; }
-.pp-wx-city svg{ width:12px; height:12px; }
-.pp-wx-ic{ width:64px; height:64px; }
-.pp-wx-ic svg{ width:100%; height:100%; }
-.pp-wx-temp{ font-size:64px; font-weight:200; line-height:1; letter-spacing:-2px; }
-.pp-wx-cond{ font-size:15px; color:var(--pp-txt2); }
-.pp-wx-hl{ font-size:12.5px; color:var(--pp-txt3); margin-top:2px; }
-.pp-wx-hourly{ display:flex; overflow-x:auto; padding:14px 10px; gap:0; }
-.pp-wx-hcell{ flex:0 0 auto; width:52px; display:flex; flex-direction:column; align-items:center; gap:8px; font-size:12px; color:var(--pp-txt2); }
-.pp-wx-hic{ width:20px; height:20px; color:var(--pp-accent); }
-.pp-wx-hic svg{ width:100%; height:100%; }
-.pp-wx-drow{ display:flex; align-items:center; gap:10px; }
-.pp-wx-dname{ width:36px; font-size:13px; }
-.pp-wx-dic{ width:18px; height:18px; color:var(--pp-accent); flex-shrink:0; }
-.pp-wx-dic svg{ width:100%; height:100%; }
-.pp-wx-dlo{ font-size:12.5px; color:var(--pp-txt3); width:26px; text-align:right; }
-.pp-wx-dbar{ flex:1; height:4px; border-radius:2px; background:var(--pp-fill3); position:relative; }
-.pp-wx-dbar i{ position:absolute; top:0; bottom:0; border-radius:2px; background:linear-gradient(90deg,#64d2ff,#ff9f0a); }
-.pp-wx-dhi{ font-size:12.5px; width:26px; }
-.pp-wx-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; padding:0 16px 20px; }
-.pp-wx-tile{ background:var(--pp-card); border-radius:16px; padding:12px; display:flex; flex-direction:column; gap:3px; }
-.pp-wx-tile .lb{ font-size:10.5px; color:var(--pp-txt3); text-transform:uppercase; letter-spacing:.3px; }
-.pp-wx-tile b{ font-size:19px; font-weight:600; }
-.pp-wx-tile .sub{ font-size:10.5px; color:var(--pp-txt3); }
-.pp-lg .pp-wx-tile{ background:var(--lg-fill); box-shadow:var(--lg-edge); backdrop-filter:blur(calc(var(--lg-blur) * .5)); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-#pp-scr-weather.wx-sunny{ background:linear-gradient(180deg,#3a7bd5,#00d2ff 120%); }
-#pp-scr-weather.wx-cloudy{ background:linear-gradient(180deg,#5f6f81,#3a4552 120%); }
-#pp-scr-weather.wx-rain{ background:linear-gradient(180deg,#2c3e50,#1a232e 120%); }
-#pp-scr-weather .pp-nav{ background:transparent !important; box-shadow:none !important; }
-#pp-scr-weather .pp-wx-grid, #pp-scr-weather .pp-card{ background:rgba(255,255,255,.1); }
-
-.pp-rem-row{ gap:10px; }
-.pp-rem-ring{
- width:24px; height:24px; border-radius:50%; border:2px solid var(--pp-fill1); background:none; flex-shrink:0;
- position:relative; transition:border-color .2s;
-}
-.pp-rem-ring::before{ content:''; position:absolute; inset:3px; border-radius:50%; background:var(--pp-accent); transform:scale(0); transition:transform .32s var(--pp-spring,cubic-bezier(.32,1.35,.36,1)); }
-.pp-rem-ring.filling::before{ transform:scale(1); }
-.pp-rem-ring.done{ border-color:var(--pp-accent); }
-.pp-rem-ring.done::before{ transform:scale(1); }
-.pp-rem-flag{ width:26px; height:26px; border-radius:50%; border:none; background:none; color:var(--pp-fill1); flex-shrink:0; display:flex; align-items:center; justify-content:center; }
-.pp-rem-flag svg{ width:14px; height:14px; }
-.pp-rem-flag.on{ color:#ff9f0a; }
-
-/* ── เว็บบอร์ด: ชิปหมวดและการ์ด ── */
-.pp-lg .pp-broom{ background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-.pp-lg .pp-broom.on{ background:color-mix(in srgb, var(--pp-accent) 82%, var(--lg-fill-hi)); box-shadow:var(--lg-edge), 0 4px 14px color-mix(in srgb, var(--pp-accent) 40%, transparent); }
-.pp-lg .pp-bsortbtn{ background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-.pp-lg .pp-bsortbtn.on{ background:color-mix(in srgb, var(--pp-accent) 82%, var(--lg-fill-hi)); box-shadow:none; }
-.pp-lg .pp-bhotcard{ background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-.pp-lg .pp-bcard{ background:var(--lg-fill); box-shadow:var(--lg-edge); border:none !important; -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)) saturate(var(--lg-sat)); backdrop-filter:blur(calc(var(--lg-blur) * .5)) saturate(var(--lg-sat)); }
-.pp-lg .pp-bstrip{ background:var(--lg-fill); border-radius:var(--lg-r-card); box-shadow:var(--lg-edge); padding:10px 4px; -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5)); }
-
-/* ── Spotlight ── */
-#pp-spot{
- position:absolute; inset:0; z-index:395; display:flex; align-items:flex-start; justify-content:center;
- background:rgba(0,0,0,.5); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
- opacity:0; transition:opacity .2s var(--pp-ease-out); padding-top:70px;
-}
-#pp-spot.show{ opacity:1; }
-.pp-spot-inner{ width:100%; margin:0 16px; transform:translateY(-10px); transition:transform .26s var(--pp-snap,cubic-bezier(.32,1.35,.36,1)); }
-#pp-spot.show .pp-spot-inner{ transform:none; }
-.pp-spot-appic{ width:26px; height:26px; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
-.pp-spot-appic svg{ width:100%; height:100%; }
-
-
-/* ══════════════════════════════════════════════════════════════
- * [2.39.0] แอพแชท — อนิเมชันและของตกแต่งเพิ่มเติม
- * ══════════════════════════════════════════════════════════════ */
-
-/* ── ฟองใหม่เท่านั้นที่เด้ง กันห้องเด้งพร้อมกันตอน renderThread วาดซ้ำ ── */
-.pp-brow[data-mid]:not(.gx-new-out):not(.gx-new-in) .pp-bubble{ animation:none !important; }
-@keyframes pp-gx-out{ from{ opacity:0; transform:translateY(16px) scale(.55); } 60%{ transform:translateY(-2px) scale(1.03); } to{ opacity:1; transform:none; } }
-@keyframes pp-gx-in{ from{ opacity:0; transform:translateY(16px) scale(.55) rotate(-3deg); } 60%{ transform:translateY(-2px) scale(1.03) rotate(0); } to{ opacity:1; transform:none; } }
-.pp-brow[data-mid].gx-new-out .pp-bubble{ animation:pp-gx-out .38s var(--pp-spring,cubic-bezier(.32,1.35,.36,1)) both; transform-origin:bottom right; }
-.pp-brow[data-mid].gx-new-in .pp-bubble{ animation:pp-gx-in .42s var(--pp-spring,cubic-bezier(.32,1.35,.36,1)) both; transform-origin:bottom left; }
-.pp-syswrap[data-mid]:not(.gx-new-out):not(.gx-new-in) .pp-sysline{ animation:none !important; }
-
-/* ── หางฟองแบบใหม่ โค้งจริงด้วย mask ไม่ลบทรงเดิม ── */
-#pp-frame.tail-curve .pp-brow.out .pp-bubble.tail{ border-radius:18px 18px 5px 18px; }
-#pp-frame.tail-curve .pp-brow.out .pp-bubble.tail::after{
- content:''; position:absolute; right:-6px; bottom:0; width:12px; height:12px; background:inherit; pointer-events:none;
- -webkit-mask-image:radial-gradient(circle 7.5px at 0 0, transparent 99%, #000 100%);
- mask-image:radial-gradient(circle 7.5px at 0 0, transparent 99%, #000 100%);
-}
-#pp-frame.tail-curve .pp-brow.in .pp-bubble.tail{ border-radius:18px 18px 18px 5px; }
-#pp-frame.tail-curve .pp-brow.in .pp-bubble.tail::after{
- content:''; position:absolute; left:-6px; bottom:0; width:12px; height:12px; background:inherit; pointer-events:none;
- -webkit-mask-image:radial-gradient(circle 7.5px at 100% 0, transparent 99%, #000 100%);
- mask-image:radial-gradient(circle 7.5px at 100% 0, transparent 99%, #000 100%);
-}
-
-/* ── รีแอคชันเด้งแบบ pop พร้อมสั่นเบา ── */
-@keyframes pp-gx-react-pop{ 0%{ transform:scale(0); } 55%{ transform:scale(1.3) rotate(-6deg); } 75%{ transform:scale(.94) rotate(3deg); } 100%{ transform:scale(1) rotate(0); } }
-.pp-react.gx-pop{ animation:pp-gx-react-pop .42s var(--pp-spring,cubic-bezier(.32,1.35,.36,1)) both; }
-.pp-react.mine{ box-shadow:0 0 0 2px color-mix(in srgb, var(--pp-accent) 55%, transparent); border-radius:999px; }
-
-/* ── กำลังพิมพ์: ฟองหายใจเบา ๆ ── */
-@keyframes pp-gx-breathe{ 0%,100%{ transform:scale(1); } 50%{ transform:scale(1.035); } }
-.pp-typing{ animation:pp-gx-breathe 2.2s ease-in-out infinite; }
-
-/* ── ข้อความเสียง: คลื่นขยับระหว่างเล่น ── */
-@keyframes pp-gx-wave{ 0%,100%{ transform:scaleY(.5); } 50%{ transform:scaleY(1); } }
-.pp-voice-wave.playing i{ animation:pp-gx-wave .7s ease-in-out infinite; transform-origin:center; }
-.pp-voice-wave.playing i:nth-child(2n){ animation-delay:.12s; }
-.pp-voice-wave.playing i:nth-child(3n){ animation-delay:.24s; }
-
-/* ── ปุ่มไปล่าสุด (แต่งเพิ่มใต้ Liquid Glass) ── */
-.pp-lg #pp-jumplatest{ background:var(--lg-fill-hi); box-shadow:var(--lg-edge), var(--lg-float);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .8)); backdrop-filter:blur(calc(var(--lg-blur) * .8)); }
-
-/* ── หัวห้องแชทและช่องพิมพ์แบบแคปซูลกระจก ── */
-.pp-lg .pp-chat-hdr{ background:transparent !important; box-shadow:none !important; border-bottom:none !important; }
-.pp-lg .pp-chat-hdr-center{
- padding:5px 14px 5px 6px; border-radius:var(--lg-r-pill);
- background:var(--lg-fill); box-shadow:var(--lg-edge); -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .6)) saturate(var(--lg-sat));
- backdrop-filter:blur(calc(var(--lg-blur) * .6)) saturate(var(--lg-sat)); flex:0 1 auto;
-}
-.pp-lg .pp-inputbar{
- margin:0 8px 8px; border-radius:var(--lg-r-pill); background:var(--lg-fill-hi); box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
- border-top:none !important;
-}
-.pp-lg #pp-attach-btn{ transition:transform .22s var(--lg-spring); }
-.pp-lg #pp-attach-btn.open{ transform:rotate(45deg); }
-.pp-lg #pp-gen{ transition:transform .18s var(--lg-spring); }
-.pp-lg .pp-time-divider{
- background:var(--lg-fill); padding:4px 12px; border-radius:var(--lg-r-pill); box-shadow:var(--lg-edge);
- -webkit-backdrop-filter:blur(calc(var(--lg-blur) * .5)); backdrop-filter:blur(calc(var(--lg-blur) * .5));
-}
-.pp-lg .pp-sticker-tray{
- border-radius:var(--lg-r-sheet) var(--lg-r-sheet) 0 0; background:var(--lg-fill-hi);
- -webkit-backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat)); backdrop-filter:blur(var(--lg-blur)) saturate(var(--lg-sat));
-}
-
-/* ── ปัดเพื่อตอบ: ลูกศรขยายตามระยะ ── */
-.pp-swipe-reply-ic{
- position:absolute; top:50%; left:-30px; transform:translateY(-50%) scale(.4); opacity:0;
- width:22px; height:22px; display:flex; align-items:center; justify-content:center; border-radius:50%;
- background:var(--pp-fill2); color:var(--pp-txt2); transition:transform .1s linear, opacity .1s linear, background .15s linear;
-}
-.pp-swipe-reply-ic svg{ width:13px; height:13px; }
-.pp-swipe-reply-ic.at{ background:var(--pp-accent); color:#fff; }
-.pp-brow.out .pp-swipe-reply-ic{ left:auto; right:-30px; }
-/* ── ปัดซ้ายเผยเวลาทุกฟอง ── */
-#pp-msgs.gx-show-time .pp-brow[data-mid]{ transform:translateX(var(--gx-time-shift, 0px)); transition:none; }
-#pp-msgs.gx-show-time .pp-brow[data-time]::after{
- content:attr(data-time); position:absolute; top:50%; right:-58px; transform:translateY(-50%);
- font-size:10.5px; color:var(--pp-txt3); white-space:nowrap; opacity:.85; font-variant-numeric:tabular-nums;
-}
-#pp-msgs.gx-show-time .pp-brow.out[data-time]::after{ right:auto; left:-58px; }
-#pp-msgs:not(.gx-show-time) .pp-brow[data-mid]{ transition:transform .18s var(--pp-ease-out,ease); }
-
-/* ── พื้นหลังห้องแชท: ไล่เฉดเคลื่อนไหว (mesh gradient ช้า ๆ) ── */
-@keyframes pp-gx-mesh{ 0%,100%{ background-position:0% 0%, 100% 100%, 50% 50%; } 50%{ background-position:100% 50%, 0% 50%, 60% 40%; } }
-#pp-msgs.gx-bg-mesh{
- background-image:radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--pp-accent) 22%, transparent), transparent 55%),
-  radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--pp-accent) 16%, transparent), transparent 55%),
-  radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 60%);
- background-size:180% 180%, 180% 180%, 160% 160%;
- animation:pp-gx-mesh 18s ease-in-out infinite;
-}
-#pp-frame.pp-lowpower #pp-msgs.gx-bg-mesh{ animation:none; }
-
-/* ── เอฟเฟกต์เต็มจอ ── */
-#pp-gx-fx{ position:absolute; inset:0; z-index:120; pointer-events:none; overflow:hidden; }
-.pp-gx-p{ position:absolute; will-change:transform,opacity; }
-.pp-gx-confetti{ width:7px; height:11px; top:-16px; border-radius:2px;
- animation-name:pp-gx-confetti-fall; animation-timing-function:linear; animation-fill-mode:forwards; }
-@keyframes pp-gx-confetti-fall{
- 0%{ transform:translateY(0) rotate(0); opacity:1; }
- 100%{ transform:translateY(640px) rotate(var(--rot,360deg)); opacity:0; }
-}
-.pp-gx-balloons{ width:26px; height:34px; bottom:-40px; border-radius:50% 50% 46% 46%;
- animation-name:pp-gx-balloon-rise; animation-timing-function:ease-out; animation-fill-mode:forwards; }
-.pp-gx-balloons::after{ content:''; position:absolute; left:50%; top:34px; width:1px; height:14px; background:rgba(255,255,255,.4); }
-@keyframes pp-gx-balloon-rise{
- 0%{ transform:translateY(0) translateX(0); opacity:1; }
- 50%{ transform:translateY(-360px) translateX(14px); }
- 100%{ transform:translateY(-760px) translateX(-8px); opacity:0; }
-}
-.pp-gx-hearts{ bottom:0; width:16px; height:16px; transform:rotate(-45deg);
- animation-name:pp-gx-heart-rise; animation-timing-function:ease-out; animation-fill-mode:forwards; }
-.pp-gx-hearts::before, .pp-gx-hearts::after{
- content:''; position:absolute; width:16px; height:16px; border-radius:50%; background:inherit;
-}
-.pp-gx-hearts::before{ top:-8px; left:0; }
-.pp-gx-hearts::after{ top:0; right:-8px; }
-@keyframes pp-gx-heart-rise{
- 0%{ transform:translateY(0) rotate(-45deg) scale(.6); opacity:0; }
- 15%{ opacity:1; }
- 100%{ transform:translateY(-540px) rotate(-45deg) scale(1.15); opacity:0; }
-}
-.pp-gx-fireworks{ width:5px; height:5px; border-radius:50%; box-shadow:0 0 8px 2px currentColor;
- animation-name:pp-gx-firework-burst; animation-timing-function:ease-out; animation-fill-mode:forwards; }
-@keyframes pp-gx-firework-burst{
- 0%{ transform:scale(0); opacity:1; }
- 60%{ transform:scale(6); opacity:1; }
- 100%{ transform:scale(8); opacity:0; }
-}
-.pp-gx-stars{ width:2px; height:2px; background:#fff; border-radius:50%; box-shadow:0 0 6px 1px #fff;
- animation-name:pp-gx-star-shoot; animation-timing-function:ease-in; animation-fill-mode:forwards; }
-.pp-gx-stars::after{ content:''; position:absolute; right:2px; top:1px; width:40px; height:1px;
- background:linear-gradient(90deg, rgba(255,255,255,.9), transparent); }
-@keyframes pp-gx-star-shoot{
- 0%{ transform:translate(0,0); opacity:0; }
- 10%{ opacity:1; }
- 100%{ transform:translate(160px,140px); opacity:0; }
-}
-@media (prefers-reduced-motion:reduce){ #pp-gx-fx{ display:none !important; } }
-
-/* ══ [2.45.0] ดาวในปุ่มบันทึกไว้ของเว็บบอร์ดไม่มีขนาดกำหนด เลยขยายเต็มปุ่ม ══
-   กำหนดขนาดไอคอนในปุ่มหมวดทุกปุ่ม กันไม่ให้ไอคอนอื่นที่อาจใส่ในอนาคตเป็นแบบเดียวกัน */
-.pp-broom{ display:inline-flex; align-items:center; gap:5px; white-space:nowrap; flex-shrink:0; }
-.pp-broom svg{ width:13px; height:13px; flex-shrink:0; }
-.pp-bsortbtn svg, .pp-bhot-n svg{ width:12px; height:12px; flex-shrink:0; vertical-align:-1px; }
-
-/* ══ [2.45.0] เลือกน้องที่จะลบ ══ */
-.pp-petpick-tools{ display:flex; flex-wrap:wrap; gap:7px; margin:0 0 10px; }
-.pp-petpick-tools .pp-btn{ font-size:12px; padding:7px 11px; }
-.pp-petpick-list{ max-height:42vh; overflow-y:auto; padding:2px 0; }
-.pp-petpick-row{ display:flex; align-items:center; gap:10px; padding:11px 14px; position:relative; cursor:pointer; }
-.pp-petpick-row + .pp-petpick-row::before{ content:''; position:absolute; left:44px; right:0; top:0; height:.5px; background:var(--pp-sep2); }
-.pp-petpick-row input{ width:19px; height:19px; accent-color:#ff3b30; flex-shrink:0; }
-.pp-petpick-row .nm{ flex:1; min-width:0; font-size:15px; display:flex; align-items:center; gap:5px;
- overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.pp-petpick-row .nm svg{ width:12px; height:12px; color:#ffcc00; flex-shrink:0; }
-.pp-petpick-row .st{ font-size:11.5px; color:var(--pp-txt3); flex-shrink:0; }
-.pp-petpick-go{ margin-top:10px; }
-.pp-petpick-go:disabled{ opacity:.4; }
-
-/* ══ [2.46.0] ป้ายสรุปสิ่งที่ส่งเข้ามือถือ โผล่อยู่ในข้อความโรลหลักจริง ══ */
-.pp-sync-tag{
- display:inline-flex; align-items:center; gap:5px; vertical-align:middle;
- font-size:12px; font-weight:600; padding:3px 9px 3px 7px; border-radius:999px;
- background:rgba(10,132,255,.12); color:#0a84ff; cursor:help; white-space:nowrap;
-}
-.pp-sync-tag svg{ width:12px; height:12px; flex-shrink:0; }
-
-/* ══ [2.46.0] เว็บบอร์ด แต่งเพิ่มให้มีชีวิตชีวาขึ้น ══ */
-.pp-bstrip{ background:linear-gradient(155deg,rgba(90,140,255,.14),rgba(255,90,170,.10)); border-radius:20px; padding:14px 10px; }
-.pp-bcard{ transition:transform .12s ease, box-shadow .12s ease; }
-.pp-bcard:active{ transform:scale(.985); }
-.pp-bavatar{
- display:inline-flex; align-items:center; justify-content:center;
- width:19px; height:19px; border-radius:50%; color:#fff; font-size:10.5px; font-weight:700;
- margin-right:5px; vertical-align:-4px; flex-shrink:0; text-transform:uppercase;
-}
-.pp-bmeta{ display:inline-flex; align-items:center; }
-.pp-bchip{ font-weight:600; }
-.pp-bhotcard{ position:relative; overflow:hidden; }
-.pp-bhotcard::after{ content:''; position:absolute; inset:0; background:linear-gradient(155deg,rgba(255,255,255,.10),transparent 60%); pointer-events:none; }
-`;
+ s.rel = 'stylesheet';
+  const own = [...document.getElementsByTagName('script')].map(x => x.src).find(u => /(pocket|MAM)[^?]*\/index\.js/i.test(u))
+    || [...document.getElementsByTagName('script')].reverse().map(x => x.src).find(u => /third-party\/.*\/index\.js/.test(u));
+  if (!own) console.error('[pocket-phone] หา injected.css ไม่เจอ');
+  else s.href = own.replace(/index\.js(\?.*)?$/, 'injected.css');
  document.head.appendChild(s);
 }
 
@@ -9860,8 +5649,8 @@ function ppAppGridHTML() {
   else if (cust && PP_GLYPH_PATHS[cust]) face = ppGlyphSVG(cust, 28);
   else if (cust) face = `<span class="pp-icon-glyph">${esc(cust)}</span>`;
   else face = a.icon;
-  return `<button class="pp-app" data-nav="${a.nav}" data-appnav="${a.nav}">
- <span class="pp-icon${cov ? ' has-cover' : ''}" style="color:${a.glow}${cov ? `;background-image:url('${esc(cov)}')` : ''}">${face}<span class="pp-icon-badge" data-badge="${a.nav}"></span></span>
+  return `<button class="pp-app" data-nav="${esc(a.nav)}" data-appnav="${esc(a.nav)}">
+ <span class="pp-icon${cov ? ' has-cover' : ''}" style="color:${esc(a.glow)}${cov ? `;background-image:url('${esc(cov)}')` : ''}">${face}<span class="pp-icon-badge" data-badge="${esc(a.nav)}"></span></span>
  <span class="pp-label">${esc(ppLkLabel(a))}</span>
  </button>`;
  }).join('');
@@ -9896,7 +5685,7 @@ function ppRenderDock() {
   const b = document.createElement('button');
   b.className = 'pp-app pp-dockapp';
   b.dataset.nav = nav;
-  b.innerHTML = `<span class="pp-icon${cov ? ' has-cover' : ''}" style="color:${a.glow}${cov ? `;background-image:url('${esc(cov)}')` : ''}">${face}<span class="pp-icon-badge" data-badge="${nav}"></span></span>`;
+  b.innerHTML = `<span class="pp-icon${cov ? ' has-cover' : ''}" style="color:${esc(a.glow)}${cov ? `;background-image:url('${esc(cov)}')` : ''}">${face}<span class="pp-icon-badge" data-badge="${nav}"></span></span>`;
   dock.appendChild(b);
  });
 }
@@ -10142,7 +5931,7 @@ function ppOpenSpotlight() {
   if (!apps.length && !contacts.length) { results.innerHTML = `<div class="pp-nc-empty">ไม่พบผลลัพธ์</div>`; return; }
   results.innerHTML = `
   ${apps.length ? `<div class="pp-sec-label">แอพ</div><div class="pp-card">${apps.map(a => `<div class="pp-cell tap" data-spotapp="${esc(a.nav)}">
-   <span class="pp-cell-lb"><span class="pp-spot-appic" style="color:${a.glow}">${a.icon}</span>${esc(a.label)}</span><span class="pp-cell-val">${ICON.chevron}</span></div>`).join('')}</div>` : ''}
+   <span class="pp-cell-lb"><span class="pp-spot-appic" style="color:${esc(a.glow)}">${a.icon}</span>${esc(a.label)}</span><span class="pp-cell-val">${ICON.chevron}</span></div>`).join('')}</div>` : ''}
   ${contacts.length ? `<div class="pp-sec-label">คนที่คุยด้วย</div><div class="pp-card">${contacts.map(c => `<div class="pp-cell tap" data-spotcontact="${esc(c.id)}">
    <span class="pp-cell-lb">${contactAvatarHTML(c, 30)}${esc(dname(c))}</span><span class="pp-cell-val">${ICON.chevron}</span></div>`).join('')}</div>` : ''}`;
  };
@@ -10188,7 +5977,7 @@ function ppRenderApps() {
  ppBindAppDrag();
  ppBindElemDrag();
  ppFreeBar();
- try { updateBadges(); } catch {}
+ try { updateHomeWidgets(); } catch (e) { ppSoft(e, 'ppRenderApps:updateHomeWidgets'); } // เติมตัวเลขแจ้งเตือนบนไอคอนที่เพิ่งวาดใหม่
 }
 function buildPhone() {
  const grid = ppAppGridHTML();
@@ -10970,7 +6759,7 @@ function userAvatarAuto() {
  const pa = c.powerUserSettings?.persona_description_avatar;
  if (pa) return `/User Avatars/${pa}`;
  }
- } catch {}
+ } catch (e) { ppSoft(e, 'userAvatarAuto:if'); }
  return '';
 }
 async function refreshUserAvatar() {
@@ -11013,10 +6802,10 @@ function startClock() {
  document.querySelectorAll('.pp-clock').forEach(e => e.textContent = t);
  const dl = document.getElementById('pp-home-date'); if (dl) dl.textContent = ppDateLabel();
  // ★ 2.20.0 ส่งแผนที่ถึงเวลาแล้ว เช็คทุกนาทีตอนเปิดมือถืออยู่
- try { if ((!tick._n || Date.now() - tick._n > 55000) && !ppPxOffline()) { tick._n = Date.now(); ppFlushBack(); ppFlushPlans(); } } catch {} // ★ [2.50.0] ออฟไลน์ = รอก่อน
+ try { if ((!tick._n || Date.now() - tick._n > 55000) && !ppPxOffline()) { tick._n = Date.now(); ppFlushBack(); ppFlushPlans(); } } catch (e) { ppSoft(e, 'tick:if'); } // ★ [2.50.0] ออฟไลน์ = รอก่อน
  };
  tick();
- ppClockTimer = setInterval(tick, 10000);
+ ppClockTimer = setInterval(() => { if (!document.hidden) tick(); }, 10000);
 }
 function applyTheme() {
  const frame = document.getElementById('pp-frame');
@@ -11078,7 +6867,7 @@ function updateHomeWidgets() {
  setBadge('feed', unreadNotifCount() + unseenMentions() + newsPosts().filter(p => !(cfg.newsSeen || {})[p.id]).length);
  // [2.39.0] เปลี่ยนจากเลขจำนวนรุ่นเป็นจุดแดงเฉย ๆ กันตัวเลขดูรกตา
  setBadge('helper', ppUnreadVersions().length, true);
- try { ppPxHomeUpdate(setBadge); } catch {} // ★ [2.50.0] อีเมล ปฏิทิน ส่งของ + วิดเจ็ตวันนี้
+ try { ppPxHomeUpdate(setBadge); } catch (e) { ppSoft(e, 'updateHomeWidgets:ppPxHomeUpdate'); } // ★ [2.50.0] อีเมล ปฏิทิน ส่งของ + วิดเจ็ตวันนี้
  // ★ 1.4.0 เอาแอปข่าวออกจากหน้าโฮมแล้ว — ข่าวรวมอยู่ในเลขของฟีด
 }
 
@@ -11086,23 +6875,23 @@ function updateHomeWidgets() {
 // nav
 // ══════════════════════════════════════════════════════════
 function ppOpen() {
- setTimeout(() => { try { ppGuideFirstRun(); } catch {} try { ppAwaySummary(); } catch {} }, 600);
+ setTimeout(() => { try { ppGuideFirstRun(); } catch (e) { ppSoft(e, 'ppOpen:ppGuideFirstRun'); } try { ppAwaySummary(); } catch (e) { ppSoft(e, 'ppOpen:ppAwaySummary'); } }, 600);
  const dlg = document.getElementById('pp-dialog');
  if (!dlg) return;
- if (getCfg().extOff) { try { toastr.info('Pocket Phone ปิดอยู่ · เปิดได้ที่แผงควบคุม'); } catch {} return; }
- applyTheme(); applyIsland(); applyWallpaper(); ppApplyDeco(); ppApplyStatusBar(); ppApplyCtrl(); startClock();
+ if (getCfg().extOff) { try { toastr.info('Pocket Phone ปิดอยู่ · เปิดได้ที่แผงควบคุม'); } catch (e) { ppSoft(e, 'ppOpen:info'); } return; }
+ applyTheme(); applyIsland(); applyWallpaper(); ppApplyHidden(); ppApplyDeco(); ppApplyStatusBar(); ppApplyCtrl(); startClock();
  ppApplyIglass(); ppLgWatch();
- try { ppPxTick(); ppPxApplyStatus(); } catch {} // ★ [2.50.0] เดินแบตก่อนโชว์หน้าจอ
- try { ppShowLock(); } catch {}
+ try { ppPxTick(); ppPxApplyStatus(); } catch (e) { ppSoft(e, 'ppOpen:ppPxTick'); } // ★ [2.50.0] เดินแบตก่อนโชว์หน้าจอ
+ try { ppShowLock(); } catch (e) { ppSoft(e, 'ppOpen:ppShowLock'); }
  try {
   const sb = document.getElementById('pp-statusbar');
   if (sb) sb.style.display = getCfg().hideStatusBar ? 'none' : '';
   const fr = document.getElementById('pp-frame');
   if (fr) fr.classList.toggle('no-statusbar', !!getCfg().hideStatusBar);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppOpen:getElementById'); }
  try { ppFixGroupSenders(); ppFlushBack(); ppFlushPlans(); } catch (e) { console.error('[pocket-phone] plans', e); }
  // ★ 2.35.0 เปิดมือถือแล้วแปลว่าออกจากโหมดแอพแล้ว เก็บปุ่มกลับบ้านทิ้ง
- try { if (getCfg().stAppMode) { getCfg().stAppMode = false; saveCfg(); } ppStHomeBtn(false); } catch {}
+ try { if (getCfg().stAppMode) { getCfg().stAppMode = false; saveCfg(); } ppStHomeBtn(false); } catch (e) { ppSoft(e, 'ppOpen:if'); }
  refreshUserAvatar().then(() => { if (ppCurrentScreen === 'home') updateHomeWidgets(); });
  pruneStories(); updateHomeWidgets(); ppUpdateLogBadge();
  ppClearRoute(); // ★ 1.7.1 เปิดมือถือใหม่ = ล้างเส้นทางเก่า
@@ -11114,14 +6903,6 @@ function ppOpen() {
  * ★ 2.36.0 เว็บบอร์ด — กระทู้ถามตอบแบบไทย
  * ออกแบบเอง ไม่อิงชื่อหรือโลโก้ของเว็บจริงที่ไหน
  * ══════════════════════════════════════════════════════════ */
-const PP_BOARD_ROOMS = [
- { id: 'all', name: 'ทั้งหมด', icon: '' },
- { id: 'ask', name: 'ถามตอบ', sub: 'สงสัยอะไรถามได้' },
- { id: 'vent', name: 'ระบายใจ', sub: 'ที่ปล่อยของหนัก ๆ' },
- { id: 'talk', name: 'ซุบซิบ', sub: 'เรื่องเล่าและข่าวลือ' },
- { id: 'review', name: 'รีวิว', sub: 'ของกิน ของใช้ ที่เที่ยว' },
- { id: 'love', name: 'ความรัก', sub: 'ปรึกษาเรื่องหัวใจ' },
-];
 function ppBoard() {
  const cfg = getCfg();
  if (!Array.isArray(cfg.boardThreads)) cfg.boardThreads = [];
@@ -11217,11 +6998,11 @@ function ppOpenControl() {
   </div>
   <div class="pp-cc-slider">
    <span class="lb">${ICON.sun || ICON.eye} ความสว่าง</span>
-   <input type="range" min="30" max="100" value="${c.bright}" id="pp-cc-bright">
+   <input type="range" min="30" max="100" value="${esc(c.bright)}" id="pp-cc-bright">
   </div>
   <div class="pp-cc-slider">
    <span class="lb">${ICON.volume || ICON.music} เสียง</span>
-   <input type="range" min="0" max="100" value="${c.vol}" id="pp-cc-vol">
+   <input type="range" min="0" max="100" value="${esc(c.vol)}" id="pp-cc-vol">
   </div>
   <button class="pp-cc-done">เสร็จแล้ว</button>
  </div>`;
@@ -11262,7 +7043,7 @@ function ppApplyCtrl() {
  f.classList.toggle('pp-air', !!c.air);
  f.classList.toggle('pp-nowifi', !c.wifi || !!c.air);
  f.classList.toggle('pp-dnd', !!c.dnd);
- try { const el = ppAudio(); if (el) el.volume = Math.max(0, Math.min(1, (c.vol || 60) / 100)); } catch {}
+ try { const el = ppAudio(); if (el) el.volume = Math.max(0, Math.min(1, (c.vol || 60) / 100)); } catch (e) { ppSoft(e, 'ppApplyCtrl:ppAudio'); }
 }
 
 /** ══ ★ 2.36.0 หน้าล็อก ══ */
@@ -11353,9 +7134,9 @@ function ppApplyIglass() {
  f.classList.add('lg-' + (g.material === 'clear' || g.material === 'frosted' ? g.material : 'tinted'));
  f.classList.toggle('pp-lowpower', !!g.lowpower);
  f.style.setProperty('--lg-edge-a', String(Math.max(0, Math.min(100, g.edge != null ? g.edge : 70)) / 100));
- try { if (document.getElementById('pp-home')) ppRenderHomeDots(); } catch {}
+ try { if (document.getElementById('pp-home')) ppRenderHomeDots(); } catch (e) { ppSoft(e, 'ppApplyIglass:if'); }
  requestAnimationFrame(ppLgSyncPills);
- try { ppEraApply(); } catch {} // ★ [2.51.0] ยุคของเครื่องต้องทาทับเป็นอันสุดท้าย
+ try { ppEraApply(); } catch (e) { ppSoft(e, 'ppApplyIglass:ppEraApply'); } // ★ [2.51.0] ยุคของเครื่องต้องทาทับเป็นอันสุดท้าย
 }
 /** วัดตำแหน่งปุ่มที่เลือก (.on) ในแท็บ/สวิตช์แบ่งหมวดทุกตัว แล้วส่งเป็น CSS var
  * ให้หยดกระจกไหลตามได้โดยไม่ต้องแก้ทุกฟังก์ชัน render ที่สร้างแท็บ */
@@ -11386,10 +7167,10 @@ function ppEnterStApp() {
  saveCfg();
  try {
   const d = document.getElementById('pp-dialog');
-  if (d && d.open) { try { d.close(); } catch {} d.removeAttribute('open'); }
- } catch {}
+  if (d && d.open) { try { d.close(); } catch (e) { ppSoft(e, 'ppEnterStApp:close'); } d.removeAttribute('open'); }
+ } catch (e) { ppSoft(e, 'ppEnterStApp:getElementById'); }
  ppStHomeBtn(true);
- try { toastr.info('กดปุ่มวงกลมมุมล่างขวาเพื่อกลับมือถือ'); } catch {}
+ try { toastr.info('กดปุ่มวงกลมมุมล่างขวาเพื่อกลับมือถือ'); } catch (e) { ppSoft(e, 'ppEnterStApp:info'); }
 }
 function ppExitStApp() {
  const cfg = getCfg();
@@ -11418,7 +7199,7 @@ function ppStHomeBtn(show) {
   sx = e.clientX; sy = e.clientY;
   const p2 = getCfg().stHomePos || { x: 0, y: 0 };
   ox = p2.x; oy = p2.y;
-  try { b.setPointerCapture(pid); } catch {}
+  try { b.setPointerCapture(pid); } catch (e) { ppSoft(e, 'ppStHomeBtn:setPointerCapture'); }
  });
  b.addEventListener('pointermove', e => {
   if (e.pointerId !== pid) return;
@@ -11432,7 +7213,7 @@ function ppStHomeBtn(show) {
  });
  b.addEventListener('pointerup', e => {
   if (e.pointerId !== pid) return;
-  try { b.releasePointerCapture(pid); } catch {}
+  try { b.releasePointerCapture(pid); } catch (e) { ppSoft(e, 'ppStHomeBtn:releasePointerCapture'); }
   pid = null;
   if (moved) saveCfg(); else ppExitStApp();
  });
@@ -11440,11 +7221,64 @@ function ppStHomeBtn(show) {
  document.body.appendChild(b);
 }
 
+/* ส่งออกแชทเป็นข้อความอ่านได้ */
+function ppChatText(threads) {
+  const out = [];
+  for (const [key, list] of Object.entries(threads || {})) {
+    if (!Array.isArray(list) || !list.length) continue;
+    const id = key.split('::')[0];
+    const group = (getCfg().groups || []).find(g => g.id === id);
+    const title = group ? group.name : cname(id);
+    out.push(`===== ${title} =====`);
+    for (const m of list) {
+      const time = m.ts ? new Date(m.ts).toLocaleString('th-TH') : '';
+      const plain = (!m.type || m.type === 'text') && !m.unsent && m.from !== 'sys';
+      const body = plain ? (m.text || '') : msgPreview(m);
+      const who = m.from === 'me' ? 'ฉัน' : m.from === 'sys' ? '—' : (m.senderName || title);
+      out.push(`${time ? `[${time}] ` : ''}${who}: ${!plain && m.senderName ? body.replace(m.senderName + ': ', '') : body}`);
+    }
+    out.push('');
+  }
+  return out.join('\n');
+}
+function ppExportChats() {
+  const text = ppChatText(getCfg().threads);
+  if (!text) return ppToast('ยังไม่มีแชทให้ส่งออก');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/plain;charset=utf-8' }));
+  a.download = 'pocket-phone-chats.txt';
+  (document.getElementById('pp-dialog') || document.body).append(a);
+  a.click(); a.remove();
+}
+/* ซ่อนแอป แยกตามการ์ด (ซ่อนปุ่มตั้งค่าไม่ได้ กันกลับเข้ามาไม่ได้) */
+function ppHiddenList() {
+  const cfg = getCfg();
+  cfg.hiddenApps = cfg.hiddenApps || {};
+  const card = String(currentCharacterId() ?? 'none');
+  return (cfg.hiddenApps[card] = cfg.hiddenApps[card] || []);
+}
+function ppApplyHidden() {
+  let st = document.getElementById('pp-hidden-css');
+  if (!st) { st = document.createElement('style'); st.id = 'pp-hidden-css'; document.head.appendChild(st); }
+  st.textContent = ppHiddenList().map(n => `#pp-frame .pp-app[data-nav="${n}"]{display:none !important;}`).join('');
+}
+function ppHideAppsSheet() {
+  const list = ppHiddenList();
+  ppSheet('ซ่อนแอปสำหรับการ์ดนี้', APPS.filter(a => a.nav !== 'settings').map(a => ({
+    label: (list.includes(a.nav) ? '✓ ซ่อนอยู่ · ' : '') + a.label,
+    onClick: () => {
+      const i = list.indexOf(a.nav);
+      if (i < 0) list.push(a.nav); else list.splice(i, 1);
+      saveCfg(); ppApplyHidden(); ppHideAppsSheet();
+    },
+  })));
+}
+
 function ppClose() {
  const dlg = document.getElementById('pp-dialog');
  if (!dlg) return;
  ppAudioStop(true); // ★ 2.14.1 ปิดมือถือแล้วเพลงเล่นต่อ เสียงอื่นหยุด
- try { document.activeElement?.blur(); } catch {}
+ try { document.activeElement?.blur(); } catch (e) { ppSoft(e, 'ppClose:blur'); }
  if (dlg.open && typeof dlg.close === 'function') dlg.close();
  else dlg.removeAttribute('open');
  islandRefresh();
@@ -11464,11 +7298,11 @@ function ppAppOpenAnim(screen) {
   el.classList.add(from === 'home' ? ppLkOpenClass(el) : 'pp-anim-back'); // ★ [2.57.0] ซูมจากไอคอน
   const _fr = document.getElementById('pp-frame'); if (_fr) { _fr.classList.add('pp-moving'); setTimeout(() => _fr.classList.remove('pp-moving'), 470); }
   setTimeout(() => el.classList.remove('pp-anim-in', 'pp-anim-back', 'pp-anim-zoom'), 460);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppAppOpenAnim:if'); }
 }
 
 function ppRenderScreen(screen, resetTransient) {
- try { ppAppOpenAnim(screen); } catch {}
+ try { ppAppOpenAnim(screen); } catch (e) { ppSoft(e, 'ppRenderScreen:ppAppOpenAnim'); }
  if (screen === 'home') updateHomeWidgets();
  if (PP_PX_RENDER[screen]) ppPxRenderScreen(screen); // ★ [2.50.0] แอพชีวิตจริง
  if (screen === 'messages') { renderNotesRow(); renderContactList(); }
@@ -11481,7 +7315,7 @@ function ppRenderScreen(screen, resetTransient) {
  if (screen === 'groupsettings') renderGroupSettings();
  if (screen === 'settings') { if (resetTransient) getCfg().settingsPage = null; renderPhoneSettings(); }
  if (screen === 'setpage') { renderSetPage(); setTimeout(ppBindDecoDrag, 30); }
- try { ppApplyLargeTitles(); } catch {}   // ★ 2.26.0
+ try { ppApplyLargeTitles(); } catch (e) { ppSoft(e, 'ppRenderScreen:ppApplyLargeTitles'); }   // ★ 2.26.0
  if (screen === 'promptedit') renderPromptEdit();
  if (screen === 'kwpage') renderKwPage();
  if (screen === 'npckw') renderNpcKwPage();
@@ -11533,9 +7367,6 @@ function ppRefreshAllViews() {
 //   2 ห้าม log ตอน log — ถ้าตัวเก็บพังเอง มันจะวนเรียกตัวเองจนเบราว์เซอร์ค้าง
 //   3 error ที่วนซ้ำให้นับ ไม่ใช่เก็บใหม่ทุกครั้ง ไม่งั้นเต็มกล่องใน 10 วินาที
 // ══════════════════════════════════════════════════════════
-const PP_ERR_KEY = 'pp_errlog';
-const PP_ERR_MAX = 40;
-const PP_CRUMB_MAX = 30;
 let ppErrList = [];
 let ppCrumbs = [];
 let ppErrBusy = false;      // ธงกันเข้าซ้ำ
@@ -11547,7 +7378,7 @@ function ppErrLoad() {
   const o = JSON.parse(localStorage.getItem(PP_ERR_KEY) || '{}');
   if (Array.isArray(o.errs)) ppErrList = o.errs.slice(-PP_ERR_MAX);
   if (Array.isArray(o.crumbs)) ppCrumbs = o.crumbs.slice(-PP_CRUMB_MAX);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppErrLoad:parse'); }
 }
 function ppErrSave() {
  // หน่วงไว้ เพราะ error ชุดหนึ่งอาจยิงติดกันสิบอันในวินาทีเดียว
@@ -11557,7 +7388,7 @@ function ppErrSave() {
    localStorage.setItem(PP_ERR_KEY, JSON.stringify({
     errs: ppErrList.slice(-PP_ERR_MAX), crumbs: ppCrumbs.slice(-PP_CRUMB_MAX),
    }));
-  } catch {} // เต็มก็ช่าง ห้ามพังเพราะเก็บ log ไม่ได้
+  } catch (e) { ppSoft(e, 'ppErrSave:setItem'); } // เต็มก็ช่าง ห้ามพังเพราะเก็บ log ไม่ได้
  }, 400);
 }
 /** บันทึกว่าผู้ใช้ทำอะไร — ใช้ไล่ย้อนว่ากดอะไรมาก่อนพัง */
@@ -11571,7 +7402,7 @@ function ppCrumb(text) {
   else ppCrumbs.push({ t, ts: Date.now(), n: 1 });
   if (ppCrumbs.length > PP_CRUMB_MAX) ppCrumbs = ppCrumbs.slice(-PP_CRUMB_MAX);
   ppErrSave();
- } catch {}
+ } catch (e) { ppSoft(e, 'ppCrumb:String'); }
 }
 /** บันทึก error หนึ่งอัน — ซ้ำกับอันเดิมให้นับเพิ่มแทนการเก็บใหม่ */
 function ppLogErr(kind, msg, extra) {
@@ -11597,7 +7428,7 @@ function ppLogErr(kind, msg, extra) {
    if (ppErrList.length > PP_ERR_MAX) ppErrList = ppErrList.slice(-PP_ERR_MAX);
   }
   ppErrSave();
- } catch {} finally { ppErrBusy = false; }
+ } catch (e) { ppSoft(e, 'ppLogErr:String'); } finally { ppErrBusy = false; }
 }
 /** แปะตัวดักทั้งหมด — เรียกครั้งเดียวตอนโหลด */
 function ppErrInstall() {
@@ -11611,7 +7442,7 @@ function ppErrInstall() {
     file: ev.filename, line: ev.lineno, col: ev.colno,
     stack: ev.error && ev.error.stack,
    });
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppErrInstall:if'); }
   // ไม่คืน false ไม่ preventDefault — ปล่อยให้ ST เห็นตามปกติ
  });
  // promise ที่พังแล้วไม่มีใคร catch
@@ -11619,7 +7450,7 @@ function ppErrInstall() {
   try {
    const r = ev && ev.reason;
    ppLogErr('promise', (r && (r.message || r)) || 'unhandled rejection', { stack: r && r.stack });
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppErrInstall:ppLogErr'); }
  });
  // ห่อ console — ต้องเรียกตัวเดิมต่อเสมอ
  ['error', 'warn'].forEach(lv => {
@@ -11634,7 +7465,7 @@ function ppErrInstall() {
     }).join(' ');
     const errArg = args.find(a => a instanceof Error);
     ppLogErr(lv === 'error' ? 'console.error' : 'console.warn', txt, { stack: errArg && errArg.stack });
-   } catch {}
+   } catch (e) { ppSoft(e, 'wrapped:map'); }
    return orig.apply(console, args);
   };
   wrapped.__ppWrapped = true;
@@ -11650,12 +7481,12 @@ function ppErrReport(hideText) {
  const L = [];
  L.push('===== POCKET PHONE ERROR REPORT =====');
  L.push(`เวอร์ชัน ${PP_VERSION} · ${new Date().toLocaleString()}`);
- try { L.push(`หน้าจอตอนนี้ ${ppCurrentScreen} · โหลด ${window.PP_LOADED || '?'}`); } catch {}
+ try { L.push(`หน้าจอตอนนี้ ${ppCurrentScreen} · โหลด ${window.PP_LOADED || '?'}`); } catch (e) { ppSoft(e, 'ppErrReport:push'); }
  try {
   const cfg = getCfg();
   L.push(`คอนแทกต์ ${(cfg.contacts || []).length} · โพสต์ ${(cfg.feedPosts || []).length} · บัญชี ${(cfg.accounts || []).length}`);
  } catch (e) { L.push('อ่านการตั้งค่าไม่ได้: ' + e.message); }
- try { L.push(`หน้าจอเครื่อง ${window.innerWidth}x${window.innerHeight} · ${navigator.userAgent.slice(0, 110)}`); } catch {}
+ try { L.push(`หน้าจอเครื่อง ${window.innerWidth}x${window.innerHeight} · ${navigator.userAgent.slice(0, 110)}`); } catch (e) { ppSoft(e, 'ppErrReport:push'); }
  L.push('');
  L.push(`--- ทำอะไรมาก่อน (${ppCrumbs.length}) ---`);
  if (!ppCrumbs.length) L.push('(ไม่มี)');
@@ -11669,6 +7500,9 @@ function ppErrReport(hideText) {
   if (e.file) L.push(`    ที่ ${e.file}:${e.line}:${e.col}`);
   if (e.stack) e.stack.split('\n').forEach(s => L.push('    ' + scrub(s.trim()).slice(0, 150)));
  });
+ L.push('');
+ L.push('--- ข้อผิดพลาดที่ถูกข้าม (ส่วนใหญ่ไม่กระทบการใช้งาน) ---');
+ L.push(scrub(ppSoftReport()) || '(ไม่มี)');
  L.push('');
  L.push('--- คำตอบดิบล่าสุดจากโมเดล ---');
  try {
@@ -11703,7 +7537,7 @@ function ppCopyText(txt, okMsg) {
    const ok = document.execCommand && document.execCommand('copy');
    ta.remove();
    if (ok) { ppToast(okMsg || 'คัดลอกแล้ว'); return; }
-  } catch {}
+  } catch (e) { ppSoft(e, 'fallback:createElement'); }
   // สุดทางแล้ว โชว์ให้ลากเลือกเอง
   ppAlert('คัดลอกอัตโนมัติไม่ได้', `เบราว์เซอร์นี้ไม่ให้คัดลอกเอง กดค้างที่ข้อความแล้วเลือกทั้งหมด<br><br><textarea readonly style="width:100%;height:220px;font-size:11px;font-family:monospace">${esc(txt)}</textarea>`);
  };
@@ -11712,7 +7546,7 @@ function ppCopyText(txt, okMsg) {
    navigator.clipboard.writeText(txt).then(() => ppToast(okMsg || 'คัดลอกแล้ว')).catch(fallback);
    return;
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppCopyText:if'); }
  fallback();
 }
 window.PP_ERR = () => { console.log(ppErrReport(false)); return { errs: ppErrList.length, crumbs: ppCrumbs.length }; };
@@ -11791,7 +7625,7 @@ function ppPrompt(title, initial, onOk, opts) {
  const ov = ppOverlay('center', `<div class="pp-dlg">
  <div class="pp-dlg-title">${esc(title)}</div>
  ${o.hint ? `<div class="pp-hint" style="margin:0 0 8px">${esc(o.hint)}</div>` : ''}
- <textarea class="pp-input-line pp-p-in" rows="${o.rows || 3}" placeholder="${esc(o.placeholder || '')}">${esc(initial || '')}</textarea>
+ <textarea class="pp-input-line pp-p-in" rows="${esc(o.rows || 3)}" placeholder="${esc(o.placeholder || '')}">${esc(initial || '')}</textarea>
  <div class="pp-dlg-row">
  <button class="pp-btn pp-no">ยกเลิก</button>
  <button class="pp-btn primary pp-yes">${esc(o.okLabel || 'บันทึก')}</button>
@@ -11957,7 +7791,7 @@ function islandStatus(text) { clearTimeout(ppIslandTimer); ppIslandState = { cid
 function islandNotify(c, text) {
  if (c && c.id && isMuted(c.id)) return;
  // ★ [2.50.0] โหมดโฟกัส: เก็บเงียบไว้ ไม่เด้ง · เครื่องดับ: ไม่มีอะไรเด้งเลย
- try { if (ppPxDead()) return; if (ppPxSilenced(c)) { ppPxNoteSilenced(c, text); return; } if (c && c.id && ppChIsLocked(c.id)) text = 'ข้อความใหม่ในแชทลับ'; } catch {}
+ try { if (ppPxDead()) return; if (ppPxSilenced(c)) { ppPxNoteSilenced(c, text); return; } if (c && c.id && ppChIsLocked(c.id)) text = 'ข้อความใหม่ในแชทลับ'; } catch (e) { ppSoft(e, 'islandNotify:if'); }
  clearTimeout(ppIslandTimer);
  ppIslandState = { cid: c ? c.id : '', name: c ? (c.name || dname(c)) : 'Pocket Phone', avatar: c ? c.avatar : '', kind: 'msg', text, notify: true };
  islandRefresh();
@@ -12040,7 +7874,7 @@ function ppOpenBotNote(cid) {
 // ══════════════════════════════════════════════════════════
 function pushThreadMsg(id, msg) {
  const full = Object.assign({ ts: Date.now(), mid: newMid() }, msg);
- try { if (full.from === 'me' && ppPxOffline()) full.queued = true; } catch {} // ★ [2.50.0] รอส่ง
+ try { if (full.from === 'me' && ppPxOffline()) full.queued = true; } catch (e) { ppSoft(e, 'pushThreadMsg:if'); } // ★ [2.50.0] รอส่ง
  getThread(id).push(full);
  ppStreakBump(id, full); // [2.39.0]
  ppChNoteSticker(id, full); // ★ [2.53.0] สติกเกอร์โปรดของตัวละคร
@@ -12284,9 +8118,9 @@ function ppAddContact(id) {
   const hasLock = !!(payload.lock && payload.lock.hash);
   ppRefreshAllViews();
   renderAddContacts();
-  ppAlert(`${esc(c.name)} มีโปรไฟล์ติดมาด้วย`,
+  ppAlert(`${c.name} มีโปรไฟล์ติดมาด้วย`,
    `การ์ดขนาด ${esc(ppBytesLabel(ppCardBytes(payload)))}<br><br>
-    โพสต์ <b>${rep.posts}</b> · สตอรี่ในไฮไลท์ <b>${rep.stories}</b> · NPC <b>${rep.npcs}</b> · แอคผี <b>${rep.ghosts}</b><br><br>
+    โพสต์ <b>${esc(rep.posts)}</b> · สตอรี่ในไฮไลท์ <b>${esc(rep.stories)}</b> · NPC <b>${esc(rep.npcs)}</b> · แอคผี <b>${esc(rep.ghosts)}</b><br><br>
     ${rep.total
       ? 'เปิดฟีดแล้วแตะรูปเขาในหัวโพสต์ หรือเข้าจากเมนูในแชท เพื่อเลื่อนดูย้อนหลังได้เลย'
       : '<span style="color:#ff9f0a">ไม่มีรายการเข้าเลย — เข้าเมนูในแชทแล้วกดนำเข้าจากการ์ดอีกครั้ง</span>'}
@@ -12536,7 +8370,7 @@ function ppOpenRouteMover(cid) {
      ppLog('chat', `ย้ายแชทกับ ${dname(c)} จากรูท "${fromLabel}" ไป "${toLabel}" รวม ${r.moved} ข้อความ`);
      ppRefreshAllViews();
      if (ppCurrentScreen === 'chat') renderThread();
-     ppAlert('ย้ายแล้ว', `ย้าย ${r.moved} ข้อความเรียบร้อย<br><br>ถ้าย้ายไปรูทอื่น ให้สลับแชทใน SillyTavern ไปรูทนั้นเพื่อดู`);
+     ppAlert('ย้ายแล้ว', `ย้าย ${esc(r.moved)} ข้อความเรียบร้อย<br><br>ถ้าย้ายไปรูทอื่น ให้สลับแชทใน SillyTavern ไปรูทนั้นเพื่อดู`);
     }, 'ย้ายเลย');
    }, 'ย้าย');
  };
@@ -12772,7 +8606,7 @@ function ppGxMarkNewBubbles(tid) {
    }
    if (sig != null) ppGxReactSig.set(mid, sig); else ppGxReactSig.delete(mid);
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppGxMarkNewBubbles:getElementById'); }
 }
 
 /** [2.39.0] ไฟจัง — นับวันติดต่อกันที่มีการคุยในห้องนี้ ไม่รวมข้อความระบบ ไม่ต้องเปิดแอพทุกวันจริง
@@ -12799,7 +8633,7 @@ function ppStreakBump(tid, msg) {
   const gapDays = Math.round((today0 - last) / 86400000);
   if (gapDays === 1) { s.days += 1; s.lastDate = todayStr; }
   else { s.days = 1; s.lastDate = todayStr; } // ขาดช่วงเกินหนึ่งวัน ไฟรีเซ็ต
- } catch {}
+ } catch (e) { ppSoft(e, 'ppStreakBump:if'); }
 }
 function ppStreakOf(tid) {
  try {
@@ -12877,7 +8711,7 @@ function renderThread(keepScroll) {
   const showFlame = !isGroup && streak >= 1 && getCfg().streakFlameOn !== false;
   const tier = ppStreakTier(streak);
   nameEl.innerHTML = esc(threadName(tid)) + (showFlame
-   ? `<span class="pp-streak-flame ${tier.cls}" title="คุยติดต่อกัน ${streak} วัน${tier.label ? ' · ' + tier.label : ''}">${ICON.streakFlame}<b>${streak}</b></span>` : '');
+   ? `<span class="pp-streak-flame ${esc(tier.cls)}" title="คุยติดต่อกัน ${streak} วัน${tier.label ? ' · ' + esc(tier.label) : ''}">${ICON.streakFlame}<b>${streak}</b></span>` : '');
  }
  const avSlot = document.getElementById('pp-chat-hdr-av');
  if (avSlot) avSlot.innerHTML = threadAvatarHTML(tid, 34);
@@ -12896,7 +8730,7 @@ function renderThread(keepScroll) {
    } else {
     txt = ppPxPresence(tid) || 'ว่างอยู่'; // ★ [2.50.0] ออนไลน์ล่าสุด
    }
-  } catch {}
+  } catch (e) { ppSoft(e, 'renderThread:if'); }
   stEl.textContent = txt;
   stEl.classList.toggle('busy', !isGroup && ppIsAway(tid));
  }
@@ -12964,7 +8798,7 @@ function renderThread(keepScroll) {
  restoreDraft(tid);
  if (ppGeneratingId === tid) showTyping();
  if (!ppChatFilter && !keepScroll) msgs.scrollTop = msgs.scrollHeight;   // ★ 2.33.0
- try { ppBindJumpLatest(); } catch {}
+ try { ppBindJumpLatest(); } catch (e) { ppSoft(e, 'renderThread:ppBindJumpLatest'); }
 }
 function hydrateThreadImages() {
  const tid = ppActiveGroup ? ppActiveGroup.id : (ppActiveContact ? ppActiveContact.id : null);
@@ -13330,7 +9164,7 @@ function showSelectBar() {
  const bar = document.createElement('div');
  bar.id = 'pp-selbar';
  bar.className = 'pp-inputbar';
- bar.innerHTML = `<span style="flex:1;font-size:14px;color:var(--pp-txt2);padding-left:6px">เลือก ${ppSelected.size} ข้อความ</span>
+ bar.innerHTML = `<span style="flex:1;font-size:14px;color:var(--pp-txt2);padding-left:6px">เลือก ${esc(ppSelected.size)} ข้อความ</span>
  <button class="pp-btn" id="pp-sel-cancel">ยกเลิก</button>
  <button class="pp-btn" id="pp-sel-share">${ICON.share}ส่งต่อ</button>
  <button class="pp-btn danger" id="pp-sel-del">${ICON.trash}ลบ</button>`;
@@ -13727,7 +9561,7 @@ function ppReactPick(idx) {
   <button class="pp-sheet-cancel">ปิด</button>
  </div>`);
  ov.querySelector('.pp-sheet')?.addEventListener('click', ev => ev.stopPropagation());
- try { ppHydrateStickerImgs(ov); } catch {}   // ★ 2.30.0 เติมรูปสติกเกอร์ในแผง
+ try { ppHydrateStickerImgs(ov); } catch (e) { ppSoft(e, 'ppReactPick:ppHydrateStickerImgs'); }   // ★ 2.30.0 เติมรูปสติกเกอร์ในแผง
  const put = v => {
   m.react = v ? { who: 'user', v, ts: Date.now() } : null;
   if (!v) delete m.react;
@@ -13767,7 +9601,6 @@ function ppBotReact(cid, emoji) {
 /** ══ ★ 2.26.0 หัวเรื่องใหญ่แบบ iOS ══
  * จอ iOS ทุกหน้าเปิดมาด้วยหัวเรื่องตัวใหญ่ แล้วยุบลงไปอยู่บนแถบเมื่อเลื่อน
  * ทำเป็นตัวกลางตัวเดียว ใช้ได้ทุกหน้าจอที่มีแถบบนมาตรฐาน */
-const PP_NO_LARGETITLE = ['pp-scr-chat', 'pp-scr-call', 'pp-scr-feed', 'pp-home'];
 /** ★ 2.33.0 ปุ่มวาปไปข้อความล่าสุด โผล่เมื่อเลื่อนขึ้นไปไกล */
 function ppBindJumpLatest() {
  const box = document.getElementById('pp-msgs');
@@ -13914,8 +9747,8 @@ function ppFlushPlans() {
  });
  if (sent) {
   saveCfg();
-  try { renderContactList(); updateHomeWidgets(); } catch {}
-  if (ppCurrentScreen === 'chat') { try { renderThread(); } catch {} }
+  try { renderContactList(); updateHomeWidgets(); } catch (e) { ppSoft(e, 'ppFlushPlans:renderContactList'); }
+  if (ppCurrentScreen === 'chat') { try { renderThread(); } catch (e) { ppSoft(e, 'ppFlushPlans:renderThread'); } }
  }
  return sent;
 }
@@ -13993,8 +9826,8 @@ function ppFlushBack() {
  });
  if (sent) {
   saveCfg();
-  try { renderContactList(); updateHomeWidgets(); } catch {}
-  if (ppCurrentScreen === 'chat') { try { renderThread(); } catch {} }
+  try { renderContactList(); updateHomeWidgets(); } catch (e) { ppSoft(e, 'ppFlushBack:renderContactList'); }
+  if (ppCurrentScreen === 'chat') { try { renderThread(); } catch (e) { ppSoft(e, 'ppFlushBack:renderThread'); } }
  }
  return sent;
 }
@@ -14006,7 +9839,7 @@ async function ppStyleCountTokens() {
  const on = ppStylesOn();
  for (const st of list) {
   let el = null;
-  try { el = document.querySelector(`[data-styletok="${st.id}"]`); } catch {}
+  try { el = document.querySelector(`[data-styletok="${st.id}"]`); } catch (e) { ppSoft(e, 'ppStyleCountTokens:querySelector'); }
   if (!el) continue;
   try {
    const n = await ppCountTokens(st.text);
@@ -14105,7 +9938,7 @@ function ppMoveContactRoute(cid) {
  const c = findContact(cid);
  if (!c) return;
  let chars = [];
- try { chars = listStCharacters() || []; } catch {}
+ try { chars = listStCharacters() || []; } catch (e) { ppSoft(e, 'ppMoveContactRoute:listStCharacters'); }
  const cur = c.baseCharId || c.ownerCharId || '';
  const items = chars.slice(0, 40).map(ch => ({
   label: `${ppStCharLabel(ch, chars)}${(ch.id === cur) ? ' · อยู่ตรงนี้' : ''}`,
@@ -14195,7 +10028,7 @@ async function ppSummarizeAll(cid) {
   if (!raw) { ppToast('สรุปไม่สำเร็จ ลองใหม่อีกครั้ง'); return; }
   const txt = cleanReply(raw) || raw;
   let tok = 0;
-  try { tok = await ppCountTokens(txt); } catch {}
+  try { tok = await ppCountTokens(txt); } catch (e) { ppSoft(e, 'ppSummarizeAll:ppCountTokens'); }
   ppAlert(`สรุปแชทกับ ${dname(c)}`,
    `<div class="pp-hint" style="margin:0 0 8px">จาก ${lines.length} ข้อความ · สรุปได้ ${tok || Math.round(txt.length / 3.6)} โทเคน</div>
     <textarea readonly id="pp-sumbox" style="width:100%;height:220px;font-size:13px;line-height:1.6">${esc(txt)}</textarea>
@@ -14408,7 +10241,7 @@ function renderChatSettings() {
  <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
  <span>จำกัดความยาวสรุป</span>
  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ยิ่งน้อยยิ่งประหยัดตอนเอาไปใช้ต่อ แนะนำ 300</span></span>
- <input class="pp-num" type="number" min="80" step="20" value="${cfg.sumTokens || 300}" id="pp-set-sumtokens"></div>
+ <input class="pp-num" type="number" min="80" step="20" value="${esc(cfg.sumTokens || 300)}" id="pp-set-sumtokens"></div>
  </div>
 
  <div class="pp-sec-label">${ICON.star} ความจำของห้องนี้</div>
@@ -14422,12 +10255,12 @@ function renderChatSettings() {
  <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
  <span>ส่งเข้าบทกี่ข้อ</span>
  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ยิ่งมากยิ่งจำละเอียด แต่กินโทเคนเพิ่ม แนะนำ 6</span></span>
- <input class="pp-num" type="number" min="1" max="30" value="${cfg.memoInject || 6}" id="pp-set-memoinject"></div>
+ <input class="pp-num" type="number" min="1" max="30" value="${esc(cfg.memoInject || 6)}" id="pp-set-memoinject"></div>
  <div class="pp-cell">
  <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
  <span>อ่านย้อนหลังกี่ข้อความตอนสรุป</span>
  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ตอนกดให้ AI สรุป จะอ่านย้อนไปกี่ข้อความ แนะนำ 40</span></span>
- <input class="pp-num" type="number" min="5" value="${cfg.memoScan || 40}" id="pp-set-memoscan"${cfg.memoScanAll ? ' disabled style="opacity:.4"' : ''}></div>
+ <input class="pp-num" type="number" min="5" value="${esc(cfg.memoScan || 40)}" id="pp-set-memoscan"${cfg.memoScanAll ? ' disabled style="opacity:.4"' : ''}></div>
  <div class="pp-cell">
  <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
  <span>อ่านทั้งแชท ไม่จำกัด</span>
@@ -14503,7 +10336,7 @@ function renderChatSettings() {
  <option value="sharp"${st.tail === 'sharp' ? ' selected' : ''}>เหลี่ยม</option>
  </select></div>
  <div class="pp-cell"><span class="pp-cell-lb">เบลอพื้นหลังข้อความ</span>
- <input type="range" id="pp-cs-msgblur" min="0" max="20" step="1" value="${st.msgBlur || 0}" style="flex:1;max-width:52%"></div>
+ <input type="range" id="pp-cs-msgblur" min="0" max="20" step="1" value="${esc(st.msgBlur || 0)}" style="flex:1;max-width:52%"></div>
  </div>
  <div class="pp-btn-row">
  <label class="pp-upload">${ICON.upload} ใช้รูปเป็นพื้นฟอง<input type="file" id="pp-bubbleimg-file" accept="image/*" hidden></label>
@@ -14540,7 +10373,7 @@ function renderGroupEditor() {
  <option value="one"${d.replyMode === 'one' ? ' selected' : ''}>ทีละคน</option>
  </select></div>
  <div class="pp-cell"><span class="pp-cell-lb">คูลดาวน์ระหว่างเจน (วินาที)</span>
- <input class="pp-num" type="number" id="pp-group-cooldown" min="0" max="600" value="${d.cooldownSec || 0}"></div>
+ <input class="pp-num" type="number" id="pp-group-cooldown" min="0" max="600" value="${esc(d.cooldownSec || 0)}"></div>
  </div>
  <div class="pp-sec-label">โน้ต/กติกาของกลุ่ม (ป้อนให้บอทรู้)</div>
  <textarea class="pp-input-line" id="pp-group-warn" rows="3" placeholder="เช่น กติกากลุ่ม โทน หัวข้อที่ห้ามพูด">${esc(d.warnNote || '')}</textarea>`;
@@ -14588,7 +10421,7 @@ function renderGroupSettings() {
  <div class="pp-card">
  <div class="pp-cell"><span class="pp-cell-lb">สมาชิกรู้จักกัน</span><span class="pp-cell-val">${g.knowEachOther ? 'ใช่' : 'ไม่'}</span></div>
  <div class="pp-cell"><span class="pp-cell-lb">โหมดตอบ</span><span class="pp-cell-val">${g.replyMode === 'one' ? 'ทีละคน' : 'หลายคน'}</span></div>
- <div class="pp-cell"><span class="pp-cell-lb">คูลดาวน์</span><span class="pp-cell-val">${g.cooldownSec || 0} วิ</span></div>
+ <div class="pp-cell"><span class="pp-cell-lb">คูลดาวน์</span><span class="pp-cell-val">${esc(g.cooldownSec || 0)} วิ</span></div>
  <div class="pp-cell tap" data-nav="starred"><span class="pp-cell-lb">${ICON.star} ข้อความติดดาว</span>
  <span class="pp-cell-val">${starredMsgs(g.id).length}${ICON.chevron}</span></div>
  </div>
@@ -14649,7 +10482,7 @@ function bindSwipeReply(msgs) {
  }
  if (d >= THRESH && !buzzed) {
   buzzed = true;
-  try { if (ppGx().haptics && navigator.vibrate) navigator.vibrate(8); } catch {}
+  try { if (ppGx().haptics && navigator.vibrate) navigator.vibrate(8); } catch (e) { ppSoft(e, 'bindSwipeReply:if'); }
   arrow?.classList.add('at');
  } else if (d < THRESH && buzzed) { buzzed = false; arrow?.classList.remove('at'); }
  }
@@ -14704,11 +10537,11 @@ function ppPlayRingtone(c) {
  const url = ppRingUrl(c);
  const a = document.getElementById('pp-ringtone-audio');
  if (!a || !url) return;
- try { a.src = url; a.loop = true; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch {}
+ try { a.src = url; a.loop = true; a.currentTime = 0; const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { ppSoft(e, 'ppPlayRingtone:play'); }
 }
 function ppStopRingtone() {
  const a = document.getElementById('pp-ringtone-audio');
- if (a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch {} }
+ if (a) { try { a.pause(); a.removeAttribute('src'); a.load(); } catch (e) { ppSoft(e, 'ppStopRingtone:pause'); } }
 }
 function setCallBg(bgId, c) {
  const bg = document.getElementById(bgId);
@@ -14924,7 +10757,7 @@ function ppCallSend() {
  const t = (inp.value || '').trim();
  if (!t) return;
  inp.value = ''; inp.style.height = ''; inp.rows = 1;
- try { inp.blur(); } catch {} // ★ 2.4.0 ปิดแป้นพิมพ์เอง CSS จัดการตำแหน่งให้
+ try { inp.blur(); } catch (e) { ppSoft(e, 'ppCallSend:blur'); } // ★ 2.4.0 ปิดแป้นพิมพ์เอง CSS จัดการตำแหน่งให้
  ppCallEmit(t, 'me');
  ppCall.transcript.push({ from: 'me', text: t });
 }
@@ -15001,14 +10834,14 @@ function renderCallLog() {
  list.innerHTML = logs.map(l => {
  const d = new Date(l.startISO);
  const when = `${fmtListTime(d.getTime())} · ${fmtHM(d)}`;
- return `<div class="pp-calllog-row" data-showtr="${l.gi}">
+ return `<div class="pp-calllog-row" data-showtr="${esc(l.gi)}">
  ${avHTML(l.avatar, (l.name || '?')[0], 46)}
  <div class="pp-row-meta">
  <div class="pp-row-name">${l.incoming ? ICON.arrowIn : ICON.arrowOut} ${esc(l.name)}</div>
  <div class="pp-row-sub">${esc(when)}</div>
  </div>
  ${ppCallLogEdit
- ? `<button class="pp-btn danger" data-dellog="${l.gi}" style="padding:6px 11px">${ICON.trash}</button>`
+ ? `<button class="pp-btn danger" data-dellog="${esc(l.gi)}" style="padding:6px 11px">${ICON.trash}</button>`
  : `<span class="pp-row-time">${esc(l.durText)}</span>`}
  </div>`;
  }).join('');
@@ -15255,7 +11088,7 @@ function heatBadge(p) {
 function toneBadge(p) {
  if (!p.tone || p.author !== 'user') return '';
  const lb = p.tone === 'good' ? 'คนชอบ' : p.tone === 'bad' ? 'คนไม่ชอบ' : 'เฉย ๆ';
- return `<span class="pp-tone ${p.tone}">${lb}</span>`;
+ return `<span class="pp-tone ${esc(p.tone)}">${lb}</span>`;
 }
 function quoteCardHTML(pid) {
  const src = findPost(pid);
@@ -15400,7 +11233,7 @@ function postHTML(p, full) {
  if (bodyText) {
  const withTags = linkifyFeedText(bodyText);
  textBlock = (p.bg && !isRepost)
- ? `<div class="pp-post-textbg" style="background:${p.bg}" data-postopen="${esc(p.id)}">${withTags}</div>`
+ ? `<div class="pp-post-textbg" style="background:${esc(p.bg)}" data-postopen="${esc(p.id)}">${withTags}</div>`
  : `<div class="pp-post-text"${full ? '' : ` data-postopen="${esc(p.id)}"`}>${withTags}</div>`;
  }
  let pollBlock = '';
@@ -15533,7 +11366,7 @@ function renderFeedExplore(scroll) {
 function gridCellHTML(p) {
  const k = postFirstMedia(p);
  const keys = postMediaKeys(p);
- return `<div class="pp-gridcell" data-postopen="${esc(p.id)}"${k ? ` data-gridimg="${esc(p.id)}"` : ''}${p.bg ? ` style="background:${p.bg}"` : ''}>
+ return `<div class="pp-gridcell" data-postopen="${esc(p.id)}"${k ? ` data-gridimg="${esc(p.id)}"` : ''}${p.bg ? ` style="background:${esc(p.bg)}"` : ''}>
  ${!k ? `<div class="pp-gridcell-txt">${esc((p.text || '').slice(0, 90))}</div>` : ''}
  ${keys.length > 1 ? `<span class="pp-gridcell-badge">${ICON.grid}</span>` : ''}
  ${p.poll ? `<span class="pp-gridcell-badge">${ICON.poll}</span>` : ''}
@@ -15666,7 +11499,7 @@ function ppPromptWithTag(title, initial, onOk, opts) {
  const ov = ppOverlay('center', `<div class="pp-dlg">
   <div class="pp-dlg-title">${esc(title)}</div>
   ${o.hint ? `<div class="pp-hint" style="margin:0 0 8px">${esc(o.hint)}</div>` : ''}
-  <textarea class="pp-input-line pp-pt-in" rows="${o.rows || 3}" placeholder="${esc(o.placeholder || '')}">${esc(initial || '')}</textarea>
+  <textarea class="pp-input-line pp-pt-in" rows="${esc(o.rows || 3)}" placeholder="${esc(o.placeholder || '')}">${esc(initial || '')}</textarea>
   <div class="pp-btn-row" style="margin:8px 0 0">
   <button class="pp-btn pp-pt-tag">${ICON.at} แท็กคน</button>
   </div>
@@ -16237,7 +12070,7 @@ function ppUserAliases() {
  push(getUserDisplayName());
  push(getCfg().userAppName); // ★ [2.49.0] ชื่อในแอพยังนับเป็นผู้ใช้ แม้ตอนนี้จะแสดงเป็นชื่อ persona
  push(getUserHandle());
- try { ppAccountsOf('user').forEach(a => { push(ppAccName(a.id)); push(ppAccHandle(a.id)); }); } catch {}
+ try { ppAccountsOf('user').forEach(a => { push(ppAccName(a.id)); push(ppAccHandle(a.id)); }); } catch (e) { ppSoft(e, 'ppUserAliases:ppAccountsOf'); }
  getContacts().forEach(c => { if (c.userNickname) push(c.userNickname); });
  ['user', 'you', 'me', 'ผู้ใช้', 'คุณ', 'เธอ'].forEach(push);
  return out;
@@ -16671,9 +12504,9 @@ function renderPostBuilder() {
  <div class="pp-sec-label">ยอดในโพสต์</div>
  <div class="pp-card">
  <div class="pp-cell"><span class="pp-cell-lb">${ICON.heart} จำนวนคนกดใจ</span>
- <input class="pp-num" type="number" id="pp-qb-likes" min="0" max="99999999" value="${d.likes}"></div>
+ <input class="pp-num" type="number" id="pp-qb-likes" min="0" max="99999999" value="${esc(d.likes)}"></div>
  <div class="pp-cell"><span class="pp-cell-lb">${ICON.repost} จำนวนคนรีโพสต์</span>
- <input class="pp-num" type="number" id="pp-qb-reposts" min="0" max="99999999" value="${d.reposts || 0}"></div>
+ <input class="pp-num" type="number" id="pp-qb-reposts" min="0" max="99999999" value="${esc(d.reposts || 0)}"></div>
  </div>
 
  <div class="pp-sec-label">คอมเมนต์ (${d.comments.length})
@@ -16687,7 +12520,7 @@ function renderPostBuilder() {
  <div class="pp-cmtbld-who">${esc(cm.name || '?')}${cm.ghost ? '<span class="pp-ghost-badge">คนแปลกหน้า</span>' : ''}</div>
  ${par ? `<div style="font-size:10px;color:var(--pp-txt3);margin-bottom:2px">↳ ตอบ ${esc(par.name || '?')}</div>` : ''}
  <div class="pp-cmtbld-txt">${esc(cm.text)}</div>
- <div class="pp-cmtbld-meta">${cm.likes || 0} ใจ</div>
+ <div class="pp-cmtbld-meta">${esc(cm.likes || 0)} ใจ</div>
  </div>
  <span style="display:flex;gap:5px;flex-shrink:0">
  ${par ? '' : `<button class="pp-btn" data-qbreplycmt="${esc(cm.id)}" style="padding:5px 9px" title="ตอบกลับ">${ICON.reply || ICON.messages}</button>`}
@@ -16791,7 +12624,7 @@ function ppQbCommentSheet(editIdx, parentId) {
    label: `${ppAccName(a.id)} (บัญชีของคุณ${a.id === 'main' ? '' : ' · รอง'})`, icon: ICON.person,
    onClick: () => ask({ author: a.id === 'main' ? 'user' : 'acc:' + a.id, name: ppAccName(a.id), avatar: ppAccAvatar(a.id) || '', ghost: false }),
   }));
- } catch {}
+ } catch (e) { ppSoft(e, 'ppQbCommentSheet:ppAccountsOf'); }
  npcs.forEach(n => items.push({ label: `${dname(n)} (NPC ที่ผูกไว้)`, icon: ICON.person, onClick: () => ask({ author: n.id, name: dname(n), avatar: n.avatar || '', ghost: false }) }));
  // คอนแทกต์อื่นที่ไม่ได้ผูกกับตัวละครนี้ ก็มาคอมเมนต์ได้เหมือนคนทั่วไปในฟีด
  getContacts().forEach(c2 => {
@@ -16875,13 +12708,13 @@ function ppEarliestOf(cid) {
    if (k !== cid && !String(k).startsWith(cid + '::')) return;
    (getCfg().threads[k] || []).forEach(m => { if (m && m.ts && m.ts < t) t = m.ts; });
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppEarliestOf:keys'); }
  try {
   getFeedPosts().forEach(p => {
    const own = ppPostOwnerContact(p);
    if (own === cid && p.ts && p.ts < t) t = p.ts;
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppEarliestOf:getFeedPosts'); }
  return t === Infinity ? 0 : t;
 }
 /** วันที่เอาบอทคนนี้เข้ามือถือ — เก็บครั้งแรกที่ถาม แล้วใช้ค่าเดิมตลอด */
@@ -16903,8 +12736,8 @@ function ppRpStartTs() {
   Object.keys(cfg.threads || {}).forEach(k => {
    (cfg.threads[k] || []).forEach(m => { if (m && m.ts && m.ts < t) t = m.ts; });
   });
- } catch {}
- try { getFeedPosts().forEach(p => { if (p.ts && p.ts < t) t = p.ts; }); } catch {}
+ } catch (e) { ppSoft(e, 'ppRpStartTs:keys'); }
+ try { getFeedPosts().forEach(p => { if (p.ts && p.ts < t) t = p.ts; }); } catch (e) { ppSoft(e, 'ppRpStartTs:getFeedPosts'); }
  cfg.rpStartTs = t === Infinity ? Date.now() : t;
  saveCfg();
  return cfg.rpStartTs;
@@ -17136,17 +12969,6 @@ function ppOpenGame() {
 /* [2.41.0] เมนูเลือกเกมแบบชีทข้อความถูกแทนด้วยหน้ารวมเกมเต็มจอ ดู ppOpenPetGames() ด้านล่าง */
 
 /* ── ของที่ร่วงลงมา แต่ละชิ้นให้แต้ม/เงินไม่เท่ากัน ── */
-const CATCH_ITEMS = [
- { k: 'it_fish',    name: 'ปลา',    pt: 15, coin: 1, w: 16 },
- { k: 'it_mouse',   name: 'หนู',    pt: 12, coin: 1, w: 16 },
- { k: 'it_bone',    name: 'กระดูก', pt: 10, coin: 1, w: 15 },
- { k: 'it_yarn',    name: 'ไหมพรม', pt: 8,  coin: 0, w: 15 },
- { k: 'it_bird',    name: 'นก',     pt: 20, coin: 2, w: 10 },
- { k: 'it_bell',    name: 'กระดิ่ง',pt: 25, coin: 3, w: 8 },
- { k: 'it_feather', name: 'ขนนก',   pt: 6,  coin: 0, w: 12 },
- { k: 'it_bow',     name: 'โบว์',   pt: 18, coin: 2, w: 10 },
- { k: 'it_trash',   name: 'ขยะ',    pt: -20, coin: -5, w: 14, bad: true },
-];
 let ppCatchRaf = 0;
 function ppOpenCatchGame() {
  document.getElementById('pp-gamewrap')?.remove();
@@ -17281,7 +13103,7 @@ function ppCatchResult(score, coins, caught) {
  const grid = keys.length ? keys.map(k => {
   const it = CATCH_ITEMS.find(x => x.k === k);
   return `<div class="pp-catch-res-item${it && it.bad ? ' bad' : ''}">
-   <img src="${PET_G2[k]}" alt=""><span class="x">×${caught[k]}</span>
+   <img src="${PET_G2[k]}" alt=""><span class="x">×${esc(caught[k])}</span>
    <span class="nm">${esc(it ? it.name : '')}</span></div>`;
  }).join('') : '<div class="pp-pet-invempty">ไม่ได้เก็บอะไรเลย</div>';
  const ov = ppOverlay('center', `<div class="pp-dlg pp-catch-res">
@@ -17393,8 +13215,6 @@ function ppG3Need(g) {
  if (g.need.t === 'adult') return (p && p.stage === 'adult') ? null : g.need.tx;
  return null;
 }
-// ★ [2.42.0] รหัสปลดล็อกโหมดนักพัฒนา — เปลี่ยนได้ตรงนี้บรรทัดเดียว
-const PP_DEV_CODE = 'PAWDEV041';
 
 /* ── รายการเกมทั้งหมดในหน้ารวม ──
  * ปกเกม (cover_*.png ชุดที่ 6) ยังไม่ได้มา จึงประกอบปกจากสไปรท์ที่มีไปก่อน */
@@ -17461,7 +13281,7 @@ function ppG3RenderHub() {
   const bestTx = g.id === 'run' ? (ppGameBest() ? 'สถิติ ' + ppGameBest() : 'ยังไม่เคยเล่น')
    : (best ? 'สถิติ ' + best : 'ยังไม่เคยเล่น');
   const cls = g.soon ? ' soon' : (need ? ' locked' : '');
-  return `<button class="pp-gh-card${cls} ${g.tint || 'sky'}" data-gh="${g.id}">
+  return `<button class="pp-gh-card${cls} ${esc(g.tint || 'sky')}" data-gh="${esc(g.id)}">
    <span class="pp-gh-art">${g.art()}</span>
    <span class="pp-gh-nm">${esc(g.name)}</span>
    <span class="pp-gh-ds">${esc(g.desc)}</span>
@@ -17481,16 +13301,16 @@ function ppG3Shell(opt) {
  box.id = 'pp-gamewrap';
  box.className = opt.cls || '';
  box.innerHTML = `
-  <div class="pp-console ${opt.tone || 'pink'}">
+  <div class="pp-console ${esc(opt.tone || 'pink')}">
    <div class="pp-console-top">
     <span class="pp-console-led"></span>
-    <span class="pp-console-brand">${opt.brand}</span>
+    <span class="pp-console-brand">${esc(opt.brand)}</span>
     <button class="pp-game-x" id="pp-game-close">${ICON.close}</button>
    </div>
    <div class="pp-console-screen">
     <div class="pp-game-top">
-     <span class="pp-game-best" id="pp-g3-left">${opt.leftLabel || ''}</span>
-     <span class="pp-game-best" id="pp-g3-right">${opt.rightLabel || ''}</span>
+     <span class="pp-game-best" id="pp-g3-left">${esc(opt.leftLabel || '')}</span>
+     <span class="pp-game-best" id="pp-g3-right">${esc(opt.rightLabel || '')}</span>
     </div>
     <canvas id="pp-g3-cv" width="360" height="300"></canvas>
    </div>
@@ -17514,13 +13334,13 @@ function ppG3Result(o) {
  const grid = keys.length ? keys.map(k => {
   const it = (o.dict || {})[k] || {};
   return `<div class="pp-catch-res-item${it.bad ? ' bad' : ''}">
-   <img src="${it.img || ''}" alt=""><span class="x">×${o.got[k]}</span>
+   <img src="${esc(it.img || '')}" alt=""><span class="x">×${esc(o.got[k])}</span>
    <span class="nm">${esc(it.name || '')}</span></div>`;
  }).join('') : '<div class="pp-pet-invempty">ไม่ได้อะไรเลยรอบนี้</div>';
  const ov = ppOverlay('center', `<div class="pp-dlg pp-catch-res">
-  ${o.hero ? `<img class="pp-catch-res-cat" src="${o.hero}" alt="">` : ''}
+  ${o.hero ? `<img class="pp-catch-res-cat" src="${esc(o.hero)}" alt="">` : ''}
   <div class="pp-dlg-title">${esc(o.title || 'จบเกม')}</div>
-  <div class="pp-catch-res-score">${o.score} แต้ม · ได้เงิน ${fmtMoney(Math.max(0, o.coins || 0))}</div>
+  <div class="pp-catch-res-score">${esc(o.score)} แต้ม · ได้เงิน ${fmtMoney(Math.max(0, o.coins || 0))}</div>
   ${o.beat ? '<div class="pp-g3-newbest">ทำลายสถิติเดิมแล้ว</div>' : ''}
   ${o.extra ? `<div class="pp-catch-res-score">${esc(o.extra)}</div>` : ''}
   <div class="pp-catch-res-grid">${grid}</div>
@@ -17533,12 +13353,6 @@ function ppG3Result(o) {
  * เกม 4 — จับคู่การ์ด (ยังไม่มีภาพการ์ดโดยเฉพาะ ใช้ไอคอนของเล่น/อาหารที่มีอยู่แล้ว
  * เป็นหน้าการ์ด และวาดหลังการ์ดด้วย canvas เอง ไม่ต้องรอภาพเพิ่ม)
  * ══════════════════════════════════════════════════════════════ */
-const MEMORY_ICONS = ['it_fish', 'it_mouse', 'it_bone', 'it_yarn', 'it_bell', 'it_bird', 'it_feather', 'it_bow'];
-const MEMORY_LEVELS = {
- easy:   { pairs: 4, cols: 4, secs: 60 },
- medium: { pairs: 6, cols: 4, secs: 75 },
- hard:   { pairs: 8, cols: 4, secs: 90 },
-};
 let ppMemRaf = 0;
 function ppOpenMemoryGame() {
  ppSheet('เลือกระดับความยาก', [
@@ -17684,14 +13498,6 @@ function ppMemoryInit(cfg) {
 /* ══════════════════════════════════════════════════════════════
  * เกม 3 — ตกปลา
  * ══════════════════════════════════════════════════════════════ */
-const FISH_LOOT = [
- { k: 'fish_small',  name: 'ปลาเล็ก',  w: 40, pt: 10,  coin: 1,  sz: 46 },
- { k: 'fish_medium', name: 'ปลากลาง',  w: 25, pt: 20,  coin: 2,  sz: 56 },
- { k: 'fish_big',    name: 'ปลาใหญ่',  w: 15, pt: 40,  coin: 4,  sz: 68 },
- { k: 'fish_gold',   name: 'ปลาทอง',   w: 5,  pt: 120, coin: 12, sz: 76, rare: true },
- { k: 'junk_shoe',   name: 'รองเท้าเก่า', w: 10, pt: -5, coin: 0, sz: 52, bad: true },
- { k: 'junk_bottle', name: 'ขวดน้ำ',   w: 5,  pt: 0,   coin: 0,  sz: 48, bad: true },
-];
 let ppFishRaf = 0;
 function ppOpenFishGame() {
  const box = ppG3Shell({
@@ -17838,13 +13644,6 @@ function ppFishInit() {
  * ★ ฟองใหญ่ยังไม่มีภาพ จึงใช้ bub_b ขยาย 1.6 เท่า + หมุนช้า ๆ แทน
  *   (หมุนช่วยไม่ให้ดูซ้ำกับฟองกลางที่มาจากภาพเดียวกัน)
  * ══════════════════════════════════════════════════════════════ */
-const BUBBLE_KINDS = [
- { k: 'bs', img: 'bub_a',       name: 'ฟองเล็ก', pt: 5,   w: 20, r: 22, v: 1.85, sc: 1,    spin: 0 },
- { k: 'bm', img: 'bub_b',       name: 'ฟองกลาง', pt: 10,  w: 26, r: 30, v: 1.30, sc: 1,    spin: 0 },
- { k: 'bl', img: 'bub_b',       name: 'ฟองใหญ่', pt: 20,  w: 16, r: 44, v: 0.92, sc: 1.62, spin: 0.011 },
- { k: 'br', img: 'bub_rainbow', name: 'ฟองรุ้ง', pt: 50,  w: 5,  r: 34, v: 1.15, sc: 1,    spin: 0.02, rare: true },
- { k: 'bd', img: 'bub_dark',    name: 'ฟองดำ',   pt: -30, w: 12, r: 30, v: 1.45, sc: 1,    spin: -0.014, bad: true },
-];
 let ppBubRaf = 0;
 function ppOpenBubbleGame() {
  const box = ppG3Shell({
@@ -17990,12 +13789,6 @@ function ppBubInit() {
  * เกม 7 — ไล่จับหนู (ตาราง 5×5)
  * รูใช้ภาพเดียวแต่หมุน/สลับด้านตามช่อง จะได้ไม่ดูซ้ำกันทั้งกระดาน
  * ══════════════════════════════════════════════════════════════ */
-const MOUSE_KINDS = {
- gray: { k: 'gray', img: 'mouse_gray', name: 'หนูธรรมดา', pt: 10, up: 900,  w: 58 },
- gold: { k: 'gold', img: 'mouse_gold', name: 'หนูทอง',    pt: 40, up: 480,  w: 8, rare: true },
- pair: { k: 'pair', img: 'mouse_gray', name: 'หนูคู่',    pt: 12, up: 820,  w: 18 },
- bomb: { k: 'bomb', img: 'bomb',       name: 'ระเบิด',    pt: -40, up: 1000, w: 16, bad: true },
-};
 let ppMouseRaf = 0;
 function ppOpenMouseGame() {
  const box = ppG3Shell({
@@ -18241,7 +14034,7 @@ function ppGameInit() {
        const bl = document.querySelector('.pp-game-best');
        if (bl) bl.textContent = 'สถิติ ' + best;
       }
-     } catch {}
+     } catch (e) { ppSoft(e, 'draw:floor'); }
     }
    });
   }
@@ -18303,7 +14096,6 @@ function ppBoardToggleMark(id) {
  else { m.push(id); ppToast('บันทึกไว้อ่านทีหลังแล้ว'); }
  saveCfg(); renderBoard();
 }
-const PP_BAVATAR_HUES = [340, 210, 160, 30, 265, 5, 190, 100];
 function ppBAvatarStyle(name) {
  let h = 0;
  for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0;
@@ -18351,7 +14143,7 @@ function renderBoard() {
     <span class="pp-bstats">
      <span>${ICON.eye}${ppBoardViews(t)}</span>
      <span>${ICON.chat || ICON.messages}${rep}</span>
-     <span>${ICON.heart || ICON.star}${t.likes || 0}</span>
+     <span>${ICON.heart || ICON.star}${esc(t.likes || 0)}</span>
     </span>
    </div>
   </div>`;
@@ -18404,7 +14196,7 @@ function renderBoard() {
    ppBoardQuery = inp.value;
    renderBoard();
    const el = document.getElementById('pp-board-q');
-   if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} }
+   if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { ppSoft(e, 'renderBoard:setSelectionRange'); } }
   };
  }
 }
@@ -18422,11 +14214,11 @@ function renderBoardThread() {
   <h2 class="pp-bhead-title">${esc(t.title)}</h2>
   <div class="pp-bhead-meta">
    <span class="pp-bhead-av">${esc(ppBoardName(t.author, t.ghostName)[0])}</span>
-   <span><b>${esc(ppBoardName(t.author, t.ghostName))}</b><i>${esc(fmtNoteAge(t.ts))} · อ่าน ${t.views || 1}</i></span>
+   <span><b>${esc(ppBoardName(t.author, t.ghostName))}</b><i>${esc(fmtNoteAge(t.ts))} · อ่าน ${esc(t.views || 1)}</i></span>
   </div>
   <div class="pp-bhead-body">${linkifyFeedText(t.body || '')}</div>
   <div class="pp-bhead-acts">
-   <button class="pp-bact${liked ? ' on' : ''}" id="pp-board-like">${liked ? ICON.heart : ICON.heartOut}<span>${t.likes || 0}</span></button>
+   <button class="pp-bact${liked ? ' on' : ''}" id="pp-board-like">${liked ? ICON.heart : ICON.heartOut}<span>${esc(t.likes || 0)}</span></button>
    <button class="pp-bact" id="pp-board-ask">${ICON.regen}<span>เรียกคนมาตอบ</span></button>
   </div>
  </div>
@@ -18438,7 +14230,7 @@ function renderBoardThread() {
    <span class="pp-brep-txt">${linkifyFeedText(r.text)}</span>
    <span class="pp-brep-meta">${esc(fmtNoteAge(r.ts))}</span>
   </span>
-  <button class="pp-brep-like${(r.userLiked) ? ' on' : ''}" data-breplike="${esc(r.id)}">${r.userLiked ? ICON.heart : ICON.heartOut}<span>${r.likes || 0}</span></button>
+  <button class="pp-brep-like${(r.userLiked) ? ' on' : ''}" data-breplike="${esc(r.id)}">${r.userLiked ? ICON.heart : ICON.heartOut}<span>${esc(r.likes || 0)}</span></button>
  </div>`).join('')}</div>`
  : `<div class="pp-empty">ยังไม่มีใครตอบ<span>กดเรียกคนมาตอบ หรือพิมพ์ตอบเองข้างล่าง</span></div>`}`;
 }
@@ -18458,7 +14250,7 @@ async function ppMusicPlay(id, gesture) {
  let src = t.url;
  if (t.mediaKey) {
   islandStatus('กำลังเปิดเพลง…');
-  try { src = await loadMedia(t.mediaKey); } catch {}
+  try { src = await loadMedia(t.mediaKey); } catch (e) { ppSoft(e, 'ppMusicPlay:loadMedia'); }
   islandCollapse();
   if (!src) { ppToast('หาไฟล์เพลงในเครื่องไม่เจอ อาจถูกล้างไปแล้ว'); return; }
  }
@@ -18543,12 +14335,12 @@ function ppMusicMenu(id) {
     { label: 'เลือกไฟล์จากเครื่อง', icon: ICON.upload, onClick: () => ppMusicPickLocal() },
     { label: 'ใส่ลิงก์แทน', icon: ICON.image, onClick: () => ppLinkPrompt({
       title: 'ลิงก์ไฟล์เพลง', kind: 'audio', initial: t.url,
-      onOk: u => { if (u) { if (t.mediaKey) { try { delMedia(t.mediaKey); } catch {} } t.mediaKey = ''; t.url = u; saveCfg(); renderMusicPage(); } },
+      onOk: u => { if (u) { if (t.mediaKey) { try { delMedia(t.mediaKey); } catch (e) { ppSoft(e, 'ppMusicMenu:delMedia'); } } t.mediaKey = ''; t.url = u; saveCfg(); renderMusicPage(); } },
      }) },
    ]) },
   { label: 'ลบเพลงนี้', icon: ICON.trash, danger: true, onClick: () => {
     const i = list.findIndex(x => x.id === id);
-    if (i >= 0) { if (list[i].mediaKey) { try { delMedia(list[i].mediaKey); } catch {} } list.splice(i, 1); }
+    if (i >= 0) { if (list[i].mediaKey) { try { delMedia(list[i].mediaKey); } catch (e) { ppSoft(e, 'ppMusicMenu:delMedia'); } } list.splice(i, 1); }
     const cfg = getCfg();
     if (cfg.musicNow === id) { ppAudioStop(); cfg.musicNow = ''; }
     saveCfg(); renderMusicPage(); ppToast('ลบแล้ว');
@@ -18903,13 +14695,6 @@ function ppChatSimWhen(done) {
 // วาดด้วย Canvas2D ล้วน ไม่พึ่งไลบรารีนอก และคืนค่าเป็น dataURL ที่ใช้ได้ทุกที่
 // รูปจากลิงก์ที่โฮสต์ไม่ยอมให้ดึงข้ามเว็บจะครอบไม่ได้ ต้องบอกผู้ใช้ตรง ๆ ไม่ใช่เงียบ
 // ══════════════════════════════════════════════════════════
-const PP_CROP_RATIOS = [
- { k: 'free', t: 'อิสระ', r: 0 },
- { k: '1', t: '1:1', r: 1 },
- { k: '45', t: '4:5', r: 0.8 },
- { k: '169', t: '16:9', r: 16 / 9 },
- { k: '916', t: '9:16 สตอรี่', r: 9 / 16 },
-];
 /** เปิดตัวครอบรูป · src = dataURL หรือ http(s) · onOk(dataUrl) */
 function ppCropImage(src, onOk, opts) {
  const o = opts || {};
@@ -19017,7 +14802,7 @@ function ppCropImage(src, onOk, opts) {
     <canvas class="pp-crop-cv" width="620" height="620" style="width:100%;max-width:320px;height:auto;border-radius:14px;background:var(--pp-fill3);touch-action:none"></canvas>
    </div>
    <div class="pp-btn-row" style="flex-wrap:wrap;gap:5px;margin:0 0 6px">
-    ${PP_CROP_RATIOS.map(r => `<button class="pp-btn pp-crop-r" data-r="${r.k}" style="padding:5px 10px;font-size:12px">${r.t}</button>`).join('')}
+    ${PP_CROP_RATIOS.map(r => `<button class="pp-btn pp-crop-r" data-r="${esc(r.k)}" style="padding:5px 10px;font-size:12px">${esc(r.t)}</button>`).join('')}
    </div>
    <div class="pp-hint" style="margin:0 0 8px">ลากกลางกรอบเพื่อเลื่อน ลากมุมเพื่อย่อขยาย · <span class="pp-crop-size"></span></div>
    <div class="pp-dlg-row">
@@ -19400,7 +15185,7 @@ async function ppManualImport(charId) {
  if (ppCurrentScreen === 'profbuild') renderProfileBuilder();
  return ppAlert('นำเข้าแล้ว',
   `จากการ์ดขนาด ${esc(ppBytesLabel(ppCardBytes(payload)))}<br><br>
-   โพสต์ <b>${rep.posts}</b> · สตอรี่ในไฮไลท์ <b>${rep.stories}</b> · NPC <b>${rep.npcs}</b> · แอคผี <b>${rep.ghosts}</b><br><br>
+   โพสต์ <b>${esc(rep.posts)}</b> · สตอรี่ในไฮไลท์ <b>${esc(rep.stories)}</b> · NPC <b>${esc(rep.npcs)}</b> · แอคผี <b>${esc(rep.ghosts)}</b><br><br>
    ${rep.total ? 'เปิดโปรไฟล์ดูได้เลย' : '<span style="color:#ff9f0a">ไม่มีรายการใหม่ — อาจนำเข้าไปแล้วก่อนหน้านี้ หรือในการ์ดมีแต่โครงเปล่า</span>'}`);
 }
 /** ล้างของที่ติดมากับการ์ดนี้ทั้งชุด */
@@ -19941,7 +15726,7 @@ function ppHydrateProfileMedia(root) {
    if (!k) return;
    loadMedia(k).then(img => { if (img) el.style.backgroundImage = `url(${img})`; });
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppHydrateProfileMedia:querySelectorAll'); }
 }
 function renderFeedProfile(scroll) {
  // ★ 2.8.3 ทุกช่องอ่านจากบัญชีที่ใช้อยู่ เดิมอ่านจากบัญชีหลักตรง ๆ
@@ -20029,7 +15814,7 @@ function bindCarousels() {
    const dots = car.parentElement.querySelectorAll('.pp-carousel-dots i');
    dots.forEach((d, di) => d.classList.toggle('on', di === i));
    // ★ 1.6.0 เลื่อนออกจากวิดีโอ ให้หยุดวิดีโอตัวที่ไม่ได้ดูอยู่
-   car.querySelectorAll('video').forEach((v, vi) => { if (vi !== i) { try { v.pause(); } catch {} } });
+   car.querySelectorAll('video').forEach((v, vi) => { if (vi !== i) { try { v.pause(); } catch (e) { ppSoft(e, 'bindCarousels:pause'); } } });
   }, { passive: true });
  });
  ppSyncAudioButtons();
@@ -20420,7 +16205,7 @@ function renderNewPost() {
  if (t) t.textContent = d.kind === 'news' ? 'เขียนข่าว' : 'สร้างโพสต์';
  const body = document.getElementById('pp-newpost-body');
  if (!body) return;
- const imgs = d.previews.map((src, i) => `<div class="pp-post-img" style="background-image:url(${src});aspect-ratio:1;border-radius:14px;margin-bottom:6px" data-rmimg="${i}"></div>
+ const imgs = d.previews.map((src, i) => `<div class="pp-post-img" style="background-image:url(${esc(src)});aspect-ratio:1;border-radius:14px;margin-bottom:6px" data-rmimg="${i}"></div>
  <input class="pp-input-line" data-capidx="${i}" placeholder="คำบรรยายรูปที่ ${i + 1} (บอทเห็นข้อความนี้)" value="${esc(d.captions[i] || '')}" style="margin-bottom:10px">`).join('');
  body.innerHTML = `
  <div class="pp-seg" style="margin:0 0 12px">
@@ -20792,7 +16577,7 @@ function renderStoryViewer() {
  ? `<video class="pp-sv-video" src="${esc(s.videoUrl)}" playsinline autoplay loop muted></video>${s.text ? `<div class="pp-sv-cap">${esc(s.text)}</div>` : ''}`
  : s.type === 'image'
  ? `<div class="pp-sv-img" id="pp-sv-img"></div>${s.text ? `<div class="pp-sv-cap">${esc(s.text)}</div>` : ''}`
- : `<div class="pp-sv-text" style="background:${s.bg || STORY_BGS[0]};color:${s.color || '#fff'}">${esc(s.text)}</div>`;
+ : `<div class="pp-sv-text" style="background:${esc(s.bg || STORY_BGS[0])};color:${esc(s.color || '#fff')}">${esc(s.text)}</div>`;
  const liked = (s.likes || []).includes('user');
  const footer = isUser
  ? `<div class="pp-sv-footer">
@@ -21018,7 +16803,7 @@ function renderWalletOverview(body, cfg) {
  return `<div class="pp-wbar"><div class="pp-wbar-stack">
  ${b.inSum ? `<div class="pp-wbar-in" style="height:${ih}px"></div>` : ''}
  ${b.outSum ? `<div class="pp-wbar-out" style="height:${oh}px"></div>` : ''}
- </div><span class="pp-wbar-lb">${b.label}</span></div>`;
+ </div><span class="pp-wbar-lb">${esc(b.label)}</span></div>`;
  }).join('');
  const hist = walletHistoryArr().slice(-5).reverse();
  const reqs = (cfg.walletRequests || []).filter(r => r.status === 'pending');
@@ -21109,7 +16894,7 @@ function renderWalletSettings(body, cfg) {
  <div class="pp-cell"><span class="pp-cell-lb">${ICON.messages} แยกกระเป๋าเงินตามแชท</span>
  <label class="pp-switch"><input type="checkbox" id="pp-w-perchat"${cfg.walletPerChat ? ' checked' : ''}><span></span></label></div>
  <div class="pp-cell"><span class="pp-cell-lb">${ICON.chart} ลิมิตต่อวัน (0 = ไม่จำกัด)</span>
- <input class="pp-num" type="number" id="pp-w-limit" min="0" value="${cfg.walletDailyLimit || 0}"></div>
+ <input class="pp-num" type="number" id="pp-w-limit" min="0" value="${esc(cfg.walletDailyLimit || 0)}"></div>
  </div>
  <div class="pp-sec-label">ยอดเงินของบอท</div>
  <div class="pp-whist">${getContacts().map(c => `<div class="pp-wbot">
@@ -21233,333 +17018,6 @@ const PP_GUIDE_FAQ = [
  { icon: ICON.trash, title: 'พื้นที่เก็บข้อมูลเต็ม รูปไม่ขึ้น',
    text: 'ใช้รูปเล็กลง หรือใช้ลิงก์แทนการดึงจากเครื่อง · รูปจากลิงก์ไม่กินพื้นที่และส่งต่อไปเครื่องคนอื่นได้ด้วย' },
 ];
-const PP_CHANGELOG = [
- { v: '2.58.0', title: 'แอพหาคู่ ปัดใจ + ธนาคารรวมในกระเป๋าเงิน',
-   lines: [
-    'แอพหาคู่ ปัดใจ ใส่จำนวนคนที่อยากให้มีในแอพ (1-20) กับสเปกที่อยากเจอ แล้วกดเจนครั้งเดียว ได้โปรไฟล์ครบทุกคนจากการเรียกโมเดล 1 ครั้ง แต่ละคนมีอายุ งาน หน้าตา นิสัย สไตล์การพิมพ์ ความสนใจ คำถามโปรไฟล์ และความลับของตัวเอง',
-    'ปัดการ์ดด้วยนิ้วหรือกดปุ่ม ผ่าน ถูกใจ ถูกใจมาก บางคนถูกใจเราอยู่แล้ว บางคนเลือกมาก ถูกใจมากเพิ่มโอกาสแมตช์',
-    'แมตช์แล้วขึ้นหน้าแมตช์กันแล้ว กดส่งข้อความเข้าแชทได้เลย บางคนทักมาก่อน คุยกันแล้วเขาจะตอบตามโปรไฟล์ที่เจนไว้ตอนแรกจริง ๆ เริ่มแบบคนแปลกหน้าที่เพิ่งแมตช์กัน ไม่ใช่รักกันทันที ความลับค่อย ๆ หลุดออกมาเอง',
-    'เขียนโปรไฟล์หาคู่ของตัวเองได้ คนที่แมตช์ใหม่จะรู้จักเราจากตรงนั้น เลิกแมตช์ได้ เอาคนที่ปัดผ่านกลับมาปัดใหม่ได้ และล้างแล้วเจนใหม่ได้ แชทกับคนที่แมตช์ไว้ยังอยู่',
-    'ความลับเป็นค่าเริ่มต้น แชทในแอพหาคู่ไม่เข้าบันทึกกิจกรรมและรายชื่อที่ส่งให้บทหลัก เปิดสวิตช์ในแท็บฉันถ้าอยากให้คนในเรื่องรู้และหึงได้',
-    'ธนาคารรวมอยู่ในกระเป๋าเงิน แท็บใหม่ ธนาคาร สรุปยอดที่ต้องจ่ายเดือนนี้ วันเงินเดือนเข้า',
-    'เงินเดือน ตั้งจำนวนกับวันที่ เข้าเองทุกเดือนพร้อมแจ้งเตือน',
-    'บิลรายเดือน มีสถานะ อีกกี่วัน ครบกำหนดวันนี้ เลยกำหนด กดจ่ายได้ ตั้งตัดอัตโนมัติได้ บทหลักรู้เรื่องบิลที่ใกล้ครบหรือเลยกำหนด (ปิดได้)',
-    'ผ่อนชำระ มีแถบความคืบหน้า จ่ายรายงวด หรือตัดอัตโนมัติทุกเดือน',
-    'สลิป แตะรายการไหนก็ได้ในกระเป๋าเงินเพื่อดูสลิป มีเลขที่รายการ วันเวลา จาก ไปยัง และบันทึก',
-    'บทหลักส่งบิลและเงินเข้าได้เอง เช่น ค่าเช่า ค่าไฟ เงินเดือน โบนัส ค่าจ้างงาน',
-    'บิล เงินเดือน และผ่อน ใช้วันตามเวลาในเรื่องถ้าเปิดไว้',
-   ],
-   tip: 'แอพหาคู่อยู่หน้าหลัก ถัดจากส่งของ · บิลกับเงินเข้าจากบทหลักอยู่ในโมดูลกระเป๋าเงินของหน้าสะพานเชื่อม' },
-
- { v: '2.57.0', title: 'หน้าตาและลูกเล่น: เปิดแอพซูมจากไอคอน Live Activity วอลเปเปอร์มีมิติ แต่งหน้าล็อก ชื่อแอพตามยุค เสียงข้อความรายคน',
-   lines: [
-    'เปิดแอพซูมออกจากไอคอนที่แตะเหมือน iPhone ปิดได้',
-    'แก้บั๊ก: อนิเมชันเปิดแอพเดิมไม่เคยเล่นเลย เพราะระบบเปลี่ยนหน้าก่อนเช็กว่ามาจากหน้าไหน',
-    'Live Activity บนเกาะ สายที่ย่อไว้ขึ้นชื่อกับเวลาที่เดินอยู่ เพลงที่เล่นอยู่มีแท่งเสียงเต้น ของที่กำลังมาส่งบอกเหลืออีกกี่นาที แจ้งเตือนเด้งมาก็แทรกได้ แล้วกลับมาเอง แตะเพื่อเปิดแอพนั้น',
-    'วอลเปเปอร์มีมิติ ใส่ภาพชั้นหน้า PNG พื้นใส ภาพลอยทับนาฬิกาบนหน้าหลักและหน้าล็อก',
-    'แต่งหน้าล็อก ฟอนต์นาฬิกา 7 แบบ (บางเฉียบ หนาหนัก มนกลม มีเชิง ดิจิทัล ลายมือ ตัวโปร่ง) สีนาฬิกา นาฬิกาอยู่กลางหรือบนแบบ iOS และหน้าล็อกไม่เบลอ',
-    'ชื่อแอพเปลี่ยนตามยุคของเครื่อง เช่น ยุคแฟนตาซี ข้อความเป็นสาส์นเวท กระเป๋าเงินเป็นถุงเหรียญ ยุคไอน้ำเป็นโทรเลข ยุคไทล์เป็นตัวพิมพ์เล็กภาษาอังกฤษ ปิดได้',
-    'เสียงข้อความเข้า 8 แบบ สังเคราะห์ในเครื่อง ไม่ต้องใช้ไฟล์ ตั้งเสียงเริ่มต้นและตั้งแยกรายคนได้ในตั้งค่าแชท ค่าเริ่มต้นยังเงียบเหมือนเดิม โฟกัสและแชทที่ปิดเสียงจะไม่ดัง',
-   ],
-   tip: 'ตั้งค่า > หน้าล็อกและลูกเล่น' },
-
- { v: '2.56.0', title: 'โลกในเรื่อง: เวลาในเรื่อง ข้ามเวลา สภาพอากาศ ข่าวลือแพร่ เพื่อนนอกฉากรู้ข่าว',
-   lines: [
-    'เวลาในเรื่อง เปิดได้ที่ตั้งค่า > ชีวิตจริง > โลกในเรื่อง นาฬิกาบนแถบสถานะ หน้าหลัก หน้าล็อก และเวลาที่บอกบอท เดินตามเรื่องแทนเวลาจริง ปิดไว้ตามเดิม',
-    'ข้ามเวลา เรื่องข้ามไปเช้าวันใหม่หรือสามวันต่อมา บทหลักส่ง time_skip มา นาฬิกามือถือข้ามตาม ในแชทขึ้นเส้นคั่น เช่น 8 ชั่วโมงต่อมา กดเลื่อนเองได้ +1 ชม. พรุ่งนี้เช้า ตั้งเวลา หรือกลับเวลาจริง',
-    'สภาพอากาศในเรื่อง บทหลักบอกว่าฝนตก พายุ หิมะ หมอก แดดจัด มือถือจำไว้ ขึ้นในวิดเจ็ตวันนี้และหน้าล็อก บอทได้รู้ทุกเทิร์นเพื่อให้ฉากต่อเนื่อง ตั้งเองได้ ข้ามเวลาไปนานอากาศเดิมจะหมดอายุเอง',
-    'เอฟเฟกต์อากาศบนหน้าจอหลัก ฝนตก พายุมีฟ้าแลบ หิมะโปรย หมอกลอย ปิดได้ และเคารพการตั้งค่าลดการเคลื่อนไหว',
-    'ข่าวลือแพร่ เรื่องในโรลถูกเล่าต่อ ๆ กัน คนที่ได้ยินจะทยอยทักมาเล่าตามเวลา แต่ละคนพูดด้วยน้ำเสียงตัวเอง ไม่ได้ระบุว่าใครเล่าต่อ ระบบเลือกคนที่ไม่ได้อยู่ในฉากและไม่ใช่เจ้าของเรื่อง ออฟไลน์อยู่ก็รอจนกลับมาออนไลน์',
-    'เพื่อนนอกฉากรู้ข่าว เกิดเรื่องใหญ่ในโรล เพื่อนหรือครอบครัวที่ไม่ได้อยู่ในฉากทักมาถามได้ เฉพาะเรื่องใหญ่ ไม่ใช่ทุกเทิร์น',
-   ],
-   tip: 'ข้ามเวลา อากาศ และข่าวลือ อยู่ในโมดูลชีวิตจริงของหน้าสะพานเชื่อม' },
-
- { v: '2.55.0', title: 'โทรสมจริง: วิดีโอคอล คอลกลุ่ม สายซ้อน สายหลุด ผู้โทรไม่ทราบชื่อ',
-   lines: [
-    'วิดีโอคอล กดจากเมนูแชทหรือปุ่มวิดีโอระหว่างคุย เห็นหน้าอีกฝ่ายเต็มจอ มีกล้องเราเป็นหน้าต่างเล็กมุมจอ แตะเพื่อปิดกล้อง',
-    'สีหน้าเปลี่ยนตามอารมณ์ ถ้าตัวละครมีรูปสีหน้าจากส่วนเสริม Expressions ของ SillyTavern ภาพจะเปลี่ยนตามที่เขาพูด (ดีใจ เศร้า โกรธ เขิน ฯลฯ) ถ้าไม่มีใช้รูปโปรไฟล์',
-    'บทหลักสั่งวิดีโอคอลได้ด้วย call ที่มี video:true',
-    'คอลกลุ่ม ปุ่มโทรในแชทกลุ่มใช้ได้แล้ว ทุกคนในกลุ่มคุยกันเองในสาย แทรกกันได้เหมือนเพื่อนจริง และบทหลักเริ่มคอลกลุ่มได้เอง',
-    'สายซ้อน คุยอยู่แล้วมีคนโทรเข้า ขึ้นแถบให้เลือกปฏิเสธหรือวางสายนี้แล้วรับ ไม่รับใน 20 วินาทีกลายเป็นสายที่ไม่ได้รับ วางสายเดิมแล้วสายที่รออยู่จะดังต่อ',
-    'สายหลุด เปิดโหมดเครื่องบินหรือสัญญาณหายระหว่างคุย สายตัดทันที และบทหลักสั่งให้สายหลุดได้ (เข้าลิฟต์ ลอดอุโมงค์)',
-    'เบอร์ไม่รู้จักโทรเข้า ขึ้นว่าไม่ทราบชื่อผู้โทร',
-    'ประวัติการโทรจำว่าสายไหนเป็นวิดีโอ เป็นกลุ่ม หรือหลุดกลางคัน',
-    'แก้บั๊ก: โทรออกแล้ววางเร็ว ๆ แล้วมีสายเข้าพอดี สายนั้นเคยถูกต่อเองโดยไม่ได้กดรับ',
-   ],
-   tip: 'คอลกลุ่มและสายหลุดจากบทหลักต้องเปิดโมดูลกลุ่มและโทรในหน้าสะพานเชื่อม' },
-
- { v: '2.54.0', title: 'ฟีดคึกคัก: ไลฟ์สด เทรนด์ แท็กในรูป รีลส์ สำหรับคุณ โฆษณา โพสต์แซะ',
-   lines: [
-    'ไลฟ์สด ตัวละครเปิดไลฟ์ มีวงแหวน LIVE บนฟีด เข้าไปดูแล้วคอมเมนต์ไหลขึ้นเรื่อย ๆ ยอดคนดูขยับ หัวใจลอย พิมพ์คอมเมนต์เองได้ และบทหลักรู้ว่าเราคอมเมนต์อะไร',
-    'เทรนด์ เรื่องใหญ่ในโรลขึ้นเทรนด์พร้อมจำนวนโพสต์และเหตุผล อยู่บนสุดของหน้าสำรวจ แตะเพื่อดูโพสต์ในแท็กนั้น',
-    'แท็กในรูป ตัวละครแท็กเราในโพสต์ มีป้ายแท็กคุณและแจ้งเตือน',
-    'รีลส์ โพสต์แบบวิดีโอสั้นพร้อมคำบรรยายฉาก แตะเพื่อเล่น',
-    'หน้าสำหรับคุณ สลับจากกำลังติดตามได้ เรียงโพสต์ยอดนิยม ข่าว และโฆษณา',
-    'โฆษณาในโลกของเรื่อง มีป้ายได้รับการสนับสนุนและปุ่มกด',
-    'โพสต์แซะ ตัวละครโพสต์แซะใครบางคนโดยไม่เอ่ยชื่อ มีป้ายแซะใคร แตะเพื่อเดาว่าหมายถึงใคร',
-    'แอคหลุมโดนจับได้ ตัวละครรู้แล้วว่าบัญชีลับบัญชีไหนเป็นของเรา ระบบบันทึกว่าเขารู้แล้วด้วย',
-   ],
-   tip: 'ไลฟ์ เทรนด์ โฆษณาต้องเปิดโมดูลฟีดในหน้าสะพานเชื่อม ส่วนแอคหลุมโดนจับได้อยู่ในโมดูลโซเชียล' },
-
- { v: '2.53.0', title: 'แชทสมจริง: อ่านแล้วไม่ตอบ พิมพ์แล้วหยุด เบอร์แปลก แคปหลุด แชทลับ',
-   lines: [
-    'อ่านแล้วบอกเวลา เช่น อ่านแล้ว 21:04 และตัวละครเลือกอ่านแล้วไม่ตอบได้ ขึ้นว่าอ่านแล้ว · ไม่ตอบ',
-    'พิมพ์อยู่แล้วหยุด ตัวละครลังเล พิมพ์แล้วไม่ส่ง เห็นได้ทั้งในห้องแชทและ Dynamic Island',
-    'ตัวละครในบทหลักกดรีแอคข้อความเรา แก้ข้อความตัวเองจนขึ้นว่าแก้ไขแล้ว และตอบกลับเจาะจงข้อความที่เราพิมพ์ได้',
-    'แปลภาษาในแชท ตัวละครต่างชาติพิมพ์ภาษาตัวเอง มีคำแปลใต้ฟอง',
-    'แคปหลุด มีคนส่งแคปหน้าจอกลุ่มที่เราไม่ได้อยู่มาให้ เห็นว่าเขาคุยอะไรกันลับหลัง',
-    'เบอร์ไม่รู้จัก ข้อความหรือสายจากเบอร์แปลก บอทรู้ว่าจริง ๆ แล้วเป็นใครแต่เราไม่รู้ จนกว่าเรื่องจะเปิดเผย แล้วแชทย้ายไปรวมกับคนนั้นเอง',
-    'บล็อกมีผลจริง คนที่ถูกบล็อกส่งอะไรเข้ามือถือไม่ได้ บทหลักรู้ว่าโดนบล็อก และอาจหาทางติดต่อทางอื่น',
-    'แชทลับ ล็อกห้องแชทด้วยรหัส รายการแชทไม่โชว์ข้อความ แจ้งเตือนไม่บอกเนื้อหา คนที่ส่องมือถือไม่เห็น',
-    'ค้นหาในแชทตามชนิด รูป เสียง ตำแหน่ง ลิงก์ ติดดาว ของฉัน ของเขา แก้ไขแล้ว และผสมกับคำค้นได้',
-    'ใช้สีจากรูปของตัวละครเป็นธีมห้องแชท',
-    'ตัวละครมีสติกเกอร์โปรด ระบบจำว่าเขาใช้อันไหนบ่อย แล้วบอกให้ใช้เป็นนิสัย',
-   ],
-   tip: 'ล็อกแชทลับกับใช้สีจากรูปอยู่ในเมนูสามขีดของห้องแชท ส่วนตัวกรองค้นหาอยู่ใต้ช่องค้นหาในห้อง' },
-
- { v: '2.52.0', title: 'สะพานอัจฉริยะ: ย่อคำสั่งเอง งบโทเคน แนวโรลสำเร็จรูป กู้ของที่บอทลืมแนบ',
-   lines: [
-    'ย่อคำสั่งแกนหลักอัตโนมัติ บอทแนบข้อมูลถูกติดกันสองเทิร์นแล้ว เทิร์นต่อไปส่งฉบับย่อแทนฉบับเต็ม ส่งฉบับเต็มซ้ำทุก 8 เทิร์นกันลืม และทันทีที่บอทพลาด',
-    'งบโทเคนต่อเทิร์น ตั้งเพดานได้ เกินงบแล้วระบบตัดโมดูลที่สำคัญน้อยทิ้งก่อน ข้อความกับโทรตัดทีหลังสุด',
-    'รายงานความคุ้มค่า บอกว่าแต่ละโมดูลส่งไปกี่เทิร์น ทำให้เกิดอะไรในมือถือกี่ครั้ง ใช้โทเคนกี่ตัวต่อหนึ่งเหตุการณ์ และเตือนโมดูลที่จ่ายไปเปล่า ๆ',
-    'แนวโรลสำเร็จรูปเก้าแบบ โรแมนซ์ สืบสวนสยองขวัญ โรงเรียน ออฟฟิศ ไอดอล มาเฟีย ครอบครัว แฟนตาซี ไซไฟ แตะครั้งเดียวตั้งโมดูล คีย์เวิร์ด จังหวะ และบอกบอทว่ามือถือในแนวนั้นมีเรื่องแบบไหน',
-    'กู้เหตุการณ์ที่บอทลืมแนบ บทเล่าว่าส่งข้อความ โทร หรือโพสต์ แต่ไม่ได้แนบข้อมูลมา ขึ้นให้กดเพิ่มเข้ามือถือเอง ไม่ยิง API เพิ่ม',
-    'ดูว่าเทิร์นหน้าจะส่งอะไรเข้าโรล แต่ละโมดูลส่งหรือข้ามเพราะอะไร และดูข้อความจริงได้',
-    'จังหวะเหตุการณ์ เงียบ ปกติ คึกคัก',
-    'ห้ามบอททำในมือถือ ห้ามเรื่องเงิน ห้ามโทรตอนดึก ห้ามสร้างคนใหม่ ห้ามสร้างกลุ่ม และพิมพ์ข้อห้ามเองได้ ระบบกันให้จริงด้วย ไม่ใช่แค่บอก',
-    'โหมดมือเดียวดึงหน้าจอลงมา และโหมดตัวหนังสือใหญ่ สำหรับจอเล็ก',
-   ],
-   tip: 'ทั้งหมดอยู่บนสุดของหน้า ตั้งค่า > สะพานเชื่อมกับบทหลัก ส่วนมือเดียวกับตัวหนังสือใหญ่อยู่ที่ ตั้งค่า > ชีวิตจริง' },
-
- { v: '2.51.1', title: 'คีย์เวิร์ดประหยัดได้จริง และบอกเหตุผลว่าทำไมส่ง',
-   lines: [
-    'คำค้นเริ่มต้นหลายคำสั้นเกินไปจนไปตรงกับคำอื่นเกือบทุกประโยค เช่น "ลง" ตรงกับ "ลงมา" "สาย" ตรงกับ "สายตา" "ค่า" ตรงกับ "มีค่า" "นัด" ตรงกับ "ถนัด" เปิดคีย์เวิร์ดแล้วแทบไม่ข้ามอะไรเลย เปลี่ยนเป็นคำที่เจาะจงขึ้น เช่น "ลงไอจี" "รับสาย" "โอนเงิน" "นัดเจอ"',
-    'หน้าสะพานเชื่อมบอกแล้วว่าแต่ละโมดูลถูกส่งเพราะเจอคำไหน',
-    'การ์ดโทเคนแยกให้เห็นว่าส่วนไหนส่งทุกเทิร์นแน่นอน คือคำสั่งแกนหลักกับโมดูลที่ไม่ได้เปิดคีย์เวิร์ด และส่วนไหนที่คีย์เวิร์ดคุมได้จริง พร้อมบอกว่าประหยัดได้มากสุดกี่เปอร์เซ็นต์',
-   ],
-   tip: 'ถ้าเคยแก้คำค้นของโมดูลไหนเองไว้ คำเดิมของคุณยังอยู่ กด "คืนคำค้นเริ่มต้น" ในหน้าแก้คำสั่งของโมดูลนั้นเพื่อใช้ชุดใหม่' },
-
- { v: '2.51.0', title: 'ยุคของเครื่อง 13 แบบ โทเคนจริงตอนเปิดคีย์เวิร์ด และแก้ป๊อปอัพ พื้นหลังแชท แผนที่',
-   lines: [
-    'ยุคของเครื่อง เปลี่ยนมือถือทั้งเครื่องได้ 13 แบบ ปัจจุบัน ปุ่มกดจอเขียว 1999 ฝาพับจอสี Y2K 2004 คีย์บอร์ด QWERTY 2008 สมาร์ทโฟนยุคแรก 2010 ไทล์สี่เหลี่ยม แอนดรอยด์โฮโล ลูกกวาดโปร่งแสง ไซเบอร์พังก์ 2077 โฮโลแกรม กระจกเวทมนตร์ ทองเหลืองไอน้ำ และหยกโบราณ',
-    'แต่ละยุคเปลี่ยนครบทั้งสี ฟอนต์ วอลเปเปอร์ ทรงไอคอน ฟองแชท แถบบน ขอบเครื่อง และเอฟเฟกต์ เช่นจอพิกเซล เส้นสแกนนีออน แสงโฮโลแกรมสั่นไหว ประกายเวท',
-    'บอทรู้ว่ามือถือในเรื่องเป็นยุคไหน ยุคปุ่มกดส่งได้แค่ SMS ยุคแฟนตาซีเรียกเป็นกระจกเวท ไม่พูดถึงเทคโนโลยีสมัยใหม่ และซ่อนแอพที่ยุคนั้นยังไม่มีได้ ข้อมูลไม่หาย',
-    'หน้าสะพานเชื่อม เปิดคีย์เวิร์ดแล้วบอกโทเคนที่จ่ายจริง เทิร์นล่าสุด เฉลี่ยจากเทิร์นที่เล่นจริง ค่าเต็มถ้าไม่มีคีย์เวิร์ด และประหยัดไปกี่เปอร์เซ็นต์ แต่ละโมดูลบอกว่าถูกส่งกี่เทิร์นจากกี่เทิร์น',
-    'แก้ตัวเลขโทเคนเดิมที่ไม่ขยับหลังกดวัด และแก้การวัดที่ได้ศูนย์กับโมดูลที่เปิดคีย์เวิร์ดไว้',
-    'ป๊อปอัพทุกอันเบลอพื้นหลังจริง ตัวกล่องทึบขึ้น ตัวหนังสือไม่ซ้อนกันอีก',
-    'พื้นหลังห้องแชทตรึงอยู่กับจอ ไม่เลื่อนตามข้อความ ไม่ซูมใหญ่ขึ้นเรื่อย ๆ ตามความยาวแชทแล้ว',
-    'แผนที่ลากได้ ถ่างนิ้วหรือหมุนล้อเมาส์เพื่อซูม มีปุ่มซูมเข้าออกและปุ่มกลับไปตำแหน่งของฉัน เมืองใหญ่ขึ้นมีตึก สวน แม่น้ำ และชื่อย่าน',
-   ],
-   tip: 'เลือกยุคได้ที่ ตั้งค่า > ยุคของเครื่อง กลับมายุคปัจจุบันแล้ว iGlassOS และชุดสีเดิมคืนมาเหมือนเดิมทุกอย่าง' },
-
- { v: '2.50.0', title: 'ชีวิตจริงในมือถือ: แบต สัญญาณ โฟกัส แอพใหม่ห้าตัว และส่องมือถือในโรล',
-   lines: [
-    'แบตเตอรี่จำลอง ลดตามเวลาที่ใช้ คุยสายนานกินแบตมาก เตือนที่ 20% 10% 5% แบตหมดแล้วเครื่องดับจริง เสียบชาร์จได้ที่ศูนย์ควบคุม ตัวเลขแบตอยู่ในตัวไอคอนแบบ iOS',
-    'โหมดเครื่องบิน ไม่มีสัญญาณ และแบตหมด มีผลจริงแล้ว ของที่บทหลักส่งมาจะค้างไว้แล้วเข้ามือถือทีเดียวตอนกลับมาออนไลน์ สายที่โทรมาระหว่างนั้นกลายเป็นสายที่ไม่ได้รับ ข้อความที่เราพิมพ์ขึ้นว่ารอส่ง',
-    'โหมดโฟกัส ห้ามรบกวน นอนหลับ ทำงาน ขับรถ ส่วนตัว แจ้งเตือนเงียบ สายจากคนที่ไม่ได้ปักหมุดกลายเป็นสายที่ไม่ได้รับ ปิดโฟกัสแล้วบอกว่าพลาดไปกี่รายการ',
-    'บทหลักรู้สถานะเครื่อง แบตใกล้หมด ไม่มีสัญญาณ เปิดโฟกัส แชร์ตำแหน่ง และของที่สั่ง ส่งไปเฉพาะตอนที่ไม่ปกติ จึงไม่กินโทเคนตอนเครื่องปกติ',
-    'ส่องมือถือ มีคนในโรลขอดูหรือแย่งมือถือ ระบบส่งแชท สาย อีเมล นัด และรูปที่อยู่ในเครื่องจริงให้บอท บอทจะไม่แต่งขึ้นมาเอง แชทไหนไม่อยากให้เห็น ซ่อนได้จากเมนูในแชท',
-    'แอพใหม่ ปฏิทิน อีเมล รูปภาพ แผนที่ และส่งของ นัดในโรลลงปฏิทินเอง ตัวละครจำนัดได้ อีเมลทางการ ตอบกลับได้ รูปทุกรูปรวมที่เดียว แผนที่มีหมุดสถานที่และเพื่อนที่แชร์ตำแหน่ง สั่งอาหารหรือของขวัญส่งไปให้ใครก็ได้ ของมาถึงแล้วบทหลักรู้',
-    'ตัวละครส่งรูปถ่าย ฝากข้อความเสียงตอนเราไม่รับสาย แชร์ตำแหน่งสด สั่งของมาให้เรา และทำให้แบตหรือสัญญาณของเราเปลี่ยนตามเรื่องได้',
-    'ใต้ชื่อในแชทบอกออนไลน์ หรือใช้งานล่าสุดกี่โมง',
-    'แคปหน้าจอแชทส่งให้อีกคนได้ คนที่ได้รับเห็นเนื้อหาที่แคปจริง',
-    'หน้าล็อกมีกองแจ้งเตือน วิดเจ็ตวันนี้บนหน้าจอหลักบอกนัดถัดไป ของที่กำลังมาส่ง อีเมลใหม่ และแบต',
-    'แก้บั๊กตัวกรองรายการซ้ำ เหตุการณ์สองอย่างที่ไม่มีข้อความ เช่นนัดสองนัดในเฟรมเดียว เคยถูกมองว่าซ้ำแล้วโดนตัดทิ้งไปหนึ่งอัน',
-   ],
-   tip: 'ตั้งค่าทุกอย่างอยู่ที่ ตั้งค่า > ชีวิตจริง ปิดทีละระบบได้ ส่วนโมดูลบอกบทหลักเปิดปิดได้ที่หน้าสะพานเชื่อม ชื่อ "ชีวิตจริงในมือถือ"' },
-
- { v: '2.49.0', title: 'รองรับแชทกลุ่ม ชื่อยึด Persona และตัวละครชื่อซ้ำกัน',
-   lines: [
-    'แชทกลุ่มของ SillyTavern ใช้กับมือถือได้เต็มที่แล้ว สมาชิกทุกคนในกลุ่มนับเป็นตัวละครหลัก ขอบเขตคอนแทกต์ การผูกรูท ประวัติโทร และ NPC ของทุกคนทำงานครบ ไม่ใช่แค่คนเดียว',
-    'ในแชทกลุ่ม ระบบบอกบอทว่าในฉากมีใครบ้าง และตอนนี้ใครเป็นคนพูด ข้อความเข้ามือถือจึงมาจากคนที่ส่งจริง ไม่สลับคนกัน ถ้าสมาชิกคุยกันเองจะไม่เด้งเข้ามือถือของเรา',
-    'ชื่อของเราในมือถือใช้ชื่อ Persona ที่เปิดอยู่เป็นหลัก สลับ Persona แล้วชื่อเปลี่ยนตามทันทีโดยไม่ต้องรีเฟรชหน้าเว็บ บอทเรียกชื่อตรงกับในโรลเสมอ ถ้าอยากใช้ชื่อที่ตั้งเองในแอพ ปิดสวิตช์ได้ที่หน้าแก้โปรไฟล์',
-    'ตัวละครที่ชื่อซ้ำกัน (การ์ดชื่อเดียวกันหลายใบ หรือ NPC ชื่อเดียวกันของคนละเรื่อง) ระบบเลือกตัวที่อยู่ในฉากตอนนี้ก่อนเสมอ ไม่ดึงอีกตัวมาแทนแล้ว และในรายการเพิ่มคอนแทกต์จะบอกชื่อไฟล์การ์ดให้แยกออก',
-    'บอทใส่ชื่อเราเป็นคนส่ง จะไม่สร้างคอนแทกต์ปลอมที่เป็นตัวเราเองอีก ทั้งแบบเฟรมใหม่และคีย์แบบเก่า [PP_MSG] [PP_NEWCHAT] ฯลฯ',
-    'บอทลืมบอกว่าใครส่ง หรือเขียนว่า me / {{char}} ระบบถือว่าเป็นตัวละครที่พูดอยู่ในข้อความนั้น ไม่ทิ้งเหตุการณ์ไปเฉย ๆ',
-    'กระเป๋าเงินและรายการที่ส่งเข้ามือถือของแชทกลุ่มผูกกับกลุ่มนั้น ไม่สลับไปมาตามคนพูด ยอดเงินกลุ่มเดิมก่อนอัปเดตคัดลอกมาให้ ไม่มีอะไรหาย',
-    'แอคหลุมที่บางคนไม่ควรรู้ จะไม่ถูกส่งเข้าโรลแชทกลุ่มถ้ามีสมาชิกคนไหนไม่ควรรู้',
-    'สลับรูทจากในมือถือได้ในแชทกลุ่มด้วย',
-   ],
-   tip: 'สวิตช์ "ใช้ชื่อ Persona ของ SillyTavern" อยู่ในหน้าแก้โปรไฟล์ของเรา เปิดไว้เป็นค่าเริ่มต้น' },
-
- { v: '2.48.1', title: 'แก้แอพสัตว์เลี้ยงไม่ขึ้นบนมือถือ (โหลด pet-assets.js เอง)',
-   lines: [
-    'ของเดิมพึ่งให้ manifest.json โหลด pet-assets.js กับ index.js เป็นอาร์เรย์สองไฟล์ ซึ่ง SillyTavern ไม่รองรับ ขึ้นสถานะถูกต้องสีเขียวได้ แต่ไฟล์ที่สองไม่ถูกโหลดจริง แอพสัตว์เลี้ยงเลยไม่ขึ้นบนมือถือ',
-    'ตอนนี้ manifest.json โหลดแค่ index.js ไฟล์เดียว แล้ว index.js หาตำแหน่งตัวเองแล้วดึง pet-assets.js เข้ามาเองจากโฟลเดอร์เดียวกันตอนเริ่มทำงาน',
-    'มือถือเปิดหน้าจอหลักได้ทันทีไม่ต้องรอรูปสัตว์เลี้ยงโหลดเสร็จ ถ้ากดเข้าแอพสัตว์เลี้ยงก่อนรูปมาจะขึ้น "กำลังโหลด..." แล้ววาดหน้าจอใหม่เองเมื่อพร้อม',
-   ],
-   tip: 'ทั้งสามไฟล์ (manifest.json, index.js, pet-assets.js) ต้องอยู่โฟลเดอร์เดียวกันบน GitHub เหมือนเดิม' },
-
- { v: '2.47.0', title: 'เพิ่มสวิตช์เปิดปิดป้ายสรุปในข้อความโรลหลัก',
-   lines: [
-    'ป้ายสรุปที่แทรกอยู่ในข้อความโรลหลัก เปิดปิดได้แล้วที่หน้าสะพานเชื่อม',
-    'ป้ายนี้เป็นแค่การแสดงผลหลังบอทตอบเสร็จแล้ว ไม่ได้ยิงขอ AI เพิ่ม จึงไม่กินโทเคนเลยไม่ว่าจะเปิดหรือปิด',
-    'ปิดแล้วกลับไปซ่อนเงียบเหมือนของเดิมก่อนรุ่นที่แล้ว ใช้ได้กับข้อความใหม่ที่ตอบหลังจากปิดสวิตช์',
-   ],
-   tip: 'ปุ่มอยู่บนสุดของหน้าสะพานเชื่อม เหนือรายการโมดูลทั้งหมด' },
-
- { v: '2.46.0', title: 'เว็บบอร์ดมีเหตุผลว่าใครไปโพสต์ เอาแอพหน้าสองออก และเห็นได้ในโรลหลัก',
-   lines: [
-    'เอาแอพหน้าสองออกทั้งหมด นาฬิกา เครื่องคิดเลข โน้ต อากาศ เตือนความจำ หน้าจอหลักเหลือหน้าเดียว',
-    'อธิบายหมวดเว็บบอร์ดในหน้าสะพานเชื่อมให้ชัดเจน บอกตรง ๆ ว่าเปิดแล้ว AI จะแต่งคนแปลกหน้าไม่ระบุตัวตนขึ้นมาเอง',
-    'ระบบให้ AI สร้างคนโพสต์แบบไม่ระบุตัวตนมีอยู่แล้วในโค้ด แต่ปิดเป็นค่าเริ่มต้นและไม่มีคำอธิบาย เปลี่ยนเป็นเปิดให้เลยตามที่ขอ',
-    'สิ่งที่ส่งเข้ามือถือระหว่างโรล ไม่หายเงียบไปในข้อความแล้ว เหลือเป็นป้ายบรรทัดสั้นให้เห็นว่าส่งอะไรไป เช่นตั้งกระทู้ใหม่ในเว็บบอร์ด หรือส่งข้อความเข้ามือถือ',
-    'แตะป้ายดูรายละเอียดทั้งหมดได้ถ้ามีหลายเหตุการณ์ในเทิร์นเดียว',
-    'เพิ่มอวตารสีเฉพาะตัวให้แต่ละคนในเว็บบอร์ด สีคงที่ตามชื่อ ไม่ใช่สุ่มใหม่ทุกครั้ง',
-   ],
-   tip: 'เห็นป้ายในข้อความโรลหลักได้เลยว่าเทิร์นนั้นส่งอะไรเข้ามือถือไปบ้าง ไม่ต้องเดา' },
-
- { v: '2.45.0', title: 'ลบน้องได้แล้ว และแก้ดาวในเว็บบอร์ดที่ใหญ่เกิน',
-   lines: [
-    'แตะชื่อน้องในเมนูน้องทั้งหมด จะเปิดเมนูของตัวนั้น ดู เปลี่ยนชื่อ ปักหมุด หรือลบ',
-    'เพิ่มลบหลายตัวในครั้งเดียว ติ๊กเลือกเอง หรือกดเลือกตัวที่จากไปแล้ว หรือทุกตัวที่ไม่ปักหมุดก็ได้',
-    'เพิ่มปุ่มลบตัวที่จากไปแล้วทั้งหมดในคลิกเดียว',
-    'ก่อนลบจะบอกชัดว่าเสียอะไร เช่นกำลังเดินเล่นอยู่ มีพ่อผูกไว้ หรือมีของในคลังกี่ชิ้น',
-    'เงินของน้องกับสถิติเกมใช้ร่วมกันทุกตัว จึงไม่หายไปตอนลบ',
-    'ลบพลาดเรียกคืนได้จากเมนูน้องทั้งหมด จนกว่าจะปิดหน้าเว็บ',
-    'ลบตัวที่กำลังดูอยู่ จะสลับไปตัวที่ปักหมุดก่อน แล้วจึงเป็นตัวที่ยังมีชีวิต',
-    'ลบจนหมดทุกตัวแอพยังเปิดได้ปกติ และยังรับน้องใหม่หรือเรียกคืนได้',
-    'เปลี่ยนชื่อน้องได้ ยาวสุดยี่สิบสี่ตัวอักษร และตั้งเป็นชื่อว่างไม่ได้',
-    'แก้ดาวในปุ่มบันทึกไว้ของเว็บบอร์ดที่ใหญ่เกิน เพราะไอคอนในปุ่มหมวดไม่มีขนาดกำหนด',
-    'กำหนดขนาดไอคอนให้ทุกปุ่มหมวดและปุ่มเรียงในเว็บบอร์ดไว้ล่วงหน้า กันปัญหาเดียวกันในอนาคต',
-   ],
-   tip: 'เปิดเมนูน้องทั้งหมดจากปุ่มรายชื่อในแอพสัตว์เลี้ยง' },
-
- { v: '2.44.0', title: 'แก้บั๊กเกมจับคู่การ์ด และปรับเกมตกปลาให้ยากขึ้นอีกรอบ',
-   lines: [
-    'ซ่อมเกมจับคู่การ์ดที่การ์ดว่างเปล่าไม่ยอมโชว์ภาพ',
-    'ต้นเหตุคือภาพชุดที่สองเก็บเป็นข้อความดิบ ไม่ใช่รูปที่พร้อมวาด เกมเลยเช็คว่าโหลดเสร็จหรือยังไม่ได้',
-    'ตอนนี้แปลงเป็นรูปที่พร้อมวาดตั้งแต่แรกเหมือนภาพชุดอื่น',
-    'ปรับเกมตกปลาให้ยากขึ้นอีกรอบตามที่ขอ โซนเขียวกับเหลืองแคบลงอีก มาร์คเกอร์เริ่มไวขึ้นและวิ่งเร็วสุดได้มากขึ้น',
-   ] },
- { v: '2.43.0', title: 'เกมตกปลายากขึ้นตามที่ขอ',
-   lines: [
-    'โซนเขียวและเหลืองแคบลง มาร์คเกอร์เร็วขึ้นและเร่งไวขึ้น',
-    'พลาดได้แค่สองครั้งก่อนจบเกม จากเดิมสามครั้ง',
-   ] },
- { v: '2.42.0', title: 'โหมดนักพัฒนา ปลดล็อกเกมทุกด่านเพื่อทดสอบ',
-   lines: [
-    'เพิ่มโหมดนักพัฒนา ใส่รหัสปลดล็อกแล้วเงื่อนไขการเปิดเกมทุกอันหายไปทันที',
-    'ปกติเกมตกปลาต้องเลี้ยงครบสองวัน จับคู่การ์ดต้องสี่วัน ฟองสบู่ต้องอาบน้ำครบห้าครั้ง ไล่จับหนูต้องน้องโตเป็นตัวเต็มวัย',
-    'เปิดโหมดนี้แล้วเล่นได้หมดทันทีโดยไม่ต้องรอ เอาไว้ทดสอบเกมโดยไม่ต้องเลี้ยงจริง',
-   ] },
- { v: '2.41.0', title: 'ศูนย์รวมเกมของน้อง และเกมใหม่สามเกม',
-   lines: [
-    'เดิมเลือกเกมจากชีทข้อความธรรมดา ตอนนี้เป็นหน้ารวมเกมเต็มจอ มีการ์ดปกแต่ละเกม',
-    'เพิ่มเกมตกปลา กดจังหวะให้แถบอยู่ในโซนเขียว ปลดล็อกเมื่อเลี้ยงน้องครบสองวัน',
-    'เพิ่มเกมฟองสบู่ แตะให้แตกก่อนลอยพ้นจอ เล่นแล้วได้ความสะอาดให้น้องด้วย ปลดล็อกเมื่ออาบน้ำครบห้าครั้ง',
-    'เพิ่มเกมไล่จับหนู แตะหนูให้ทันก่อนมันมุดกลับรู ปลดล็อกเมื่อน้องโตเป็นตัวเต็มวัย',
-    'เกมจับคู่การ์ดกับเต้นตามจังหวะเตรียมโครงไว้แล้ว แต่ยังไม่เปิดใช้เพราะภาพยังไม่ครบ',
-    'ทุกเกมบันทึกคะแนนสูงสุดแยกตามเกม และคะแนนแปลงเป็นเงินจริงเข้ากระเป๋าของน้องเมื่อจบเกม',
-   ] },
- { v: '2.40.0', title: 'แอพสัตว์เลี้ยงใหม่ทั้งแอพ พร้อมร้านค้าและเกมวิ่งกระโดด',
-   lines: [
-    'เพิ่มแอพสัตว์เลี้ยง เริ่มต้นด้วยแมวส้มเป็นตัวแรก',
-    'มีค่าพลังที่ลดลงตามเวลา ต้องให้อาหาร อาบน้ำ พาเดินเล่น และเล่นด้วยเพื่อรักษาค่าให้ดี',
-    'มีร้านค้าสามหมวด ซื้อของด้วยเงินของน้องเอง ไม่ปนกับกระเป๋าเงินหลักของผู้ใช้',
-    'ของพรีเมียมจากร้านทำให้ค่าพลังลดช้าลงชั่วคราว เช่นเซ็ตอาหารใหญ่และแพ็กเกจดูแลพิเศษ',
-    'ตั้งตัวละครให้เป็นพ่อของน้องได้ เขาจะรับรู้และพูดถึงน้องในบทสนทนาได้ถ้าเปิดสวิตช์ไว้',
-    'มีบันทึกกิจกรรมของน้องย้อนหลังสามสิบวัน เก็บทั้งสิ่งที่ผู้ใช้ทำเองและที่พ่อทำให้',
-    'หน้าแอพบังคับธีมขาวมินิมอลสดใสเสมอ อ่านง่ายไม่ว่าธีมหลักของเครื่องจะตั้งเป็นสีอะไร',
-    'เพิ่มเกมวิ่งกระโดดเวอร์ชันใหม่ รื้อเป็นเครื่องเกมพกพาเต็มจอ ไม่เหลือขอบรอบนอกให้ดูแปลก',
-    'ซ่อมเกมที่ค้างตั้งแต่เฟรมแรก ต้นเหตุคือลืมประกาศตัวแปรตัวหนึ่งซึ่งพอรันแบบเข้มงวดแล้ว error ทันที',
-    'คะแนนในเกมแปลงเป็นเงินจริงเข้ากระเป๋าของน้อง ปรับอัตราแลกลงสองรอบเพราะผู้ใช้แจ้งว่ายังได้เยอะไป',
-   ] },
-
- { v: '2.39.0', title: 'ยกเครื่องหน้าตาเป็น iGlassOS',
-  lines: [
-   'ผิวกระจกทั้งเครื่อง เปิดปิดได้ที่ตั้งค่า',
-   'เพิ่มนาฬิกา เครื่องคิดเลข โน้ต อากาศ เตือนความจำ',
-   'ศูนย์แจ้งเตือนและตัวสลับแอพใหม่',
-  ],
-  tip: 'ไม่ชอบผิวกระจก ปิดได้ที่ตั้งค่า > iGlassOS' },
- { v: '2.38.0', title: 'เว็บบอร์ดโฉมใหม่',
-  lines: [
-   'ค้นหากระทู้ได้ และมีแถวกำลังมาแรง',
-   'เรียงได้ว่ามาแรง ล่าสุด หรือยังไม่มีคนตอบ',
-   'กระทู้เป็นการ์ด มีแท็กและยอดเข้าชม',
-  ],
-  tip: 'แตะสองทีที่กระทู้เพื่อบันทึกไว้อ่านทีหลัง' },
- { v: '2.37.0', title: 'เกมแยกจากเบราว์เซอร์',
-  lines: [
-   'กดเข้าการ์ดเกมก่อนถึงจะเล่นได้',
-   'เกมเปิดเต็มจอ มีปุ่มปิดมุมขวาบน',
-   'บันทึกคะแนนสูงสุดของแต่ละเกมไว้',
-  ] },
- { v: '2.36.0', title: 'ศูนย์ควบคุมและหน้าล็อก',
-  lines: [
-   'ปัดลงจากขอบบนเพื่อเปิดศูนย์ควบคุม',
-   'เปิดหน้าล็อกได้ที่ ตั้งค่า > หน้าตา',
-   'เปิดแอพมีอนิเมชันขยายเข้า',
-  ] },
- { v: '2.35.0', title: 'แถบสถานะและบทหลักในมือถือ',
-  lines: [
-   'ซ่อนแถบสถานะด้านบนได้ในตั้งค่า',
-   'เปิดบทหลักเป็นแอพในมือถือได้แล้ว',
-  ] },
- { v: '2.34.0', title: 'แก้คอมเมนต์ในฟีด',
-  lines: [
-   'คอมเมนต์เรียงเป็นชั้นให้อ่านง่ายขึ้น',
-  ] },
- { v: '2.33.0', title: 'แก้เลื่อนดูข้อความเก่า',
-  lines: [
-   'เลื่อนขึ้นดูข้อความเก่าลื่นขึ้น',
-   'พื้นหลังแชทไม่เปลี่ยนเองตอนปิดแอพ',
-  ] },
- { v: '2.32.0', title: 'ถอดพื้นผิวเกรนออก',
-  lines: [
-   'เอาลายเกรนบนพื้นหลังออกตามที่ขอ',
-   'บอทจำเรื่องเก่าในแชทได้แม่นขึ้น',
-  ] },
- { v: '2.31.0', title: 'อ่านแชทได้ไม่จำกัด',
-  lines: [
-   'บอทมองย้อนได้ทั้งห้อง ไม่ตัดตอน',
-  ] },
- { v: '2.30.0', title: 'บอทจำแผนของตัวเองได้',
-  lines: [
-   'บอกเหตุผลเมื่อบอทหายไปจากแชท',
-   'สรุปทั้งห้องแชทให้อ่านย่อได้',
-  ] },
- { v: '2.20–2.29', title: 'รีโนเวทหน้าตาทั้งเครื่อง',
-  lines: [
-   'ทุกแอพเปลี่ยนหน้าตาใหม่ทั้งเครื่อง',
-   'หัวเรื่องใหญ่แบบ iOS ทุกหน้าจอ',
-   'ประจำเดือนและกระเป๋าเงินรื้อใหม่',
-  ] },
- { v: '2.10–2.19', title: 'ตกแต่งและสไตล์แชท',
-  lines: [
-   'แต่งหน้าจอหลักได้อิสระ ลากวางเอง',
-   'สอนบอทให้พิมพ์มีสไตล์ของตัวเอง',
-   'แอพเพลงและแถบทางลัดใหม่',
-  ] },
- { v: '2.5–2.9', title: 'NPC และหลายบัญชี',
-  lines: [
-   'ตั้งค่า NPC และคีย์เวิร์ดปลุกบอท',
-   'มีบัญชีรองและระบบแท็กในฟีด',
-   'ปั้นแชทย้อนหลังได้เหมือนแชทจริง',
-  ] },
- { v: '2.0–2.4', title: 'คีย์เวิร์ดและความจำแยกรูท',
-  lines: [
-   'ความจำแยกตามรูทแชทแต่ละเส้น',
-   'ควบคุมได้ว่าตัวละครรับรู้อะไร',
-  ] },
- { v: '1.5–1.9', title: 'ยกเลิกข้อความและชื่อเล่น',
-  lines: [
-   'กดยกเลิกข้อความที่เพิ่งส่งได้',
-   'ตั้งชื่อเล่นที่บอทเรียกคุณเองได้',
-   'ตัวนับโทเคนและเปิดปิดรายโมดูล',
-  ] },
- { v: '1.0–1.4', title: 'โปรไฟล์แบบ IG และสายโทร',
-  lines: [
-   'โปรไฟล์หน้าตาเหมือนอินสตาแกรม',
-   'โทรออกและรับสายในแชทได้แล้ว',
-  ] },
- { v: '0.9', title: 'รุ่นเปิดตัว',
-  lines: [
-   'ฟีด ประจำเดือน และกระเป๋าเงิน',
-   'แชทกลุ่มและผู้ติดตามผี',
-  ] },
-];
 function ppUnreadVersions() {
  const cfg = getCfg();
  const seen = Array.isArray(cfg.seenVersions) ? cfg.seenVersions : [];
@@ -21577,12 +17035,6 @@ function ppMarkVersionSeen(v) {
 /* ══════════════════════════════════════════════════════════
  * [2.39.0] แอพนาฬิกา — เวลาโลก ปลุก จับเวลา นับถอยหลัง
  * ══════════════════════════════════════════════════════════ */
-const PP_TZ_CITIES = [
- { name: 'กรุงเทพฯ', off: 7 }, { name: 'โตเกียว', off: 9 }, { name: 'โซล', off: 9 },
- { name: 'ลอนดอน', off: 0 }, { name: 'ปารีส', off: 1 }, { name: 'นิวยอร์ก', off: -5 },
- { name: 'ลอสแอนเจลิส', off: -8 }, { name: 'ซิดนีย์', off: 10 }, { name: 'ดูไบ', off: 4 },
- { name: 'สิงคโปร์', off: 8 }, { name: 'ปักกิ่ง', off: 8 }, { name: 'มอสโก', off: 3 },
-];
 function ppClockCfg() {
  const cfg = getCfg();
  if (!cfg.clockApp || typeof cfg.clockApp !== 'object') cfg.clockApp = {};
@@ -21615,6 +17067,7 @@ function ppTzNow(off) {
  return fmtHM(new Date(utcMs + off * 3600000));
 }
 function ppClockTick() {
+  if (!document.getElementById('pp-dialog')?.hasAttribute('open') || document.hidden) return; // ปิดมือถืออยู่ ไม่ต้องอัปเดต
  if (ppCurrentScreen !== 'clock') { clearInterval(ppClockAppTimer); return; }
  const c = ppClockCfg();
  if (c.tab === 'world') document.querySelectorAll('[data-tzclock]').forEach(el => { el.textContent = ppTzNow(+el.dataset.tzoff); });
@@ -21631,7 +17084,7 @@ function ppClockWorldHTML(c) {
    <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:1px">
     <b>${esc(city.name)}</b><span style="font-size:11px;color:var(--pp-txt3)">${diff === 0 ? 'เวลาเดียวกับกรุงเทพฯ' : (diff > 0 ? `เร็วกว่า ${diff} ชม.` : `ช้ากว่า ${Math.abs(diff)} ชม.`)}</span>
    </span>
-   <span class="pp-clock-tz-time" data-tzclock data-tzoff="${city.off}">${ppTzNow(city.off)}</span>
+   <span class="pp-clock-tz-time" data-tzclock data-tzoff="${esc(city.off)}">${ppTzNow(city.off)}</span>
    <button class="pp-clock-tz-del" data-tzdel="${esc(city.name)}">${ICON.trash}</button>
   </div>`;
  }).join('') || `<div class="pp-nc-empty">ยังไม่มีเมือง</div>`}</div>
@@ -21676,8 +17129,8 @@ function ppClockCountdownHTML() {
    <span>${ppCdFmt(remain)}</span>
   </div>
   ${!c.running ? `<div class="pp-clock-cd-set">
-   <input class="pp-num" type="number" min="0" max="180" value="${c.mins}" id="pp-cd-mins"> นาที
-   <input class="pp-num" type="number" min="0" max="59" value="${c.secs}" id="pp-cd-secs"> วินาที
+   <input class="pp-num" type="number" min="0" max="180" value="${esc(c.mins)}" id="pp-cd-mins"> นาที
+   <input class="pp-num" type="number" min="0" max="59" value="${esc(c.secs)}" id="pp-cd-secs"> วินาที
   </div>` : ''}
   <button class="pp-btn primary wide" id="pp-cd-startstop">${c.running ? 'ยกเลิก' : 'เริ่มนับถอยหลัง'}</button>
  </div>`;
@@ -21853,7 +17306,6 @@ function ppNoteOpen(id) {
 /* ══════════════════════════════════════════════════════════
  * [2.39.0] แอพสภาพอากาศ — จำลองด้วย seed จากวันและเมือง ตามฤดูไทย
  * ══════════════════════════════════════════════════════════ */
-const PP_WX_CITIES = ['กรุงเทพฯ', 'เชียงใหม่', 'ภูเก็ต', 'ขอนแก่น', 'เชียงราย', 'หาดใหญ่'];
 function ppWxCfg() {
  const cfg = getCfg();
  if (!cfg.weatherApp || typeof cfg.weatherApp !== 'object') cfg.weatherApp = { city: 'กรุงเทพฯ' };
@@ -21912,36 +17364,36 @@ function renderWeatherApp() {
  <div class="pp-wx-head">
   <button class="pp-wx-city tap" id="pp-wx-city-btn">${esc(wc.city)}${ICON.chevron}</button>
   <div class="pp-wx-ic">${ppWxIcon(today.cond)}</div>
-  <div class="pp-wx-temp">${today.temp}°</div>
+  <div class="pp-wx-temp">${esc(today.temp)}°</div>
   <div class="pp-wx-cond">${esc(today.cond)}</div>
-  <div class="pp-wx-hl">สูงสุด ${today.hi}° · ต่ำสุด ${today.lo}°</div>
+  <div class="pp-wx-hl">สูงสุด ${esc(today.hi)}° · ต่ำสุด ${esc(today.lo)}°</div>
  </div>
  <div class="pp-sec-label">รายชั่วโมง</div>
  <div class="pp-card pp-wx-hourly">${hours.map(h => `<div class="pp-wx-hcell">
-  <span>${h.h === new Date().getHours() ? 'ตอนนี้' : h.h + ':00'}</span>
+  <span>${h.h === new Date().getHours() ? 'ตอนนี้' : esc(h.h) + ':00'}</span>
   <span class="pp-wx-hic">${ppWxIcon(today.cond)}</span>
-  <span>${h.temp}°</span>
+  <span>${esc(h.temp)}°</span>
  </div>`).join('')}</div>
  <div class="pp-sec-label">รายสัปดาห์</div>
  <div class="pp-card">${days.map((d, i) => {
   const left = ((d.lo - wkLo) / Math.max(1, wkHi - wkLo)) * 100;
   const width = ((d.hi - d.lo) / Math.max(1, wkHi - wkLo)) * 100;
   return `<div class="pp-cell pp-wx-drow">
-   <span class="pp-wx-dname">${i === 0 ? 'วันนี้' : dayNames[d.date.getDay()]}</span>
+   <span class="pp-wx-dname">${i === 0 ? 'วันนี้' : esc(dayNames[d.date.getDay()])}</span>
    <span class="pp-wx-dic">${ppWxIcon(d.cond)}</span>
-   <span class="pp-wx-dlo">${d.lo}°</span>
+   <span class="pp-wx-dlo">${esc(d.lo)}°</span>
    <span class="pp-wx-dbar"><i style="left:${left}%;width:${Math.max(8, width)}%"></i></span>
-   <span class="pp-wx-dhi">${d.hi}°</span>
+   <span class="pp-wx-dhi">${esc(d.hi)}°</span>
   </div>`;
  }).join('')}</div>
  <div class="pp-sec-label">รายละเอียด</div>
  <div class="pp-wx-grid">
-  <div class="pp-wx-tile"><span class="lb">UV</span><b>${today.uv}</b><span class="sub">${today.uv >= 8 ? 'สูงมาก' : today.uv >= 5 ? 'ปานกลาง' : 'ต่ำ'}</span></div>
-  <div class="pp-wx-tile"><span class="lb">ความชื้น</span><b>${today.humidity}%</b></div>
-  <div class="pp-wx-tile"><span class="lb">ลม</span><b>${today.wind}</b><span class="sub">กม./ชม.</span></div>
-  <div class="pp-wx-tile"><span class="lb">พระอาทิตย์ขึ้น</span><b style="font-size:15px">${today.sunrise}</b></div>
-  <div class="pp-wx-tile"><span class="lb">พระอาทิตย์ตก</span><b style="font-size:15px">${today.sunset}</b></div>
-  <div class="pp-wx-tile"><span class="lb">AQI</span><b>${today.aqi}</b><span class="sub">${today.aqi > 100 ? 'ไม่ดี' : today.aqi > 50 ? 'ปานกลาง' : 'ดี'}</span></div>
+  <div class="pp-wx-tile"><span class="lb">UV</span><b>${esc(today.uv)}</b><span class="sub">${today.uv >= 8 ? 'สูงมาก' : today.uv >= 5 ? 'ปานกลาง' : 'ต่ำ'}</span></div>
+  <div class="pp-wx-tile"><span class="lb">ความชื้น</span><b>${esc(today.humidity)}%</b></div>
+  <div class="pp-wx-tile"><span class="lb">ลม</span><b>${esc(today.wind)}</b><span class="sub">กม./ชม.</span></div>
+  <div class="pp-wx-tile"><span class="lb">พระอาทิตย์ขึ้น</span><b style="font-size:15px">${esc(today.sunrise)}</b></div>
+  <div class="pp-wx-tile"><span class="lb">พระอาทิตย์ตก</span><b style="font-size:15px">${esc(today.sunset)}</b></div>
+  <div class="pp-wx-tile"><span class="lb">AQI</span><b>${esc(today.aqi)}</b><span class="sub">${today.aqi > 100 ? 'ไม่ดี' : today.aqi > 50 ? 'ปานกลาง' : 'ดี'}</span></div>
  </div>`;
 }
 
@@ -22118,28 +17570,6 @@ function ppPetAct(p, act, secs, apply) {
 /* [2.40.0] ร้านค้าฉบับเต็ม 3 หมวด — ราคา/ผลตามที่ออกแบบมา
  * ของเล่นเป็นหมวดใหม่: เล่นได้ตามเวลาที่กำหนด ยิ่งแพงยิ่งเล่นนานและสุขมากขึ้น
  * เซ็ตอาหารใหญ่/Grooming Deluxe ให้ "คงสภาพได้นานสุด" คือชะลอการลดค่าไปชั่วคราว */
-const PET_SHOP = {
- food: [
-  { id: 'kibble', name: 'อาหารเม็ด', price: 26, full: 20, icon: 'food1_kibble_pink' },
-  { id: 'wet', name: 'อาหารเปียก', price: 52, full: 35, fun: 5, icon: 'food2_wet_blue' },
-  { id: 'treat', name: 'ขนม/ทรีต', price: 40, full: 8, fun: 15, icon: 'food3_bones' },
-  { id: 'special', name: 'อาหารพิเศษ', price: 90, full: 55, fun: 10, icon: 'food4_can' },
-  { id: 'bigset', name: 'เซ็ตอาหารใหญ่', price: 135, full: 80, fun: 0, slow: 'full', icon: 'food5_bag' },
- ],
- bath: [
-  { id: 'plain', name: 'อาบน้ำธรรมดา', price: 40, clean: 30, icon: 'bath1_shower' },
-  { id: 'bubble', name: 'อาบน้ำฟองนุ่ม', price: 78, clean: 55, fun: 5, icon: 'bath2_tub' },
-  { id: 'spa', name: 'สปาขนนุ่ม', price: 118, clean: 80, fun: 15, icon: 'bath3_shampoo' },
-  { id: 'deluxe', name: 'Grooming Deluxe', price: 170, clean: 100, fun: 25, slow: 'clean', icon: 'bath5_dryer' },
- ],
- toy: [
-  { id: 'ball', name: 'ลูกบอล', price: 26, fun: 15, secs: 30, icon: 'toy1_yarn' },
-  { id: 'wand', name: 'ไม้ตกแมว', price: 40, fun: 20, secs: 45, icon: 'toy2_wand' },
-  { id: 'rope', name: 'เชือกกัดเล่น', price: 52, fun: 25, secs: 60, icon: 'toy3_rope' },
-  { id: 'laser', name: 'เลเซอร์', price: 68, fun: 30, secs: 90, icon: 'toy5_laser' },
-  { id: 'playground', name: 'ของเล่นพิเศษ', price: 105, fun: 50, secs: 120, icon: 'toy4_ball' },
- ],
-};
 
 /** [2.40.0] บันทึกกิจกรรมของน้อง เก็บย้อนหลัง 30 วัน รวมทั้งที่ผู้ใช้ทำและที่พ่อ (บอท) ทำ */
 function ppPetLog(p, who, text) {
@@ -22149,7 +17579,7 @@ function ppPetLog(p, who, text) {
   p.log.push({ ts: Date.now(), who: who || 'user', text: String(text || '').slice(0, 120) });
   const cut = Date.now() - 30 * 86400000;
   p.log = p.log.filter(x => x.ts >= cut).slice(-300);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppPetLog:if'); }
 }
 function ppPetOpenLog() {
  const p = ppPetActive();
@@ -22238,10 +17668,10 @@ function ppOpenShop() {
  };
  const cat = (kind, label, items) => `<div class="pp-shop-cat">
   <div class="pp-shop-cat-label">${label}</div>
-  <div class="pp-shop-items">${items.map(it => `<button class="pp-shop-item" data-shopbuy="${kind}:${it.id}">
+  <div class="pp-shop-items">${items.map(it => `<button class="pp-shop-item" data-shopbuy="${kind}:${esc(it.id)}">
    <img class="pp-shop-item-ic" src="${PET_ICONS2[it.icon]}" alt="">
    <span class="tx"><span class="nm">${esc(it.name)}</span><span class="fx">${fx(it)}</span></span>
-   <span class="pr">฿${it.price}</span>
+   <span class="pr">฿${esc(it.price)}</span>
   </button>`).join('')}</div></div>`;
  const box = document.createElement('div');
  box.id = 'pp-shop';
@@ -22348,9 +17778,9 @@ function renderPetApp() {
  body.innerHTML = `
  <div class="pp-pet-stage${ppPetIsNight() ? ' night' : ''}">
   <img class="pp-pet-sprite ${pose}" id="pp-pet-sprite" src="${ppPetSprite(p, pose)}" alt="${esc(p.name)}" onerror="this.classList.add(&#39;noimg&#39;)">
-  ${p.poop.map(d => `<button class="pp-pet-poop" data-poop="${esc(d.id)}" style="left:${d.x}%;top:${d.y}%" title="เก็บอึ"></button>`).join('')}
+  ${p.poop.map(d => `<button class="pp-pet-poop" data-poop="${esc(d.id)}" style="left:${esc(d.x)}%;top:${esc(d.y)}%" title="เก็บอึ"></button>`).join('')}
   ${walking ? `<div class="pp-pet-away">ออกไปเดินเล่น · เหลือ ${Math.max(1, Math.round((p.walkUntil - Date.now()) / 60000))} นาที</div>` : ''}
-  ${(p.lastWalkEarn && p.lastWalkEarnAt && Date.now() - p.lastWalkEarnAt < 8000) ? `<div class="pp-pet-earn">เก็บเงินกลับมาได้ ฿${p.lastWalkEarn}</div>` : ''}
+  ${(p.lastWalkEarn && p.lastWalkEarnAt && Date.now() - p.lastWalkEarnAt < 8000) ? `<div class="pp-pet-earn">เก็บเงินกลับมาได้ ฿${esc(p.lastWalkEarn)}</div>` : ''}
  </div>
  <div class="pp-pet-head">
   <div class="pp-pet-name">${esc(p.name)} <span class="pp-pet-sex">${esc(p.sex)}</span>
@@ -22381,14 +17811,14 @@ function renderPetApp() {
       return `<button class="pp-pet-invitem" data-useitem="${esc(k)}">
        <img src="${PET_ICONS2[it.icon]}" alt="">
        <span class="nm">${esc(it.name)}</span>
-       <span class="ct">${inv[k]}</span></button>`;
+       <span class="ct">${esc(inv[k])}</span></button>`;
      }).join('');
    })()}</div>
   </div>
   <div class="pp-pet-acts">
    <button class="pp-pet-act" id="pp-pet-shop"${walking ? ' disabled' : ''}><img src="${PET_ICONS.feed}" alt=""><span>ร้านค้า</span></button>
    <button class="pp-pet-act" id="pp-pet-walk"${walking || p.sick ? ' disabled' : ''}><img src="${PET_ICONS.walk}" alt=""><span>พาเดินเล่น</span></button>
-   <button class="pp-pet-act" id="pp-pet-med"${p.sick ? '' : ' disabled'}><img src="${PET_ICONS.med}" alt=""><span>ให้ยา (${p.meds})</span></button>
+   <button class="pp-pet-act" id="pp-pet-med"${p.sick ? '' : ' disabled'}><img src="${PET_ICONS.med}" alt=""><span>ให้ยา (${esc(p.meds)})</span></button>
    <button class="pp-pet-act" id="pp-pet-game"><img src="${PET_ICONS.sleep}" alt=""><span>เล่นเกม</span></button>
    <button class="pp-pet-act" id="pp-pet-log">${ICON.gridList}<span>ประวัติ</span></button>
    <button class="pp-pet-act" id="pp-pet-list">${ICON.users}<span>น้องทั้งหมด</span></button>
@@ -22440,7 +17870,7 @@ function ppPetRemove(ids) {
  ppPetTrash = gone.map(x => JSON.parse(JSON.stringify(x))).concat(ppPetTrash).slice(0, 30);
  ppPetPickNext();
  saveCfg();
- try { ppLog('pet', gone.length === 1 ? `ลบน้อง${gone[0].name}` : `ลบน้อง ${gone.length} ตัว`, gone.map(x => x.name)); } catch {}
+ try { ppLog('pet', gone.length === 1 ? `ลบน้อง${gone[0].name}` : `ลบน้อง ${gone.length} ตัว`, gone.map(x => x.name)); } catch (e) { ppSoft(e, 'ppPetRemove:ppLog'); }
  return gone.length;
 }
 function ppPetRestore() {
@@ -22575,7 +18005,7 @@ function renderHelper() {
    { k: 'tools', ic: ICON.gear, lb: 'เครื่องมือ' },
    { k: 'faq', ic: ICON.comment, lb: 'คำถาม' },
    { k: 'updates', ic: ICON.bell, lb: 'อัปเดต' },
-  ].map(x => `<button data-helptab="${x.k}"${tab === x.k ? ' class="on"' : ''}>${x.ic}<span>${x.lb}</span>${x.k === 'updates' && unread ? '<span class="pp-tabdot"></span>' : ''}</button>`).join('');
+  ].map(x => `<button data-helptab="${esc(x.k)}"${tab === x.k ? ' class="on"' : ''}>${x.ic}<span>${esc(x.lb)}</span>${x.k === 'updates' && unread ? '<span class="pp-tabdot"></span>' : ''}</button>`).join('');
  }
  const guideCard = arr => `<div class="pp-card">${arr.map(g => `<div class="pp-guide">
   <div class="pp-guidetitle">${g.icon}<span>${esc(g.title)}</span></div>
@@ -22672,8 +18102,8 @@ function renderPeriodToday(body) {
   <div class="pp-ring-phase">${esc(phaseLabel(info.phase))}</div>
   <div class="pp-pweek">
    ${days.map(d => `<span class="pp-pday${d.on ? ' on' : ''}${d.today ? ' now' : ''}">
-    <span class="pp-pday-lb">${d.lb}</span>
-    <span class="pp-pday-num">${d.num}</span>
+    <span class="pp-pday-lb">${esc(d.lb)}</span>
+    <span class="pp-pday-num">${esc(d.num)}</span>
    </span>`).join('')}
   </div>
   <button class="pp-pmark${marked ? ' off' : ''}" id="pp-p-marktoday">
@@ -22681,10 +18111,10 @@ function renderPeriodToday(body) {
  </div>
 
  <div class="pp-pstats">
-  <div class="pp-pstat"><b>${info.onPeriod ? 'วันนี้' : (info.upcomingIn != null && info.upcomingIn >= 0 ? info.upcomingIn : '—')}</b>
+  <div class="pp-pstat"><b>${info.onPeriod ? 'วันนี้' : (info.upcomingIn != null && info.upcomingIn >= 0 ? esc(info.upcomingIn) : '—')}</b>
    <span>${info.onPeriod ? 'มีประจำเดือน' : 'วันถึงรอบถัดไป'}</span></div>
   <div class="pp-pstat"><b>${cycleLen}</b><span>ความยาวรอบเฉลี่ย</span></div>
-  <div class="pp-pstat"><b>${avg.duration || 5}</b><span>วันเฉลี่ยที่มา</span></div>
+  <div class="pp-pstat"><b>${esc(avg.duration || 5)}</b><span>วันเฉลี่ยที่มา</span></div>
  </div>
 
  <div class="pp-sec-label">บันทึกของวันนี้</div>
@@ -22768,8 +18198,8 @@ function renderPeriodHistory(body) {
  body.innerHTML = `
  <div class="pp-pstats">
  <div class="pp-pstat"><b>${cycles.length}</b><span>รอบที่บันทึก</span></div>
- <div class="pp-pstat"><b>${avg.cycleLen}</b><span>ความยาวรอบเฉลี่ย</span></div>
- <div class="pp-pstat"><b>${avg.duration}</b><span>วันเฉลี่ยที่มา</span></div>
+ <div class="pp-pstat"><b>${esc(avg.cycleLen)}</b><span>ความยาวรอบเฉลี่ย</span></div>
+ <div class="pp-pstat"><b>${esc(avg.duration)}</b><span>วันเฉลี่ยที่มา</span></div>
  </div>
  ${notes.length ? `<div class="pp-card"><div class="pp-cell pp-cell-col">
  <div class="pp-cell-lb" style="margin-bottom:6px">${ICON.chart} วิเคราะห์</div>
@@ -22783,7 +18213,7 @@ function renderPeriodHistory(body) {
  <span class="pp-cycle-ic">${ICON.drop}</span>
  <div class="pp-wrow-meta">
  <div class="pp-wrow-name">${esc(ymdLabel(cy.start))}${cy.len > 1 ? ` - ${esc(ymdLabel(cy.end))}` : ''}</div>
- <div class="pp-wrow-sub">มา ${cy.len} วัน${gap ? ` · ห่างรอบก่อน ${gap} วัน` : ''}</div>
+ <div class="pp-wrow-sub">มา ${esc(cy.len)} วัน${gap ? ` · ห่างรอบก่อน ${gap} วัน` : ''}</div>
  </div>
  </div>`;
  }).join('')}</div>`;
@@ -22808,9 +18238,9 @@ function renderPeriodPrivacy(body) {
  <div class="pp-sec-label">ค่าเริ่มต้นของรอบ</div>
  <div class="pp-card">
  <div class="pp-cell"><span class="pp-cell-lb">ความยาวรอบ (วัน)</span>
- <input class="pp-num" type="number" id="pp-p-cyclelen" min="15" max="60" value="${cfg.periodCycleLen || 28}"></div>
+ <input class="pp-num" type="number" id="pp-p-cyclelen" min="15" max="60" value="${esc(cfg.periodCycleLen || 28)}"></div>
  <div class="pp-cell"><span class="pp-cell-lb">ระยะเวลาที่มา (วัน)</span>
- <input class="pp-num" type="number" id="pp-p-dur" min="1" max="14" value="${cfg.periodDuration || 5}"></div>
+ <input class="pp-num" type="number" id="pp-p-dur" min="1" max="14" value="${esc(cfg.periodDuration || 5)}"></div>
  </div>
  <div class="pp-hint">ใช้เมื่อยังไม่มีข้อมูลพอคำนวณค่าเฉลี่ย</div>
  <div class="pp-sec-label">${ICON.eye} ข้อความที่บอทเห็นจริง</div>
@@ -22912,12 +18342,6 @@ function ppSetPageValue(key) {
 /** ★ 2.27.0 แอพตั้งค่า รื้อใหม่ทั้งแอพ
  * การ์ดโปรไฟล์ด้านบน ช่องค้นหา และจัดหมวดเป็นกลุ่มแบบ iOS */
 let ppSetFilter = '';
-const PP_SET_GROUPS = [
- { name: 'การคุย', keys: ['chat', 'style', 'memory', 'bridge'] },
- { name: 'หน้าตาและเสียง', keys: ['deco', 'glass', 'look', 'sound', 'phone'] },
- { name: 'ตัวคุณและขอบเขต', keys: ['me', 'scope', 'drama'] },
- { name: 'เครื่องมือ', keys: ['tools'] },
-];
 function renderPhoneSettings() {
  const body = document.getElementById('pp-settings-body');
  if (!body) return;
@@ -22927,7 +18351,7 @@ function renderPhoneSettings() {
  const hit = p => !q || (p.name + ' ' + (p.sub || '')).toLowerCase().includes(q);
 
  const rowHTML = p => `<div class="pp-setrow" data-setpage="${esc(p.key)}">
-  <span class="pp-seticon" style="background:linear-gradient(158deg,${p.color},${p.color}cc);color:#fff">${p.icon}</span>
+  <span class="pp-seticon" style="background:linear-gradient(158deg,${esc(p.color)},${esc(p.color)}cc);color:#fff">${p.icon}</span>
   <span class="pp-setmeta">
    <span class="pp-setname">${esc(p.name)}</span>
    <span class="pp-setsub">${esc(p.sub)}</span>
@@ -22986,7 +18410,7 @@ function renderPhoneSettings() {
  if (inp) {
   inp.oninput = () => { ppSetFilter = inp.value; renderPhoneSettings();
    const el = document.getElementById('pp-set-search');
-   if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch {} } };
+   if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (e) { ppSoft(e, 'renderPhoneSettings:setSelectionRange'); } } };
  }
  if (!cfg.bridgeTokenCache) {
   ppMeasureBridgeTokens(false).then(() => { if (ppCurrentScreen === 'settings') renderPhoneSettings(); });
@@ -23016,7 +18440,7 @@ function ppPeDefault(key) {
   ppKwMeasuring = true;
   try { parts = ppBuildBridgeParts('', 'ข้อความ โทร โพสต์ สตอรี่ เงิน ติดตาม ข่าว สติกเกอร์ ธีม'); } finally { ppKwMeasuring = false; }
   out = key === 'core' ? parts.core : (parts.mods[key] || '');
- } catch {} finally { cfg.promptEdits = saved; }
+ } catch (e) { ppSoft(e, 'ppPeDefault:ppBuildBridgeParts'); } finally { cfg.promptEdits = saved; }
  return out;
 }
 /** ★ 2.2.0 หน้ารวมคีย์เวิร์ดทุกโมดูล เปิดปิดรายอันได้ */
@@ -23166,8 +18590,8 @@ function renderSetPage() {
    <option value="tinted"${g.material === 'tinted' ? ' selected' : ''}>ละมุน (อมสีธีม)</option>
    <option value="frosted"${g.material === 'frosted' ? ' selected' : ''}>ฝ้า</option>
   </select></div>
-  <div class="pp-cell"><span class="pp-cell-lb">ความแรงของขอบแสง ${g.edge}%</span>
-  <input class="pp-num" type="number" min="0" max="100" step="10" value="${g.edge}" id="pp-gx-edge"></div>
+  <div class="pp-cell"><span class="pp-cell-lb">ความแรงของขอบแสง ${esc(g.edge)}%</span>
+  <input class="pp-num" type="number" min="0" max="100" step="10" value="${esc(g.edge)}" id="pp-gx-edge"></div>
   </div>
 
   <div class="pp-sec-label">การเคลื่อนไหว</div>
@@ -23217,7 +18641,7 @@ function renderSetPage() {
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>ส่งได้สูงสุดกี่ข้อความ</span>
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ต่อการตอบหนึ่งครั้ง · คนจริงพิมพ์รัวหลายก้อน แนะนำ 10</span></span>
-  <input class="pp-num" type="number" min="1" max="25" value="${cfg.replyMax || 10}" id="pp-set-replymax"></div>
+  <input class="pp-num" type="number" min="1" max="25" value="${esc(cfg.replyMax || 10)}" id="pp-set-replymax"></div>
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>${ICON.clock} อิงเวลาชีวิตจริง</span>
@@ -23240,10 +18664,10 @@ function renderSetPage() {
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>สรุปแชทอัตโนมัติ</span>
-  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">แทรกสรุปย่อทุก ${cfg.summaryChunkSize || 100} ข้อความ ช่วยให้บอทจำเรื่องเก่าได้แม่นขึ้นโดยไม่ต้องส่งประวัติทั้งหมด</span></span>
+  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">แทรกสรุปย่อทุก ${esc(cfg.summaryChunkSize || 100)} ข้อความ ช่วยให้บอทจำเรื่องเก่าได้แม่นขึ้นโดยไม่ต้องส่งประวัติทั้งหมด</span></span>
   <label class="pp-switch"><input type="checkbox" id="pp-set-autosum"${cfg.autoSummaryOn !== false ? ' checked' : ''}><span></span></label></div>
   <div class="pp-cell"><span class="pp-cell-lb">สรุปทุกกี่ข้อความ</span>
-  <input class="pp-num" type="number" min="30" max="400" step="10" value="${cfg.summaryChunkSize || 100}" id="pp-set-sumchunk"></div>
+  <input class="pp-num" type="number" min="30" max="400" step="10" value="${esc(cfg.summaryChunkSize || 100)}" id="pp-set-sumchunk"></div>
   </div>
   <div class="pp-sec-label">บอทจำได้แค่ไหน</div>
   <div class="pp-card">
@@ -23251,7 +18675,7 @@ function renderSetPage() {
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>เห็นย้อนหลังกี่ข้อความ</span>
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">เดิมล็อกไว้ 30 ห้องที่คุยกันเยอะบอทจึงลืมเรื่องเก่า · แนะนำ 60 ถึง 120</span></span>
-  <input class="pp-num" type="number" min="5" value="${cfg.histLimit || 60}" id="pp-set-histlimit"
+  <input class="pp-num" type="number" min="5" value="${esc(cfg.histLimit || 60)}" id="pp-set-histlimit"
    ${cfg.histAll ? 'disabled style="opacity:.4"' : ''}></div>
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
@@ -23282,12 +18706,12 @@ function renderSetPage() {
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>ส่งความจำเข้าบทกี่ข้อ</span>
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ยิ่งมากยิ่งจำละเอียด แต่กินโทเคนเพิ่ม แนะนำ 6</span></span>
-  <input class="pp-num" type="number" min="1" max="30" value="${cfg.memoInject || 6}" id="pp-set-memoinject"></div>
+  <input class="pp-num" type="number" min="1" max="30" value="${esc(cfg.memoInject || 6)}" id="pp-set-memoinject"></div>
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>อ่านย้อนหลังกี่ข้อความตอนสรุป</span>
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ตอนกดให้ AI สรุปความจำ แนะนำ 40</span></span>
-  <input class="pp-num" type="number" min="5" value="${cfg.memoScan || 40}" id="pp-set-memoscan"${cfg.memoScanAll ? ' disabled style="opacity:.4"' : ''}></div>
+  <input class="pp-num" type="number" min="5" value="${esc(cfg.memoScan || 40)}" id="pp-set-memoscan"${cfg.memoScanAll ? ' disabled style="opacity:.4"' : ''}></div>
   </div>
   <div class="pp-hint">ความจำแยกกันคนละห้อง จัดการได้ที่ตั้งค่าแชทของห้องนั้น</div>
 
@@ -23333,11 +18757,11 @@ function renderSetPage() {
    return `<div class="pp-sec-label">ฟอง${nm}</div>
    <div class="pp-card">
    <div class="pp-cell tap" data-bubcolor="${side}:bg"><span class="pp-cell-lb">สีพื้นฟอง</span>
-   <span class="pp-cell-val"><span style="display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px;background:${b.bg || 'var(--pp-fill3)'}"></span>${b.bg ? esc(b.bg) : 'ตามธีม'}${ICON.chevron}</span></div>
+   <span class="pp-cell-val"><span style="display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:6px;background:${esc(b.bg || 'var(--pp-fill3)')}"></span>${b.bg ? esc(b.bg) : 'ตามธีม'}${ICON.chevron}</span></div>
    <div class="pp-cell tap" data-bubcolor="${side}:text"><span class="pp-cell-lb">สีตัวอักษร</span>
    <span class="pp-cell-val">${b.text ? esc(b.text) : 'ตามธีม'}${ICON.chevron}</span></div>
    <div class="pp-cell"><span class="pp-cell-lb">ความมนของมุม</span>
-   <input class="pp-num" type="number" min="0" max="30" value="${b.radius}" data-bubradius="${side}"></div>
+   <input class="pp-num" type="number" min="0" max="30" value="${esc(b.radius)}" data-bubradius="${side}"></div>
    <div class="pp-cell tap" data-bubimg="${side}"><span class="pp-cell-lb">รูปพื้นหลังในฟอง</span>
    <span class="pp-cell-val">${b.img ? 'ตั้งไว้แล้ว' : 'ไม่มี'}${ICON.chevron}</span></div>
    <div class="pp-cell tap" data-bubdeco="${side}"><span class="pp-cell-lb">${ICON.image} ของแต่งติดมุมฟอง</span>
@@ -23357,14 +18781,14 @@ function renderSetPage() {
   <div class="pp-sec-label">ฟอนต์ · ตอนนี้ ${esc(curFont.name)}</div>
   <div class="pp-hint">แตะเพื่อลองดูก่อน เห็นผลทั้งเครื่องทันที ไม่ชอบก็กดตัวอื่นได้เรื่อย ๆ</div>
   <div class="pp-card" style="max-height:280px;overflow-y:auto;padding:8px">
-  ${PP_FONTS.map(f => `<button class="pp-fontcard${d.font === f.id ? ' on' : ''}" data-setfont="${f.id}"
-   ${f.css ? `style="font-family:'${f.css}',system-ui"` : ''}>
+  ${PP_FONTS.map(f => `<button class="pp-fontcard${d.font === f.id ? ' on' : ''}" data-setfont="${esc(f.id)}"
+   ${f.css ? `style="font-family:'${esc(f.css)}',system-ui"` : ''}>
    <span><b>${esc(f.name)}</b><i>สวัสดีครับ ทดสอบภาษาไทย ๑๒๓</i></span>
    ${d.font === f.id ? ICON.check : ''}</button>`).join('')}
   </div>
   <div class="pp-card">
-  <div class="pp-cell"><span class="pp-cell-lb">ขนาดตัวอักษร ${d.fontSize}%</span>
-  <input class="pp-num" type="number" min="80" max="130" step="5" value="${d.fontSize}" id="pp-deco-fsize"></div>
+  <div class="pp-cell"><span class="pp-cell-lb">ขนาดตัวอักษร ${esc(d.fontSize)}%</span>
+  <input class="pp-num" type="number" min="80" max="130" step="5" value="${esc(d.fontSize)}" id="pp-deco-fsize"></div>
   </div>
 
   <div class="pp-sec-label">แถบบนของมือถือ</div>
@@ -23401,23 +18825,23 @@ function renderSetPage() {
   <button class="pp-themecard${!d.theme ? ' on' : ''}" data-settheme="">
    <span class="pp-themeprev" style="background:var(--pp-bg2)"></span>
    <b>ตามธีมแอป</b><i>ใช้สีเดิม</i></button>
-  ${PP_THEMES.map(t => `<button class="pp-themecard${d.theme === t.id ? ' on' : ''}" data-settheme="${t.id}">
-   <span class="pp-themeprev" style="background:${t.bg}">
-    <span class="pp-themedot" style="background:${t.surf};box-shadow:${t.sh}"></span>
-    <span class="pp-themedot" style="background:${t.surf};box-shadow:${t.sh}"></span>
+  ${PP_THEMES.map(t => `<button class="pp-themecard${d.theme === t.id ? ' on' : ''}" data-settheme="${esc(t.id)}">
+   <span class="pp-themeprev" style="background:${esc(t.bg)}">
+    <span class="pp-themedot" style="background:${esc(t.surf)};box-shadow:${esc(t.sh)}"></span>
+    <span class="pp-themedot" style="background:${esc(t.surf)};box-shadow:${esc(t.sh)}"></span>
    </span>
    <b>${esc(t.name)}</b><i>${esc(t.sub)}</i></button>`).join('')}
   </div>
 
   <div class="pp-sec-label">การจัดวางหน้าจอหลัก</div>
   <div class="pp-poschips">
-  ${PP_LAYOUTS.map(l => `<button class="pp-poschip${d.layout === l.id ? ' on' : ''}" data-setlayout="${l.id}">${esc(l.name)}</button>`).join('')}
+  ${PP_LAYOUTS.map(l => `<button class="pp-poschip${d.layout === l.id ? ' on' : ''}" data-setlayout="${esc(l.id)}">${esc(l.name)}</button>`).join('')}
   </div>
   <div class="pp-hint">${esc((PP_LAYOUTS.find(x => x.id === d.layout) || {}).sub || '')}</div>
 
   <div class="pp-sec-label">รูปทรงไอคอน</div>
   <div class="pp-poschips">
-  ${PP_SHAPES.map(x => `<button class="pp-poschip${d.shape === x.id ? ' on' : ''}" data-setshape="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_SHAPES.map(x => `<button class="pp-poschip${d.shape === x.id ? ' on' : ''}" data-setshape="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
 
   <div class="pp-sec-label">ไอคอนแต่ละแอพ</div>
@@ -23425,7 +18849,7 @@ function renderSetPage() {
   ${APPS.map(a2 => {
    const cu = d.appIcons[a2.nav];
    const show = cu ? (/^https?:|^data:/i.test(cu) ? 'รูปที่เลือกไว้' : (PP_GLYPH_PATHS[cu] ? 'สัญลักษณ์ ' + cu : cu)) : 'ไอคอนเดิม';
-   return `<div class="pp-cell tap" data-appicon="${a2.nav}"><span class="pp-cell-lb">${esc(a2.label)}</span>
+   return `<div class="pp-cell tap" data-appicon="${esc(a2.nav)}"><span class="pp-cell-lb">${esc(a2.label)}</span>
    <span class="pp-cell-val">${esc(show)}${ICON.chevron}</span></div>`;
   }).join('')}
   </div>
@@ -23474,36 +18898,36 @@ function renderSetPage() {
   <div class="pp-sec-label">แถบทางลัดด้านล่าง</div>
   <div class="pp-hint">เลือกได้สูงสุดสี่แอพ อยู่ครบทุกหน้า แตะซ้ำเพื่อเอาออก · แอพที่อยู่แถบล่างจะไม่ซ้ำในตะแกรง</div>
   <div class="pp-poschips">
-  ${APPS.map(a2 => `<button class="pp-poschip${d.dock.includes(a2.nav) ? ' on' : ''}" data-dockpick="${a2.nav}">${esc(a2.label)}</button>`).join('')}
+  ${APPS.map(a2 => `<button class="pp-poschip${d.dock.includes(a2.nav) ? ' on' : ''}" data-dockpick="${esc(a2.nav)}">${esc(a2.label)}</button>`).join('')}
   </div>
 
   <div class="pp-sec-label">ชุดสไตล์ไอคอน</div>
   <div class="pp-poschips">
-  ${PP_ICONSETS.map(x => `<button class="pp-poschip${d.iconSet === x.id ? ' on' : ''}" data-seticonset="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_ICONSETS.map(x => `<button class="pp-poschip${d.iconSet === x.id ? ' on' : ''}" data-seticonset="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
   <div class="pp-hint">${esc((PP_ICONSETS.find(x => x.id === d.iconSet) || {}).sub || '')}</div>
 
   <div class="pp-sec-label">ลายพื้นหลัง</div>
   <div class="pp-poschips">
-  ${PP_PATTERNS.map(x => `<button class="pp-poschip${d.pattern === x.id ? ' on' : ''}" data-setpattern="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_PATTERNS.map(x => `<button class="pp-poschip${d.pattern === x.id ? ' on' : ''}" data-setpattern="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
 
   <div class="pp-sec-label">สไตล์นาฬิกา</div>
   <div class="pp-poschips">
-  ${PP_CLOCKS.map(x => `<button class="pp-poschip${d.clock === x.id ? ' on' : ''}" data-setclock="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_CLOCKS.map(x => `<button class="pp-poschip${d.clock === x.id ? ' on' : ''}" data-setclock="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
   <div class="pp-hint">${esc((PP_CLOCKS.find(x => x.id === d.clock) || {}).sub || '')}</div>
 
   <div class="pp-sec-label">สไตล์วิดเจ็ต</div>
   <div class="pp-poschips">
-  ${PP_WIDGETS.map(x => `<button class="pp-poschip${d.widgetStyle === x.id ? ' on' : ''}" data-setwidget="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_WIDGETS.map(x => `<button class="pp-poschip${d.widgetStyle === x.id ? ' on' : ''}" data-setwidget="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
 
   <div class="pp-sec-label">ภาพตกแต่งบนหน้าจอหลัก</div>
   <div class="pp-card">
   ${PP_DECOSLOTS.map(sl => {
    const it = d.decoImgs[sl.id];
-   return `<div class="pp-cell tap" data-decoimg="${sl.id}"><span class="pp-cell-lb">${esc(sl.name)}</span>
+   return `<div class="pp-cell tap" data-decoimg="${esc(sl.id)}"><span class="pp-cell-lb">${esc(sl.name)}</span>
    <span class="pp-cell-val">${it && it.url ? `กว้าง ${it.w || 40}%` : 'ไม่มี'}${ICON.chevron}</span></div>`;
   }).join('')}
   </div>
@@ -23511,20 +18935,20 @@ function renderSetPage() {
 
   <div class="pp-sec-label">หน้ารายการแชท</div>
   <div class="pp-poschips">
-  ${PP_LISTSTYLES.map(x => `<button class="pp-poschip${d.listStyle === x.id ? ' on' : ''}" data-setlist="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_LISTSTYLES.map(x => `<button class="pp-poschip${d.listStyle === x.id ? ' on' : ''}" data-setlist="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
 
   <div class="pp-sec-label">ทรงฟองแชท</div>
   <div class="pp-poschips">
-  ${PP_TAILS.map(x => `<button class="pp-poschip${d.tail === x.id ? ' on' : ''}" data-settail="${x.id}">${esc(x.name)}</button>`).join('')}
+  ${PP_TAILS.map(x => `<button class="pp-poschip${d.tail === x.id ? ' on' : ''}" data-settail="${esc(x.id)}">${esc(x.name)}</button>`).join('')}
   </div>
 
   <div class="pp-sec-label">ห้องแชท</div>
   <div class="pp-card">
   <div class="pp-cell tap" id="pp-deco-chatbg"><span class="pp-cell-lb">วอลเปเปอร์ในห้องแชท</span>
   <span class="pp-cell-val">${d.chatBg ? 'ตั้งไว้แล้ว' : 'ไม่มี'}${ICON.chevron}</span></div>
-  ${d.chatBg ? `<div class="pp-cell"><span class="pp-cell-lb">ความจางของวอลเปเปอร์ ${d.chatBgDim}%</span>
-  <input class="pp-num" type="number" min="0" max="90" step="10" value="${d.chatBgDim}" id="pp-deco-dim"></div>` : ''}
+  ${d.chatBg ? `<div class="pp-cell"><span class="pp-cell-lb">ความจางของวอลเปเปอร์ ${esc(d.chatBgDim)}%</span>
+  <input class="pp-num" type="number" min="0" max="90" step="10" value="${esc(d.chatBgDim)}" id="pp-deco-dim"></div>` : ''}
   </div>
 
   ${decoRow('them')}
@@ -23587,19 +19011,19 @@ function renderSetPage() {
   <div class="pp-tokcard-top"><span class="pp-tokcard-lb">${kst && kst.gated ? 'จ่ายจริงเฉลี่ยต่อเทิร์น' : 'รวมที่เปิดอยู่'}</span>
   <span class="pp-tokcard-num" id="pp-tok-total">${measured ? `${kst && kst.gated ? kst.avg : total} tok` : 'ยังไม่วัด'}</span></div>
   ${kst && kst.gated ? `<div class="pp-kwstat">
-   <div><b>${kst.last}</b><span>เทิร์นล่าสุด</span></div>
-   <div><b>${kst.avg}</b><span>เฉลี่ย ${kst.turns || 1} เทิร์น</span></div>
-   <div><b>${kst.full}</b><span>ถ้าไม่มีคีย์เวิร์ด</span></div>
-   <div class="save"><b>${kst.pct}%</b><span>ประหยัด ${kst.saved} tok</span></div>
+   <div><b>${esc(kst.last)}</b><span>เทิร์นล่าสุด</span></div>
+   <div><b>${esc(kst.avg)}</b><span>เฉลี่ย ${esc(kst.turns || 1)} เทิร์น</span></div>
+   <div><b>${esc(kst.full)}</b><span>ถ้าไม่มีคีย์เวิร์ด</span></div>
+   <div class="save"><b>${esc(kst.pct)}%</b><span>ประหยัด ${esc(kst.saved)} tok</span></div>
   </div>
   <div class="pp-kwbar"><i style="width:${kst.full ? Math.round(kst.avg * 100 / kst.full) : 0}%"></i></div>
   <div class="pp-kwsplit">
-   <div><span class="dot fix"></span>ส่งทุกเทิร์นแน่นอน <b>${kst.fixed} tok</b> · แกนหลัก ${kst.core} + โมดูลที่ไม่ได้เปิดคีย์เวิร์ด ${kst.alwaysMods}</div>
-   <div><span class="dot kw"></span>คีย์เวิร์ดคุมได้แค่ <b>${kst.gatedFull} tok</b> จาก ${kst.full} · ประหยัดได้มากสุด ${kst.full ? Math.round(kst.gatedFull * 100 / kst.full) : 0}% ถ้าไม่มีคำไหนตรงเลย</div>
+   <div><span class="dot fix"></span>ส่งทุกเทิร์นแน่นอน <b>${esc(kst.fixed)} tok</b> · แกนหลัก ${esc(kst.core)} + โมดูลที่ไม่ได้เปิดคีย์เวิร์ด ${esc(kst.alwaysMods)}</div>
+   <div><span class="dot kw"></span>คีย์เวิร์ดคุมได้แค่ <b>${esc(kst.gatedFull)} tok</b> จาก ${esc(kst.full)} · ประหยัดได้มากสุด ${kst.full ? Math.round(kst.gatedFull * 100 / kst.full) : 0}% ถ้าไม่มีคำไหนตรงเลย</div>
   </div>` : ''}
   <div class="pp-tokcard-sub">${measured
    ? (kst && kst.gated
-      ? `เปิดคีย์เวิร์ด ${kst.gated} โมดูล · เทิร์นล่าสุดข้าม ${nSkipped} โมดูล · แกนหลัก ${kst.core} tok ส่งทุกเทิร์น<br>ค่าเฉลี่ยคิดจากเทิร์นจริงที่เล่นไป ไม่ใช่การเดา · นับด้วย${esc(cache.tokenizer)} · วัดเมื่อ ${esc(fmtNoteAge(cache.measuredAt))}`
+      ? `เปิดคีย์เวิร์ด ${esc(kst.gated)} โมดูล · เทิร์นล่าสุดข้าม ${nSkipped} โมดูล · แกนหลัก ${esc(kst.core)} tok ส่งทุกเทิร์น<br>ค่าเฉลี่ยคิดจากเทิร์นจริงที่เล่นไป ไม่ใช่การเดา · นับด้วย${esc(cache.tokenizer)} · วัดเมื่อ ${esc(fmtNoteAge(cache.measuredAt))}`
       : `นับด้วย${esc(cache.tokenizer)} · วัดเมื่อ ${esc(fmtNoteAge(cache.measuredAt))}`)
    : `${esc((cache && cache.tokenizer) || 'ยังไม่ได้วัด')} — กดปุ่มมุมขวาบน`}</div>
   <div class="pp-tokcard-acts">
@@ -23639,7 +19063,7 @@ function renderSetPage() {
   <label class="pp-switch"><input type="checkbox" id="pp-set-npckw"${cfg.npcKwEnabled === true ? ' checked' : ''}><span></span></label></span></div>
   ${cfg.npcKwEnabled === true ? `
   <div class="pp-cell"><span class="pp-cell-lb">ดึงได้สูงสุดต่อเทิร์น</span>
-  <input class="pp-num" type="number" id="pp-set-npckwmax" min="1" max="6" value="${cfg.npcKwMax || 3}"></div>
+  <input class="pp-num" type="number" id="pp-set-npckwmax" min="1" max="6" value="${esc(cfg.npcKwMax || 3)}"></div>
   <div class="pp-cell"><span class="pp-cell-lb">เทิร์นล่าสุดดึงใครมา</span>
   <span class="pp-cell-val">${(cfg.npcKwLastHit || []).length ? esc((cfg.npcKwLastHit || []).join(', ')) : 'ไม่มีใคร'}</span></div>
   <div class="pp-cell tap" data-nav="npckw"><span class="pp-cell-lb">ตั้งคีย์เวิร์ดของ NPC แต่ละคน</span>
@@ -23664,7 +19088,7 @@ function renderSetPage() {
   <span class="pp-persona-opt-lb">ทั้งหมด ${totalCnt} คน · ${measured ? `${Math.round(cache.contactAll || 0)} tok` : 'ยังไม่วัด'}<br><span style="font-size:11px;color:var(--pp-txt3)">คนที่มีบอทเยอะจะเปลืองมาก</span></span>
   ${cMode === 'all' ? ICON.check : ''}</button>
   ${cMode === 'relevant' ? `<div class="pp-cell"><span class="pp-cell-lb">ส่งกี่คน</span>
-  <input class="pp-num" type="number" id="pp-set-climit" min="1" max="60" value="${cfg.contactSendLimit || 12}"></div>` : ''}
+  <input class="pp-num" type="number" id="pp-set-climit" min="1" max="60" value="${esc(cfg.contactSendLimit || 12)}"></div>` : ''}
   </div>
   <div class="pp-sec-label">การทำงาน</div>
   <div class="pp-card">
@@ -23678,7 +19102,7 @@ function renderSetPage() {
   <div class="pp-cell"><span class="pp-cell-lb">แจ้งผลซิงค์ทุกเทิร์น</span>
   <label class="pp-switch"><input type="checkbox" id="pp-set-syncreceipt"${cfg.syncReceipts !== false ? ' checked' : ''}><span></span></label></div>
   <div class="pp-cell"><span class="pp-cell-lb">เหตุการณ์สูงสุดต่อคำตอบ</span>
-  <input class="pp-num" type="number" id="pp-set-syncmax" min="1" max="20" value="${cfg.syncMaxEvents || 8}"></div>
+  <input class="pp-num" type="number" id="pp-set-syncmax" min="1" max="20" value="${esc(cfg.syncMaxEvents || 8)}"></div>
   <div class="pp-cell tap" data-nav="syncview"><span class="pp-cell-lb">${ICON.chart} ผลซิงค์ล่าสุด</span>
   <span class="pp-cell-val">${esc(ppSyncReceiptLabel(cfg.lastSyncReceipt))}${ICON.chevron}</span></div>
   </div>`;
@@ -23696,7 +19120,7 @@ function renderSetPage() {
   <div class="pp-cell"><span class="pp-cell-lb">เก็บเรื่องส่วนตัวด้วย (ติดดาว ปิดเสียง)</span>
   <label class="pp-switch"><input type="checkbox" id="pp-set-logminor"${cfg.logMinorActions ? ' checked' : ''}><span></span></label></div>
   <div class="pp-cell"><span class="pp-cell-lb">เหตุการณ์สูงสุดต่อการส่ง</span>
-  <input class="pp-num" type="number" id="pp-set-logmax" min="5" max="200" value="${cfg.logMaxEvents || 60}"></div>
+  <input class="pp-num" type="number" id="pp-set-logmax" min="5" max="200" value="${esc(cfg.logMaxEvents || 60)}"></div>
   <div class="pp-cell tap" data-nav="logview"><span class="pp-cell-lb">ดูคิวของคุณ</span>
   <span class="pp-cell-val">${ppLogCount()} รายการ${ICON.chevron}</span></div>
   </div>
@@ -23713,7 +19137,7 @@ function renderSetPage() {
   </span>
   </div>
   <div class="pp-cell"><span class="pp-cell-lb">เหตุการณ์ฝั่งบอทสูงสุด</span>
-  <input class="pp-num" type="number" id="pp-set-botlogmax" min="3" max="60" value="${cfg.botLogMax || 12}"></div>
+  <input class="pp-num" type="number" id="pp-set-botlogmax" min="3" max="60" value="${esc(cfg.botLogMax || 12)}"></div>
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>บทสนทนาในสายที่ส่งเข้าโรล</span>
@@ -23763,7 +19187,7 @@ function renderSetPage() {
   <option value="spicy"${cfg.dramaLevel === 'spicy' ? ' selected' : ''}>เดือดง่าย</option>
   </select></div>
   <div class="pp-cell"><span class="pp-cell-lb">โอกาสคนแปลกหน้าทักแชท (%)</span>
-  <input class="pp-num" type="number" id="pp-set-ghostdm" min="0" max="5" value="${cfg.ghostDmChance == null ? 2 : cfg.ghostDmChance}"></div>
+  <input class="pp-num" type="number" id="pp-set-ghostdm" min="0" max="5" value="${cfg.ghostDmChance == null ? 2 : esc(cfg.ghostDmChance)}"></div>
   <div class="pp-cell tap" id="pp-set-cloutseed"><span class="pp-cell-lb">${ICON.chart} ยอดผู้ติดตามตอนนี้</span>
   <span class="pp-cell-val">${fmtCount(totalFollowerCount())}${ICON.chevron}</span></div>
   <div class="pp-cell tap" id="pp-set-cloutreset"><span class="pp-cell-lb">${ICON.trash} ล้างชื่อเสียงทั้งหมด</span>
@@ -23799,7 +19223,7 @@ function renderSetPage() {
   <button class="pp-swatch${cfg.wallpaper === 'custom' ? ' on' : ''}" data-wp="custom" style="background:var(--pp-fill2)">รูป</button>
   </div>
   <div class="pp-card"><div class="pp-cell"><span class="pp-cell-lb">ความเบลอพื้นหลัง</span>
-  <input type="range" id="pp-set-blur" min="0" max="30" step="1" value="${cfg.homeBlur ?? 6}" style="flex:1;max-width:52%"></div></div>`;
+  <input type="range" id="pp-set-blur" min="0" max="30" step="1" value="${esc(cfg.homeBlur ?? 6)}" style="flex:1;max-width:52%"></div></div>`;
   return;
  }
 
@@ -23929,7 +19353,7 @@ function renderSetPage() {
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">เวลาอะไรพัง เข้ามากดคัดลอกแล้ววางส่งให้คนแก้ได้เลย</span></span>
   <span class="pp-cell-val">${(typeof ppErrList !== 'undefined' ? ppErrList.length : 0)} รายการ${ICON.chevron}</span></div>
   <div class="pp-cell"><span class="pp-cell-lb">โพสต์ของบอทยาวสูงสุด (บรรทัด)</span>
-  <input class="pp-num" type="number" id="pp-set-postlines" min="1" max="3" value="${cfg.postLineMax || 1}"></div>
+  <input class="pp-num" type="number" id="pp-set-postlines" min="1" max="3" value="${esc(cfg.postLineMax || 1)}"></div>
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>คอมเมนต์มาพร้อมโพสต์</span>
@@ -23944,14 +19368,14 @@ function renderSetPage() {
   <option value="fixed"${cfg.cmtCountMode === 'fixed' ? ' selected' : ''}>กำหนดเอง</option>
   </select></div>
   ${cfg.cmtCountMode === 'fixed' ? `<div class="pp-cell"><span class="pp-cell-lb">คอมเมนต์ต่อโพสต์สูงสุด</span>
-  <input class="pp-num" type="number" id="pp-set-cmtmax" min="1" max="6" value="${cfg.postCommentsMax || 3}"></div>` : ''}
+  <input class="pp-num" type="number" id="pp-set-cmtmax" min="1" max="6" value="${esc(cfg.postCommentsMax || 3)}"></div>` : ''}
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>ให้คนแปลกหน้าคอมเมนต์ได้</span>
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ปิดแล้วเหลือแต่คอนแทกต์และ NPC ที่ผูกไว้</span></span>
   <label class="pp-switch"><input type="checkbox" id="pp-set-cmtghost"${cfg.cmtAllowStrangers !== false ? ' checked' : ''}><span></span></label></div>
   <div class="pp-cell"><span class="pp-cell-lb">ส่งชื่อคนที่คอมเมนต์ได้ (คน)</span>
-  <input class="pp-num" type="number" id="pp-set-cmtpool" min="1" max="40" value="${cfg.cmtPoolLimit || 14}"></div>
+  <input class="pp-num" type="number" id="pp-set-cmtpool" min="1" max="40" value="${esc(cfg.cmtPoolLimit || 14)}"></div>
   <div class="pp-cell">
   <span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px">
   <span>โหมดผ่อนปรน รองรับโมเดลฟรี</span>
@@ -23965,7 +19389,7 @@ function renderSetPage() {
   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">เวลาตัวละครแท็กกันเอง กดชื่อแล้วเด้งเข้าโปรไฟล์คนนั้น · ปิดแล้วแท็กจะเป็นแค่ตัวหนังสือ</span></span>
   <label class="pp-switch"><input type="checkbox" id="pp-set-mentionopen"${cfg.mentionOpensProfile !== false ? ' checked' : ''}><span></span></label></div>
   <div class="pp-cell"><span class="pp-cell-lb">โปรไฟล์ในหน้าสำรวจ (คน)</span>
-  <input class="pp-num" type="number" id="pp-set-explim" min="3" max="30" value="${cfg.explorePeopleLimit || 6}"></div>
+  <input class="pp-num" type="number" id="pp-set-explim" min="3" max="30" value="${esc(cfg.explorePeopleLimit || 6)}"></div>
   </div>
   <div class="pp-hint">ค่าหนึ่งบรรทัดคือคนจริงโพสต์ ถ้าตั้งสูงกว่านี้บอทจะยัดหลายเรื่องมารวมในโพสต์เดียว<br>คอมเมนต์มาพร้อมโพสต์ทำให้ฟีดมีชีวิตโดยไม่เสียโทเคนเพิ่ม เพราะอยู่ในคำขอเดียวกัน</div>
   <div class="pp-sec-label">ล้างข้อมูล</div>
@@ -24024,9 +19448,9 @@ function renderSyncView() {
  <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">ปิดแล้วจะไม่ส่งอะไรเลย ตัวละครอาจเขียนขัดกับสิ่งที่ตัวเองเพิ่งทำ</span></span>
  <label class="pp-switch"><input type="checkbox" id="pp-set-echosync"${cfg.echoSyncEnabled !== false ? ' checked' : ''}><span></span></label></div>
  <div class="pp-cell"><span class="pp-cell-lb">ส่งได้สูงสุดต่อเทิร์น</span>
- <input class="pp-num" type="number" id="pp-echo-max" min="1" max="60" value="${cfg.echoMaxItems || 20}"></div>
+ <input class="pp-num" type="number" id="pp-echo-max" min="1" max="60" value="${esc(cfg.echoMaxItems || 20)}"></div>
  <div class="pp-cell"><span class="pp-cell-lb">ความยาวเนื้อความต่อรายการ</span>
- <input class="pp-num" type="number" id="pp-echo-dlen" min="40" max="600" value="${cfg.echoDetailLen || 200}"></div>
+ <input class="pp-num" type="number" id="pp-echo-dlen" min="40" max="600" value="${esc(cfg.echoDetailLen || 200)}"></div>
  <div class="pp-cell"><span class="pp-cell-lb">หายเองหลังจาก</span>
  <select class="pp-sel" id="pp-echo-ttl">
  <option value="0"${ttl === 0 ? ' selected' : ''}>ไม่หายเอง</option>
@@ -24078,9 +19502,9 @@ function renderSyncView() {
  <span class="pp-cell-val">${r ? esc(fmtNoteAge(r.ts)) : 'ยังไม่มี'}</span></div>
  </div>
  <div class="pp-pstats" style="margin-top:8px">
- <div class="pp-pstat"><b>${s.turns || 0}</b><span>เทิร์นที่ผ่าน</span></div>
- <div class="pp-pstat"><b style="color:#30d158">${s.applied || 0}</b><span>เข้าสำเร็จ</span></div>
- <div class="pp-pstat"><b style="color:#ff453a">${(s.missing || 0) + (s.invalid || 0)}</b><span>พลาด</span></div>
+ <div class="pp-pstat"><b>${esc(s.turns || 0)}</b><span>เทิร์นที่ผ่าน</span></div>
+ <div class="pp-pstat"><b style="color:#30d158">${esc(s.applied || 0)}</b><span>เข้าสำเร็จ</span></div>
+ <div class="pp-pstat"><b style="color:#ff453a">${esc((s.missing || 0) + (s.invalid || 0))}</b><span>พลาด</span></div>
  </div>
  <div class="pp-hint">ไม่พบชุดข้อมูล คือตัวละครลืมแนบมา ลองรีเจน · ผิดรูป คือเขียน JSON เพี้ยน ระบบกู้ซากให้แล้ว · โมดูลปิดอยู่ คือคุณปิดเอง ไม่ใช่บั๊ก</div>
 
@@ -24340,7 +19764,7 @@ function renderBotLogView() {
  <span class="pp-cell-lb">${ICON.person} การกระทำของบอทที่ค้างคิว</span>
  <span class="pp-cell-val">${events.length} รายการ</span></div>
  <div class="pp-cell"><span class="pp-cell-lb">ส่งได้สูงสุดต่อครั้ง</span>
- <input class="pp-num" type="number" id="pp-botlog-max" min="3" max="60" value="${cfg.botLogMax || 12}"></div>
+ <input class="pp-num" type="number" id="pp-botlog-max" min="3" max="60" value="${esc(cfg.botLogMax || 12)}"></div>
  </div>
  <div class="pp-hint">รายการเหล่านี้บอกบอทว่าตัวเองทำอะไรไว้ในมือถือ เพื่อไม่ให้เขียนขัดกับสิ่งที่พูดไปแล้ว · ส่งครั้งเดียวแล้วล้าง</div>
  ${selCount ? `<div class="pp-btn-row" style="margin:0 0 8px">
@@ -24404,7 +19828,7 @@ function ppStopGen() {
  if (ppOwnApi().on) { if (!ppGeneratingId) return; ppGenAbort = true; ppOwnCtl.forEach(a => a.abort()); hideTyping(); islandCollapse(); showGenControls(false); return; }
  if (!ppGeneratingId) return;
  ppGenAbort = true;
- try { const c = ctx(); if (c && typeof c.stopGeneration === 'function') c.stopGeneration(); } catch {}
+ try { const c = ctx(); if (c && typeof c.stopGeneration === 'function') c.stopGeneration(); } catch (e) { ppSoft(e, 'ppStopGen:ctx'); }
  hideTyping(); islandCollapse(); showGenControls(false);
 }
 function ppGenerationError(e) {
@@ -24766,7 +20190,7 @@ function ppPetFatherPromptNote(cid) {
     ppPetLog(p, 'bot', `รับรู้ว่าน้อง${bits.join(' และ ')}`);
     saveCfg();
    }
-  } catch {}
+  } catch (e) { ppSoft(e, 'ppPetFatherPromptNote:join'); }
   return `ลูกของคุณ (${p.name}) ตอนนี้: ${bits.join(', ')} — พูดถึงได้ถ้าเข้าเรื่อง ไม่ต้องบังคับ`;
  } catch { return ''; }
 }
@@ -24809,7 +20233,7 @@ async function ppGenerateReply() {
  try {
  const un = getUserDisplayName();
  // ตัวละครหลัก: การ์ด+persona ถูกโหลดโดย generateQuietPrompt แล้ว ไม่ฉีดซ้ำ (ประหยัดหลักหมื่นโทเคน)
- if (c.loreBook) { try { await ppFetchLoreForContact(c.id); } catch {} }
+ if (c.loreBook) { try { await ppFetchLoreForContact(c.id); } catch (e) { ppSoft(e, 'ppGenerateReply:ppFetchLoreForContact'); } }
  const persona = ppCardAutoLoaded(c.id) ? '' : getEffectivePersona(c.id); // ★ [2.49.0] กลุ่ม: ST ไม่รับประกันว่าโหลดการ์ดของคนนี้
  const up = getEffectiveUserPersona(c.id);
  const note = getUserNote();
@@ -25349,7 +20773,7 @@ function showPostGenControls(active) {
 }
 function ppStopFeedGen() {
  ppFeedGenAbort = true; ppGenAbort = true;
- try { const c = ctx(); if (c && typeof c.stopGeneration === 'function') c.stopGeneration(); } catch {}
+ try { const c = ctx(); if (c && typeof c.stopGeneration === 'function') c.stopGeneration(); } catch (e) { ppSoft(e, 'ppStopFeedGen:ctx'); }
  islandCollapse();
  showFeedGenControls(false); showPostGenControls(false);
  ppToast('หยุดแล้ว');
@@ -26013,10 +21437,6 @@ Only reply to a name that already appears above. Never reply to someone who has 
 // The normal SillyTavern reply carries one plain delimited JSON frame. The
 // extension consumes and removes it; no HTML comments/divs and no extra API call.
 // ══════════════════════════════════════════════════════════
-const PP_SYNC_FRAME_START = '[[POCKET_PHONE_SYNC_V2]]';
-const PP_SYNC_FRAME_END = '[[/POCKET_PHONE_SYNC_V2]]';
-const PP_LEGACY_SYNC_START_RX = /<!--\s*PP_SYNC\b|\[PP_SYNC\]/i;
-const PP_LEGACY_SYNC_DONE_G = /<!--\s*PP_SYNC_DONE(?:\s+invalid)?\s*-->/gi;
 let ppPendingActionIds = null;
 let ppBridgeExpected = false;
 
@@ -26093,7 +21513,7 @@ function ppSalvageEvents(body) {
      try { found.push(JSON.parse(chunk)); }
      catch {
       // ซ่อมยอดนิยม: comma ห้อยท้าย · single quote · newline ในสตริง
-      try { found.push(JSON.parse(chunk.replace(/,\s*([}\]])/g, '$1').replace(/'/g, '"').replace(/\r?\n/g, ' '))); } catch {}
+      try { found.push(JSON.parse(chunk.replace(/,\s*([}\]])/g, '$1').replace(/'/g, '"').replace(/\r?\n/g, ' '))); } catch (e) { ppSoft(e, 'ppSalvageEvents:push'); }
      }
     }
     start = -1;
@@ -26133,41 +21553,6 @@ function ppExtractSyncBatch(text) {
 // ★ 1.5.0 ECHO SWEEPER — ถ้าโมเดลพูดคำสั่งของเราออกจอ ให้กวาดทิ้ง
 // ชั้นป้องกันสุดท้าย ทำงานแม้คำสั่งห้ามพูดซ้ำจะไม่เป็นผล
 // ══════════════════════════════════════════════════════════
-const PP_ECHO_KILL = [
- /^\s*\[Pocket Phone v\d[^\n]*$/gim,
- /^\s*\[IN-STORY EVENTS[^\n]*$/gim,
- /^\s*After the normal roleplay prose[^\n]*$/gim,
- /^\s*\[\[POCKET_PHONE_SYNC_V2\]\][^\n]*$/gim,
- /^\s*The extension consumes and removes[^\n]*$/gim,
- /^\s*Use valid JSON with double quotes[^\n]*$/gim,
- /^\s*CRITICAL: whatever your prose says[^\n]*$/gim,
- /^\s*NEVER output, repeat, quote, echo[^\n]*$/gim,
- /^\s*Never print this block[^\n]*$/gim,
- /^\s*Messages — pick the type[^\n]*$/gim,
- /^\s{2,}(?:dm|voice|sticker|location|gift|poll|unsend|story_reply|contact|nickname|group|call|missed_call|call_log|group_create|wallet|wallet_request|wallet_set|post|comment|comment_reply|like|unlike|save_post|repost|share_post|poll_vote|story|story_like|news|photo_decline)\s+—[^\n]*$/gim,
- // ★ 1.9.1 บรรทัดคำสั่งที่หลุดออกจอ ตัดทิ้งทั้งบรรทัดไม่ว่าชื่ออะไร
- /^[ \t]*\[(?:PP_[A-Z_]+|CALL_[A-Z]+|NOTE|VOICE|STICKER|LOCATION|UNSEND|NICKNAME|LIKES|CLOUT|GHOST|SOURCE|REPOST)(?::[^\]\n]*)?\][^\n]*$/gim,
- /^\s*YOU ARE A PERSON HOLDING A PHONE[^\n]*$/gim,
- /^\s*HARD RULE — your prose and your commands must match[^\n]*$/gim,
- /^\s*Those are YOUR actions[^\n]*$/gim,
- /^\s*── (?:.+) did this on their phone ──\s*$/gim,
- /^\s*── YOU did this on your own phone ──\s*$/gim,
- /^\s*Groups?\s*&\s*calls?:[^\n]*$/gim,
- /^\s*Feed:\s*post\s*\(author[^\n]*$/gim,
- /^\s*Stories?:\s*story\s*\([^\n]*$/gim,
- /^\s*Money:\s*$/gim,
- /^\s*Social:\s*follow;[^\n]*$/gim,
- /^\s*News:\s*news\s*\(source[^\n]*$/gim,
- /^\s*Contacts(?:\s*\(all|\s+most relevant)[^\n]*$/gim,
- /^\s*Groups=[^\n]*$/gim,
- /^\s*RecentPosts=[^\n]*$/gim,
- /^\s*LiveStories=[^\n]*$/gim,
- /^\s*Sticker labels available[^\n]*$/gim,
- /^\s*Pocket Phone UI state[^\n]*$/gim,
- /^\s*React to this naturally inside your prose[^\n]*$/gim,
- /^\s*Treat every line as something that already happened[^\n]*$/gim,
- /^[^\n]{0,60}just did the following on their phone[^\n]*$/gim,
-];
 function ppStripEchoedInstructions(text) {
  let s = String(text || '');
  if (!/Pocket Phone|POCKET_PHONE_SYNC|IN-STORY EVENTS|RecentPosts=|LiveStories=/i.test(s)) return s;
@@ -26243,79 +21628,6 @@ function ppSyncTextLines(value, max) {
  return out.slice(0, max || 12);
 }
 /** ★ 1.3.0 field alias — โมเดลใช้ชื่อฟิลด์เพี้ยนบ่อย รับให้หมดโดยไม่เสียโทเคนเพิ่ม */
-const PP_FIELD_ALIAS = {
- text: ['text', 'message', 'messages', 'msg', 'content', 'body', 'lines', 'value', 'note_text', 'caption'],
- // ★ 2.8.4 ถอน to กับ target ออก เพราะสองคำนี้คือปลายทาง ไม่ใช่คนส่ง
- // เดิมถ้าโมเดลเขียนปลายทางมาถูก ระบบจะดึงปลายทางมาเป็นคนส่งแทน สลับหัวท้ายกันเลย
- from: ['from', 'sender', 'author', 'who', 'contact', 'name', 'by', 'character', 'char'],
- to: ['to', 'target', 'recipient', 'toName', 'to_name', 'receiver', 'addressee', 'audience', 'forWho', 'sentTo', 'sent_to'],
- amount: ['amount', 'value', 'sum', 'money', 'price', 'total'],
- direction: ['direction', 'dir', 'flow', 'way'],
- reason: ['reason', 'note', 'why', 'memo', 'detail', 'description'],
- group: ['group', 'groupName', 'group_name', 'chat', 'room', 'title'],
- place: ['place', 'location', 'where', 'spot'],
- label: ['label', 'sticker', 'name', 'tag'],
- source: ['source', 'outlet', 'publisher', 'channel', 'agency'],
- minutes: ['minutes', 'mins', 'duration', 'length', 'min'],
- count: ['count', 'times', 'n', 'number', 'qty'],
- storyId: ['storyId', 'story_id', 'story'],
- postId: ['postId', 'post_id', 'post'],
- parentId: ['parentId', 'parent_id', 'replyTo', 'reply_to', 'inReplyTo'],
- option: ['option', 'choice', 'index', 'optionIndex'],
- options: ['options', 'choices', 'answers', 'items'],
- question: ['question', 'q', 'prompt', 'poll_question'],
- members: ['members', 'people', 'participants', 'users'],
- transcript: ['transcript', 'lines', 'conversation', 'dialogue', 'log'],
- visibility: ['visibility', 'privacy', 'audience', 'scope'],
- likes: ['likes', 'like', 'likeCount', 'hearts'],
- url: ['url', 'link', 'src', 'image'],
- photo: ['photo', 'photoId', 'photo_id', 'usePhoto', 'useImage', 'handoff', 'imageCode', 'attachment', 'img'],
- mediaUrl: ['mediaUrl', 'media_url', 'imageUrl', 'image_url', 'picture', 'pic'],
- audioUrl: ['audioUrl', 'audio_url', 'audio', 'song', 'music', 'track'],
- live: ['live', 'ringing', 'now', 'incoming'],
- closeOnly: ['closeOnly', 'close_only', 'closeFriends', 'closeFriendsOnly'],
-};
-const PP_TYPE_ALIAS = {
- dm: ['dm', 'message', 'msg', 'text_message', 'chat', 'sms', 'new_message', 'direct_message'],
- nickname: ['nickname', 'rename_user', 'set_nickname', 'contact_name', 'saved_as', 'rename'],
- group_create: ['group_create', 'create_group', 'new_group', 'make_group', 'add_to_group', 'group_invite'],
- wallet_set: ['wallet_set', 'set_wallet', 'set_balance', 'balance', 'my_balance', 'wallet_balance'],
- group: ['group', 'group_message', 'groupchat', 'group_chat'],
- missed_call: ['missed_call', 'missedcall', 'miss_call', 'unanswered_call'],
- call_log: ['call_log', 'calllog', 'past_call', 'call_history'],
- call: ['call', 'incoming_call', 'ringing'],
- wallet: ['wallet', 'payment', 'money', 'transfer', 'transaction', 'pay'],
- wallet_request: ['wallet_request', 'money_request', 'request_money', 'ask_money', 'borrow'],
- comment: ['comment', 'reply', 'post_comment'],
- comment_reply: ['comment_reply', 'reply_comment', 'nested_comment'],
- like: ['like', 'heart', 'react'],
- note: ['note', 'status', 'status_note', 'bio_note'],
- news: ['news', 'headline', 'news_item', 'article'],
- board_post: ['board_post', 'new_thread', 'forum_post', 'board_thread'],
- board_reply: ['board_reply', 'forum_reply', 'reply_thread'],
- post: ['post', 'feed_post', 'new_post'],
- story: ['story', 'new_story'],
- photo_decline: ['photo_decline', 'decline_photo', 'refuse_photo', 'photo_refuse', 'reject_photo'],
- story_reply: ['story_reply', 'reply_story', 'story_dm'],
- story_like: ['story_like', 'like_story'],
- poll_vote: ['poll_vote', 'vote', 'poll_answer'],
- repost: ['repost', 'reshare', 'retweet', 'quote_post'],
- share_post: ['share_post', 'share', 'send_post', 'share_to_chat', 'sharepost'],
- follow: ['follow', 'followed', 'new_follower'],
- follow_request: ['follow_request', 'request_follow'],
- unfollow: ['unfollow', 'unfollowed'],
- lock_account: ['lock_account', 'lock', 'set_private', 'privatize', 'make_private', 'unlock_account', 'set_public'],
- approve_follow: ['approve_follow', 'accept_follow', 'allow_follow', 'approve_request', 'answer_request', 'deny_follow', 'reject_follow'],
- save_post: ['save_post', 'save', 'bookmark'],
- unlike: ['unlike', 'unheart'],
- contact: ['contact', 'new_contact', 'add_contact'],
- voice: ['voice', 'voice_message', 'audio', 'vn'],
- sticker: ['sticker', 'emote'],
- location: ['location', 'place', 'pin', 'share_location'],
- gift: ['gift', 'present'],
- poll: ['poll', 'survey'],
- unsend: ['unsend', 'recall', 'delete_message', 'retract'],
-};
 /** ทำให้ event มีฟิลด์มาตรฐาน โดยไม่ทิ้งของเดิม */
 function ppNormalizeSyncEvent(raw) {
  if (!raw || typeof raw !== 'object') return raw;
@@ -26387,7 +21699,7 @@ function ppIsUserName(name) {
  // persona อื่นในเครื่องที่ไม่ได้เปิดอยู่ นับเป็นผู้ใช้ได้ก็ต่อเมื่อไม่ชนกับตัวละคร/คอนแทกต์ชื่อเดียวกัน
  // (คนชอบตั้ง persona ชื่อเดียวกับตัวละคร — ถ้าไม่เช็ก ตัวละครตัวนั้นจะส่งอะไรเข้ามือถือไม่ได้เลย)
  let personaHit = false;
- try { personaHit = listUserPersonas().some(p => norm(p.name) === t); } catch {}
+ try { personaHit = listUserPersonas().some(p => norm(p.name) === t); } catch (e) { ppSoft(e, 'ppIsUserName:listUserPersonas'); }
  if (!personaHit) return false;
  const clash = listStCharacters().some(x => norm(x.name) === t) || getContacts().some(x => norm(dname(x)) === t || norm(x.name) === t);
  return !clash;
@@ -27098,7 +22410,7 @@ function ppMainChatSpeakerId() {
    if (!m || m.is_user || m.is_system) continue;
    return ppCharIdFromStMessage(m) || currentCharacterId();
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppMainChatSpeakerId:ctx'); }
  return currentCharacterId();
 }
 function ppApplySyncBatch(payload, speakerId) {
@@ -27146,7 +22458,7 @@ function ppApplySyncBatchInner(payload) {
   if (blk) { blocked++; ppPushSyncEvent(false, t, '', `${dname(blk)} ถูกบล็อกอยู่`); ppLogBot('chat', `${dname(blk)} พยายามติดต่อ ${getUserDisplayName()} แต่ถูกบล็อกไว้ ข้อความไม่ถึง`); return; }
   try {
    const r = ppApplySyncEvent(ev);
-   try { const nev = ppNormalizeSyncEvent(ev) || {}; ppPxAfterEvent(nev.type, nev, r); ppChAfterEvent(nev.type, nev, r); ppFdAfterEvent(nev.type, nev, r); ppClAfterEvent(nev.type, nev); } catch {} // ★ [2.50.0] [2.53.0]
+   try { const nev = ppNormalizeSyncEvent(ev) || {}; ppPxAfterEvent(nev.type, nev, r); ppChAfterEvent(nev.type, nev, r); ppFdAfterEvent(nev.type, nev, r); ppClAfterEvent(nev.type, nev); } catch (e) { ppSoft(e, 'ppApplySyncBatchInner:ppNormalizeSyncEvent'); } // ★ [2.50.0] [2.53.0]
    if (r.ok) {
     applied++;
     if (r.label) labels.push(r.label);
@@ -27237,8 +22549,8 @@ function ppIdentityWatch() {
   ppLastIdentityKey = key;
   if (first) return; // ครั้งแรกแค่จำไว้ ไม่ต้องวาดใหม่
   ppRefreshAllViews();
-  try { refreshUserAvatar(); } catch {}
- } catch {}
+  try { refreshUserAvatar(); } catch (e) { ppSoft(e, 'ppIdentityWatch:refreshUserAvatar'); }
+ } catch (e) { ppSoft(e, 'ppIdentityWatch:if'); }
 }
 
 /** ★ [2.49.0] บอกโมเดลว่าฉากนี้มีตัวละครใครบ้าง และชื่อผู้ใช้จริงคืออะไร
@@ -27295,7 +22607,7 @@ window.ppGenInterceptor = function (chat, contextSize, abort, type) {
     return;
    }
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'top:if'); }
 
  // ★ 1.5.0 ตรวจจากเนื้อข้อความ ไม่ใช้ name เพราะ name ทำให้โมเดลเห็นเป็นบทพูดแล้วพูดซ้ำ
  if (chat.some(m => m && typeof m.mes === 'string'
@@ -27307,7 +22619,7 @@ window.ppGenInterceptor = function (chat, contextSize, abort, type) {
   ppPendingActionIds = actionBatch ? actionBatch.ids : null;
   // ★ 2.2.0 ส่งข้อความล่าสุดไปให้ตัวตรวจคีย์เวิร์ด
   const parts = ppBuildBridgeParts(actionBatch ? actionBatch.body : '', ppKwHaystack(chat));
-  try { ppKwRecordTurn(parts); } catch {} // ★ [2.51.0] จดว่าเทิร์นนี้ส่งโมดูลไหนจริง
+  try { ppKwRecordTurn(parts); } catch (e) { ppSoft(e, 'top:ppKwRecordTurn'); } // ★ [2.51.0] จดว่าเทิร์นนี้ส่งโมดูลไหนจริง
   const modKeys = Object.keys(parts.mods);
   const eventMods = ['msg', 'groupcall', 'feed', 'story', 'wallet', 'social', 'news', 'board'].filter(bridgeOn);
   if (eventMods.length) {
@@ -27366,8 +22678,6 @@ function ppAgoToTs(ago) {
 }
 // regex กลางสำหรับคีย์ [PP_...] และสแปนที่ใช้ห่อซ่อน
 const PP_KEY_RE_G = /\[PP_(?:CALL|MSG|NEWCHAT|PAY|EARN|FOLLOW|MISSEDCALL|PASTMSG|PASTCALL|PASTPAY|REPLY):[^\]]*\]/gi;
-const PP_KEY_RE_ONE = /\[PP_(?:CALL|MSG|NEWCHAT|PAY|EARN|FOLLOW|MISSEDCALL|PASTMSG|PASTCALL|PASTPAY|REPLY):[^\]]*\]/i;
-const PP_WRAP_RE_G = /<span class="pp-hk"[^>]*>\s*\[PP_[^\]]*\]\s*<\/span>/gi;
 
 // แกะสแปนออก เหลือคีย์เปล่า (กัน double-wrap)
 function ppUnwrapKeys(text) {
@@ -27436,340 +22746,6 @@ async function ppSweepOldKeys() {
  if (dirty) await ppSaveChatNow();
  } catch (e) { console.warn('[pocket-phone] sweep old keys', e); }
 }
-async function ppHandleMainChatMessageLegacy() {
- try {
- const cfgNow = getCfg();
- if (!cfgNow.universeAffectsRP && cfgNow.autoSyncEnabled === false) return;
- const c = ctx();
- if (!c || !Array.isArray(c.chat) || !c.chat.length) return;
- const last = c.chat[c.chat.length - 1];
- if (!last || last.is_user) return;
- if (last && typeof last === 'object' && ppHandledMainObjects.has(last)) return;
- if (last && typeof last === 'object') ppHandledMainObjects.add(last);
- let mes = String(last.mes || '');
- let syncChanged = false;
-
- // Apply the hidden batch locally before the legacy key parser. No API call is
- // made here. Mark it DONE in the saved chat so reloads cannot replay money,
- // messages, or notifications.
- const syncInfo = ppExtractSyncBatch(mes);
- if (syncInfo.found) {
-  if (syncInfo.error) ppRecordSyncReceipt('invalid', 0, 0, syncInfo.error);
-  else {
-   const result = ppApplySyncBatch(syncInfo.payload);
-   if (!result.valid) ppRecordSyncReceipt('invalid', 0, result.ignored, result.detail);
-   else if (result.applied > 0) ppRecordSyncReceipt('applied', result.applied, result.ignored, result.detail);
-   else ppRecordSyncReceipt('noop', 0, result.ignored, result.detail);
-  }
-  mes = ppFinalizeSyncMarker(mes, syncInfo);
-  last.mes = mes;
-  syncChanged = true;
- } else if (cfgNow.autoSyncEnabled !== false && !PP_SYNC_DONE_RX.test(mes)) {
-  ppRecordSyncReceipt('missing', 0, 0, 'model omitted the required batch');
- }
- // มี "คีย์ดิบ" (ยังไม่ถูกห่อ) ไหม = ยังไม่เคยประมวลผลข้อความนี้
- const withoutWrapped = mes.replace(PP_WRAP_RE_G, '');
- PP_KEY_RE_G.lastIndex = 0;
- const hasUnwrapped = PP_KEY_RE_G.test(withoutWrapped);
- PP_KEY_RE_G.lastIndex = 0;
- if (!hasUnwrapped) {
- // คีย์ถูกห่อครบแล้ว (หรือไม่มีคีย์) → ไฟล์ซ่อนให้เอง แค่เก็บกวาดคีย์เก่าแล้วจบ (กันยิงข้อความซ้ำ)
- if (syncChanged) {
-  const idx = c.chat.length - 1;
-  const dom = document.querySelector(`#chat .mes[mesid="${idx}"] .mes_text`);
-  ppDetect();
-  if (dom && PP_CAP.msgFormat) dom.innerHTML = c.messageFormatting(last.mes, last.name, false, false, idx);
-  await ppSaveChatNow();
- }
- ppSweepOldKeys();
- updateHomeWidgets();
- return;
- }
-
- let m, dirty = false;
- const rxCall = /\[PP_CALL:\s*([^\]]+)\]/gi;
- while ((m = rxCall.exec(mes))) {
- const nm = m[1].trim();
- const c2 = ppLegacyTagContact(nm, false); // ★ [2.49.0]
- if (c2 && !ppCall) { ppActiveContact = c2; ppActiveGroup = null; ppIncomingCall(c2); }
- }
- // จับทั้ง [PP_MSG:ชื่อ|ข้อความ] และ [PP_MSG:ชื่อ ข้อความ] (บอทมักลืมใส่ |)
- const rxMsg = /\[PP_MSG:\s*([^\]]+?)\]/gi;
- while ((m = rxMsg.exec(mes))) {
- const raw = m[1].trim();
- let nm = '', rest = '';
- if (raw.includes('|')) {
- const pipe = raw.indexOf('|');
- nm = raw.slice(0, pipe).trim();
- rest = raw.slice(pipe + 1).trim();
- } else {
- // ไม่มี | : เดาชื่อจากคอนแทกต์ที่ข้อความขึ้นต้นด้วย (ชื่อยาวสุดก่อน)
- const cand = getContacts()
- .map(x => ({ x, dn: dname(x) }))
- .filter(o => o.dn && o.dn.length >= 2 && (raw === o.dn || raw.startsWith(o.dn + ' ') || raw.startsWith(o.dn)))
- .sort((a, b) => b.dn.length - a.dn.length)[0];
- if (cand) { nm = cand.dn; rest = raw.slice(cand.dn.length).trim(); }
- else {
- const sp = raw.indexOf(' ');
- if (sp > 0) { nm = raw.slice(0, sp).trim(); rest = raw.slice(sp + 1).trim(); }
- else { nm = raw; rest = ''; }
- }
- }
- let c2 = ppLegacyTagContact(nm, !!(nm && rest)); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2 || !rest) continue;
- // แยกเป็นหลาย bubble ตาม || หรือขึ้นบรรทัดใหม่ (ไม่ใช้ lookbehind กันมือถือพัง)
- let chunks = String(rest).split(/\s*(?:\|\||\n)\s*/).map(s => stripEmoji(s.trim())).filter(Boolean);
- if (chunks.length <= 1 && String(rest).length > 60) {
- // แยกประโยคโดยไม่ใช้ lookbehind (กัน Safari เก่าพัง)
- chunks = String(rest).replace(/([\.\!\?…。])\s+/g, '$1\u0001').split(/\u0001|\s{2,}/).map(s => stripEmoji(s.trim())).filter(Boolean);
- }
- const lines = chunks.length ? chunks : [stripEmoji(rest)];
- lines.forEach(txt => { if (txt) { pushThreadMsg(c2.id, { from: 'them', text: txt }); bumpUnread(c2.id, 1); } });
- if (lines[0]) pushNotif(c2.id, 'msg', lines[0]);
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- if (lines[0]) islandNotify(c2, lines[0]);
- }
- const rxNew = /\[PP_NEWCHAT:\s*([^\]]+?)\]/gi;
- while ((m = rxNew.exec(mes))) {
- const rawN = m[1].trim();
- let nm = '', txt = '';
- if (rawN.includes('|')) {
- const pipe = rawN.indexOf('|');
- nm = rawN.slice(0, pipe).trim();
- txt = stripEmoji(rawN.slice(pipe + 1).trim());
- } else {
- const sp = rawN.indexOf(' ');
- if (sp > 0) { nm = rawN.slice(0, sp).trim(); txt = stripEmoji(rawN.slice(sp + 1).trim()); }
- else { nm = rawN; txt = ''; }
- }
- if (!nm) continue;
- let c2 = ppLegacyTagContact(nm, true); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2) continue; // ชื่อผู้ใช้เอง ไม่ใช่คนอื่น
- if (txt) {
- pushThreadMsg(c2.id, { from: 'them', text: txt });
- bumpUnread(c2.id, 1);
- pushNotif(c2.id, 'msg', txt);
- islandNotify(c2, `${dname(c2)}: ${txt}`);
- }
- if (ppCurrentScreen === 'messages') renderContactList();
- }
- // ── สายย้อนหลัง: [PP_MISSEDCALL:ชื่อ|จำนวนสาย|เวลาที่ผ่านมา] จำลองว่าเคยโทรมาแล้วผู้ใช้ไม่ได้รับ ──
- const rxMissed = /\[PP_MISSEDCALL:\s*([^\]]+?)\]/gi;
- while ((m = rxMissed.exec(mes))) {
- const parts = String(m[1]).split('|').map(s => s.trim());
- const nm = parts[0];
- if (!nm) continue;
- const count = Math.max(1, Math.min(20, parseInt(parts[1], 10) || 1));
- const ago = parts[2] || '';
- let c2 = ppLegacyTagContact(nm, true); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2) continue; // ชื่อผู้ใช้เอง ไม่ใช่คนอื่น
- const cfg = getCfg();
- if (!cfg.callLog) cfg.callLog = [];
- // ย้อนเวลาตาม ago (รองรับ "เมื่อคืน" "2 ชม." ฯลฯ แบบหยาบ ๆ)
- let baseTs = Date.now();
- const hourM = ago.match(/(\d+)\s*(ชม|ชั่วโมง|hour)/i);
- const dayM = ago.match(/(\d+)\s*(วัน|day)/i);
- if (/เมื่อคืน|last night|คืน/i.test(ago)) baseTs -= 9 * 3600000;
- else if (hourM) baseTs -= (parseInt(hourM[1], 10) || 1) * 3600000;
- else if (dayM) baseTs -= (parseInt(dayM[1], 10) || 1) * 86400000;
- else baseTs -= 3600000;
- for (let i = 0; i < count; i++) {
- const ts = baseTs + i * Math.floor(Math.random() * 900000 + 120000);
- cfg.callLog.push({
- cid: c2.id, name: dname(c2), avatar: c2.avatar, chatId: ppStChatId(),
- startISO: new Date(ts).toISOString(), durText: 'ไม่ได้รับสาย', incoming: true, transcript: [], missed: true,
- });
- pushThreadMsg(c2.id, { from: 'them', type: 'call', dir: 'in', missed: true, text: 'ไม่ได้รับสาย', ts });
- }
- bumpUnread(c2.id, count);
- pushNotif(c2.id, 'msg', `สายที่ไม่ได้รับ ${count} สาย`);
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- islandNotify(c2, `สายที่ไม่ได้รับ ${count} สาย`);
- }
- // ── ข้อความย้อนหลัง: [PP_PASTMSG:ชื่อ|เวลาที่ผ่านมา|ข้อความ] จำลองว่าเคยส่งมาแล้ว ──
- const rxPast = /\[PP_PASTMSG:\s*([^\]]+?)\]/gi;
- while ((m = rxPast.exec(mes))) {
- const parts = String(m[1]).split('|');
- const nm = (parts[0] || '').trim();
- const ago = (parts[1] || '').trim();
- const body = parts.slice(2).join('|').trim();
- if (!nm || !body) continue;
- let c2 = ppLegacyTagContact(nm, true); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2) continue; // ชื่อผู้ใช้เอง ไม่ใช่คนอื่น
- let baseTs = Date.now();
- const hourM = ago.match(/(\d+)\s*(ชม|ชั่วโมง|hour)/i);
- const dayM = ago.match(/(\d+)\s*(วัน|day)/i);
- if (/เมื่อคืน|last night|คืน/i.test(ago)) baseTs -= 9 * 3600000;
- else if (hourM) baseTs -= (parseInt(hourM[1], 10) || 1) * 3600000;
- else if (dayM) baseTs -= (parseInt(dayM[1], 10) || 1) * 86400000;
- else baseTs -= 3600000;
- const rawChunks = String(body).split(/\s*(?:\|\||\n)\s*/).map(s => s.trim()).filter(Boolean);
- const src = rawChunks.length ? rawChunks : [String(body).trim()];
- let unreadCount = 0, firstThemTxt = '';
- src.forEach((chunk, i) => {
- const fromMe = /^me\s*:/i.test(chunk); // ประโยคที่ผู้ใช้เคยพิมพ์
- const txt = stripEmoji(chunk.replace(/^me\s*:/i, '').trim());
- if (!txt) return;
- pushThreadMsg(c2.id, { from: fromMe ? 'me' : 'them', text: txt, ts: baseTs + i * 60000 });
- if (!fromMe) { unreadCount++; if (!firstThemTxt) firstThemTxt = txt; }
- });
- // เรียงข้อความในเธรดตามเวลาใหม่ (กันฟองย้อนหลังไปโผล่ล่างสุด)
- const th = getThread(c2.id);
- th.sort((a, b) => (a.ts || 0) - (b.ts || 0));
- saveCfg();
- if (unreadCount) bumpUnread(c2.id, unreadCount);
- if (firstThemTxt) pushNotif(c2.id, 'msg', firstThemTxt);
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- if (firstThemTxt) islandNotify(c2, firstThemTxt);
- }
- // ── A: สายที่คุยจริงย้อนหลัง [PP_PASTCALL:ชื่อ|เมื่อไหร่|นาที|บท1||me:บท2] ──
- const rxPastCall = /\[PP_PASTCALL:\s*([^\]]+?)\]/gi;
- while ((m = rxPastCall.exec(mes))) {
- const parts = String(m[1]).split('|');
- const nm = (parts[0] || '').trim();
- if (!nm) continue;
- const ago = (parts[1] || '').trim();
- const mins = Math.max(1, Math.min(180, parseInt(parts[2], 10) || 1));
- const body = parts.slice(3).join('|').trim();
- let c2 = ppLegacyTagContact(nm, true); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2) continue; // ชื่อผู้ใช้เอง ไม่ใช่คนอื่น
- const ts = ppAgoToTs(ago);
- const transcript = body
- ? String(body).split(/\s*(?:\|\||\n)\s*/).map(s => s.trim()).filter(Boolean).map(s => {
- const fromMe = /^me\s*:/i.test(s);
- return { from: fromMe ? 'me' : 'them', text: stripEmoji(s.replace(/^me\s*:/i, '').trim()) };
- }).filter(x => x.text)
- : [];
- const cfg = getCfg();
- if (!cfg.callLog) cfg.callLog = [];
- cfg.callLog.push({
- cid: c2.id, name: dname(c2), avatar: c2.avatar, chatId: ppStChatId(),
- startISO: new Date(ts).toISOString(), durText: fmtDur(mins * 60), incoming: true, transcript,
- });
- pushThreadMsg(c2.id, { from: 'them', type: 'call', dir: 'in', missed: false, text: `คุยกัน ${fmtDur(mins * 60)}`, ts });
- const thc = getThread(c2.id); thc.sort((a, b) => (a.ts || 0) - (b.ts || 0));
- saveCfg();
- bumpUnread(c2.id, 1);
- pushNotif(c2.id, 'msg', `สายที่คุยกัน ${fmtDur(mins * 60)}`);
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- islandNotify(c2, `เคยคุยสายกัน ${fmtDur(mins * 60)}`);
- }
- // ── D: โอนเงินย้อนหลัง [PP_PASTPAY:ชื่อ|เมื่อไหร่|จำนวน|out หรือ in|เหตุผล] ──
- // out = ผู้ใช้เคยโอนให้ NPC · in = NPC เคยโอนให้ผู้ใช้
- const rxPastPay = /\[PP_PASTPAY:\s*([^\]]+?)\]/gi;
- while ((m = rxPastPay.exec(mes))) {
- const parts = String(m[1]).split('|');
- const nm = (parts[0] || '').trim();
- const ago = (parts[1] || '').trim();
- const amt = Math.abs(parseInt(parts[2], 10) || 0);
- const dir = /(^|[^a-z])in([^a-z]|$)/i.test(parts[3] || '') ? 'in' : 'out';
- const reason = (parts[4] || '').trim();
- if (!nm || !amt) continue;
- let c2 = ppLegacyTagContact(nm, true); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2) continue; // ชื่อผู้ใช้เอง ไม่ใช่คนอื่น
- const ts = ppAgoToTs(ago);
- const cfg = getCfg();
- if (!cfg.walletHistory) cfg.walletHistory = [];
- if (dir === 'in') {
- adjustUserBalance(amt);
- cfg.walletHistory.push({ id: newId(), dir: 'in', amount: amt, cid: c2.id, name: dname(c2), note: reason || 'ย้อนหลัง', ts });
- pushThreadMsg(c2.id, { from: 'them', type: 'transfer', amount: amt, note: reason, status: 'accepted', ts });
- } else {
- adjustUserBalance(-amt);
- setBotWallet(c2.id, getBotWallet(c2.id) + amt);
- cfg.walletHistory.push({ id: newId(), dir: 'out', amount: amt, cid: c2.id, name: dname(c2), note: reason || 'ย้อนหลัง', ts });
- pushThreadMsg(c2.id, { from: 'me', type: 'transfer', amount: amt, note: reason, status: 'accepted', ts });
- }
- if (cfg.walletHistory.length > 200) cfg.walletHistory = cfg.walletHistory.slice(-200);
- const thp = getThread(c2.id); thp.sort((a, b) => (a.ts || 0) - (b.ts || 0));
- saveCfg();
- bumpUnread(c2.id, 1);
- pushNotif(c2.id, 'wallet', `${dir === 'in' ? 'ได้รับโอน' : 'โอนออก'} ${fmtMoney(amt)}`);
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- updateHomeWidgets();
- islandNotify(c2, `${dir === 'in' ? 'เคยได้รับ' : 'เคยโอน'} ${fmtMoney(amt)}`);
- }
- const rxPay = /\[PP_PAY:\s*([^\]|]+)\|\s*(\d+)\s*(?:\|\s*([^\]]*))?\]/gi;
- while ((m = rxPay.exec(mes))) {
- const nm = m[1].trim(), amt = Math.abs(parseInt(m[2], 10) || 0), note = (m[3] || '').trim();
- if (!amt) continue;
- const c2 = ppLegacyTagContact(nm, false); // ★ [2.49.0]
- if (c2) {
- pushThreadMsg(c2.id, { from: 'them', type: 'transfer', amount: amt, note: note || 'โอนจากในเรื่อง', status: 'pending' });
- bumpUnread(c2.id, 1);
- pushNotif(c2.id, 'wallet', `โอนเงิน ${fmtMoney(amt)}`);
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- islandNotify(c2, `โอนเงินให้คุณ ${fmtMoney(amt)}`);
- } else {
- adjustUserBalance(amt);
- pushWalletHistory('in', amt, null, nm, note || 'จากในเรื่อง');
- }
- }
- const rxEarn = /\[PP_EARN:\s*(\d+)\s*(?:\|\s*([^\]]*))?\]/gi;
- while ((m = rxEarn.exec(mes))) {
- const amt = Math.abs(parseInt(m[1], 10) || 0), note = (m[2] || '').trim();
- if (amt) {
- adjustUserBalance(amt);
- pushWalletHistory('in', amt, null, 'รายได้', note || 'จากในเรื่อง');
- if (ppCurrentScreen === 'wallet') renderWallet();
- updateHomeWidgets();
- }
- }
- const rxFollow = /\[PP_FOLLOW:\s*([^\]]+)\]/gi;
- while ((m = rxFollow.exec(mes))) {
- const nm = m[1].trim();
- const c2 = ppLegacyTagContact(nm, false); // ★ [2.49.0]
- if (!c2) continue;
- const cfg = getCfg();
- if (cfg.accountLocked) {
- if (!cfg.followRequests.includes(c2.id) && !isFollower(c2.id)) { cfg.followRequests.push(c2.id); pushNotif(c2.id, 'follow', `${dname(c2)} ขอติดตามคุณ`); }
- } else if (!cfg.followers.includes(c2.id)) {
- cfg.followers.push(c2.id);
- pushNotif(c2.id, 'follow', `${dname(c2)} เริ่มติดตามคุณ`);
- }
- saveCfg();
- }
- // ── บอทหลักหยิบมือถือตอบแทนผู้ใช้ [PP_REPLY:ชื่อ|ข้อความ] (ขึ้นฝั่งผู้ใช้) เปิดจากตั้งค่าเท่านั้น ──
- if (getCfg().allowBotReplyOnPhone) {
- const rxReply = /\[PP_REPLY:\s*([^\]]+?)\]/gi;
- while ((m = rxReply.exec(mes))) {
- const raw = m[1].trim();
- let nm = '', rest = '';
- if (raw.includes('|')) {
- const pipe = raw.indexOf('|');
- nm = raw.slice(0, pipe).trim();
- rest = raw.slice(pipe + 1).trim();
- } else {
- const sp = raw.indexOf(' ');
- if (sp > 0) { nm = raw.slice(0, sp).trim(); rest = raw.slice(sp + 1).trim(); }
- else { nm = raw; rest = ''; }
- }
- let c2 = ppLegacyTagContact(nm, !!(nm && rest)); // ★ [2.49.0] ด่านชื่อผู้ใช้ + เลือกคนในฉากก่อนเมื่อชื่อซ้ำ
- if (!c2 || !rest) continue;
- const chunks = String(rest).split(/\s*(?:\|\||\n)\s*/).map(s => stripEmoji(s.trim())).filter(Boolean);
- const lines = chunks.length ? chunks : [stripEmoji(rest)];
- lines.forEach(txt => { if (txt) pushThreadMsg(c2.id, { from: 'me', text: txt }); });
- saveCfg();
- if (ppViewing(c2.id)) renderThread(); else if (ppCurrentScreen === 'messages') renderContactList();
- }
- }
- // ห่อคีย์ในไฟล์ → ซ่อนบนจอ แต่คงข้อความให้บอทย้อนอ่าน/กดแก้ไขเห็น (ST re-render จากไฟล์นี้ จึงซ่อนถาวร)
- try {
- const wrapped = ppWrapKeys(mes);
- if (wrapped !== last.mes) {
- last.mes = wrapped;
- const idx = c.chat.length - 1;
- const dom = document.querySelector(`#chat .mes[mesid="${idx}"] .mes_text`);
- ppDetect();
- if (dom && PP_CAP.msgFormat) dom.innerHTML = c.messageFormatting(last.mes, last.name, false, false, idx);
- await ppSaveChatNow();
- }
- } catch (e) { console.warn('[pocket-phone] wrap keys', e); }
- // เก่ากว่า N เทิร์น → ลบสแปน+คีย์ออกจากไฟล์ กันโทเคนพอก
- ppSweepOldKeys();
- updateHomeWidgets();
- } catch (e) { console.warn('[pocket-phone] main-chat parse', e); }
-}
 // ══════════════════════════════════════════════════════════
 // ★ 1.4.4 FRAME GUARD — กันประมวลผล frame เนื้อเดียวกันซ้ำ
 // เรียกจากที่ไหนก็ตาม (event / observer / interval) ก็ผ่านได้แค่ครั้งเดียว
@@ -27787,7 +22763,7 @@ function ppSyncFrameFingerprint(payload, rawBody) {
    }).join('||');
    return 'F' + ppStableHash(sig);
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppSyncFrameFingerprint:isArray'); }
  return 'R' + ppStableHash(String(rawBody || '').slice(0, 900));
 }
 /** true = เคยทำแล้ว ให้ข้าม · false = ยังไม่เคย และจดไว้ให้แล้ว */
@@ -27901,10 +22877,10 @@ function ppStartSyncWatchdog() {
    // ★ 1.4.4 แตะเฉพาะตอนมี frame ค้างจริง หรือรอ frame ที่ยังไม่มา และ ST ว่างแล้ว
    if (mes.includes(PP_SYNC_FRAME_START)) ppHandleMainChatMessage();
    else if (ppBridgeExpected && !ppStGenBusy && !ppOwnGenBusy && ppGenAvailable()) ppHandleMainChatMessage();
-  } catch {}
+  } catch (e) { ppSoft(e, 'scan:ctx'); }
  };
  // ★ 1.4.4 จาก 900ms เป็น 2500ms — ลดโอกาสซ้อนกับ event
- ppSyncWatchTimer = setInterval(scan, 2500);
+ ppSyncWatchTimer = setInterval(() => { if (!document.hidden) scan(); }, 2500);
  const target = document.getElementById('chat') || document.body;
  if (target && typeof MutationObserver === 'function') {
   ppSyncObserver = new MutationObserver(mutations => {
@@ -28005,7 +22981,7 @@ async function ppHandleMainChatMessage() {
    }
   } else {
    ppRecordSyncReceipt('missing', 0, 0, 'บอทไม่ได้แนบ frame มา');
-   try { ppBrOfferRecover(cleaned); } catch {} // ★ [2.52.0] บทเล่าว่าใช้มือถือแต่ลืมแนบ
+   try { ppBrOfferRecover(cleaned); } catch (e) { ppSoft(e, 'ppHandleMainChatMessage:ppBrOfferRecover'); } // ★ [2.52.0] บทเล่าว่าใช้มือถือแต่ลืมแนบ
    ppPushSyncEvent(false, 'frame', '', 'ไม่พบ frame ในคำตอบ');
   }
   ppRememberMainSync(key);
@@ -28163,7 +23139,7 @@ function ppExtToggle(off) {
   if (off) {
    ppAudioStop();
    const d = document.getElementById('pp-dialog');
-   if (d && d.open) { try { d.close(); } catch {} }
+   if (d && d.open) { try { d.close(); } catch (e) { ppSoft(e, 'ppExtToggle:close'); } }
   }
   const f = document.getElementById('pp-frame');
   if (f) f.classList.toggle('pp-ext-off', !!off);
@@ -28177,8 +23153,8 @@ function ppExtToggle(off) {
   if (dlg2) dlg2.style.display = off ? 'none' : '';
   const drw = document.getElementById('pp-ext-drawer');
   if (drw) drw.classList.toggle('pp-drawer-off', !!off);
- } catch {}
- try { toastr[off ? 'info' : 'success'](off ? 'ปิด Pocket Phone แล้ว บทหลักไม่ถูกแตะ' : 'เปิด Pocket Phone แล้ว'); } catch {}
+ } catch (e) { ppSoft(e, 'ppExtToggle:if'); }
+ try { toastr[off ? 'info' : 'success'](off ? 'ปิด Pocket Phone แล้ว บทหลักไม่ถูกแตะ' : 'เปิด Pocket Phone แล้ว'); } catch (e) { ppSoft(e, 'ppExtToggle:?'); }
 }
 function registerSettingsPanel() {
  const host = document.getElementById('extensions_settings2') || document.getElementById('extensions_settings');
@@ -28196,7 +23172,8 @@ function registerSettingsPanel() {
  <label style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><input type="checkbox" id="pp-ext-log-toggle"> แทรกกิจกรรมมือถือเข้าบทหลัก</label>
  <input id="pp-ext-open" class="menu_button" type="button" value="เปิดมือถือ">
  <input id="pp-ext-diag" class="menu_button" type="button" value="Diagnostics">
- <input id="pp-ext-strip" class="menu_button" type="button" value="ล้างข้อมูลซ่อนจากรุ่นเก่า">
+ <label class="checkbox_label"><input type="checkbox" id="pp-ext-eco"> โหมดประหยัดแบต (ปิดเบลอและอนิเมชัน)</label>
+    <input id="pp-ext-strip" class="menu_button" type="button" value="ล้างข้อมูลซ่อนจากรุ่นเก่า">
  </div>
 </div>`);
  const fabT = document.getElementById('pp-ext-fab-toggle');
@@ -28204,7 +23181,10 @@ function registerSettingsPanel() {
  const logT = document.getElementById('pp-ext-log-toggle');
  if (logT) { logT.checked = !!getCfg().logToStory; logT.addEventListener('change', e => { getCfg().logToStory = e.target.checked; saveCfg(); }); }
  document.getElementById('pp-ext-open')?.addEventListener('click', ppOpen);
- document.getElementById('pp-ext-diag')?.addEventListener('click', () => window.PP_DIAG());
+ const eco = document.getElementById('pp-ext-eco');
+  document.documentElement.classList.toggle('pp-eco', !!getCfg().eco);
+  if (eco) { eco.checked = !!getCfg().eco; eco.addEventListener('change', () => { getCfg().eco = eco.checked; saveCfg(); document.documentElement.classList.toggle('pp-eco', eco.checked); }); }
+  document.getElementById('pp-ext-diag')?.addEventListener('click', () => window.PP_DIAG());
  document.getElementById('pp-ext-strip')?.addEventListener('click', () => {
  if (confirm('ล้างบล็อก Pocket Phone ออกจากทุกข้อความในแชทนี้?')) ppStripAll().then(n => alert(`ล้างออกจาก ${n} ข้อความ — รีเฟรชหน้าเพื่อดูผล`));
  });
@@ -28310,7 +23290,7 @@ function injectPhone() {
    e.preventDefault(); e.stopPropagation();
    return;
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'injectPhone:if'); }
  // ★ 2.9.4 จดว่ากดอะไร ใช้ไล่ย้อนตอนหาสาเหตุ เก็บแค่ชื่อปุ่ม ไม่เก็บเนื้อความ
  try {
   const b = t.closest('button,[data-nav],[id^="pp-"],.pp-cell.tap');
@@ -28319,7 +23299,7 @@ function injectPhone() {
    const key = b.id || Object.keys(d).map(k => `${k}=${d[k]}`)[0] || (b.className || '').split(' ')[0];
    if (key) ppCrumb('กด ' + String(key).slice(0, 60));
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'injectPhone:closest'); }
 
  // voice / poll ในฟอง — จับก่อน
  const voiceEl = q('[data-voiceidx]');
@@ -28957,7 +23937,7 @@ function injectPhone() {
   if (!n) return ppToast('ไม่มีอะไรให้ล้าง');
   return ppConfirm('ล้างบันทึก', `ลบ ${n} รายการ? ควรคัดลอกเก็บไว้ก่อนถ้ายังไม่ได้ส่งให้ใครดู`, () => {
    ppErrList = []; ppCrumbs = [];
-   try { localStorage.removeItem(PP_ERR_KEY); } catch {}
+   try { localStorage.removeItem(PP_ERR_KEY); } catch (e) { ppSoft(e, 'injectPhone:removeItem'); }
    renderErrLogPage(); ppToast('ล้างแล้ว');
   }, 'ล้าง');
  }
@@ -29199,7 +24179,7 @@ function injectPhone() {
   const m = th[i];
   if (!m) return;
   return ppConfirm('ลบรายการนี้', `"${String(msgLogText(m) || m.text || '').slice(0, 60)}"`, () => {
-   if (m.mediaKey) { try { delMedia(m.mediaKey); } catch {} }
+   if (m.mediaKey) { try { delMedia(m.mediaKey); } catch (e) { ppSoft(e, 'injectPhone:delMedia'); } }
    th.splice(i, 1);
    saveCfg(); ppRefreshAllViews(); renderChatSimPage(); ppToast('ลบแล้ว');
   }, 'ลบ');
@@ -29407,7 +24387,7 @@ function injectPhone() {
      const r = ppWipeCardData(owner);
      ppRefreshAllViews();
      renderProfileBuilder();
-     ppAlert('ล้างแล้ว', `ลบโพสต์ ${r.removed} อัน · NPC ${r.npcs} ตัว<br><br>ตอนนี้คุณปั้นโปรไฟล์เองได้แล้ว`);
+     ppAlert('ล้างแล้ว', `ลบโพสต์ ${esc(r.removed)} อัน · NPC ${esc(r.npcs)} ตัว<br><br>ตอนนี้คุณปั้นโปรไฟล์เองได้แล้ว`);
     }, 'ล้างเลย');
    }, 'ล้างทิ้ง');
  }
@@ -29780,13 +24760,13 @@ function injectPhone() {
     <div class="pp-cell"><span class="pp-cell-lb">รูทที่ใช้อยู่</span>
     <span class="pp-cell-val">${esc(ppRouteLabel(d.รูทที่ใช้อยู่))}</span></div>
     <div class="pp-cell"><span class="pp-cell-lb">ในรูทนี้</span>
-    <span class="pp-cell-val">${d.ในรูทนี้} รายการ</span></div>
+    <span class="pp-cell-val">${esc(d.ในรูทนี้)} รายการ</span></div>
     <div class="pp-cell"><span class="pp-cell-lb">เปิดให้ตัวละครอ่าน</span>
-    <span class="pp-cell-val">${d.เปิดไว้} รายการ</span></div>
+    <span class="pp-cell-val">${esc(d.เปิดไว้)} รายการ</span></div>
     <div class="pp-cell"><span class="pp-cell-lb">รูทอื่นรวมกัน</span>
     <span class="pp-cell-val">${other} รายการ</span></div>
     <div class="pp-cell"><span class="pp-cell-lb">ที่เก็บรุ่นเก่าค้างอยู่</span>
-    <span class="pp-cell-val">${d.ช่องเก่าค้าง} รายการ</span></div>
+    <span class="pp-cell-val">${esc(d.ช่องเก่าค้าง)} รายการ</span></div>
     </div>
     <div class="pp-hint" style="margin:0">${d.ช่องเก่าค้าง
      ? '<span style="color:#ff9f0a">มีของค้างในที่เก็บรุ่นเก่า กดลบทั้งหมดแล้วเลือกลบทุกรูท จะกวาดออกให้ครบ</span>'
@@ -30700,13 +25680,12 @@ function ppPxNotify(title, text, cid) {
  try {
   const c = cid ? findContact(cid) : null;
   islandNotify(c || { id: '', name: title, avatar: '' }, text);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppPxNotify:findContact'); }
 }
 
 // ══════════════════════════════════════════════════════════
 // ★ แบตเตอรี่
 // ══════════════════════════════════════════════════════════
-const PP_PX_SPEED = { slow: 0.5, normal: 1, fast: 2 };
 function ppPxBatt() { return ppPx().batt; }
 function ppPxBattLevel() {
  if (getCfg().pxBattSim === false) return 100;
@@ -30786,7 +25765,7 @@ function ppPxOnline() {
  let sent = 0;
  try {
   Object.keys(cfg.threads || {}).forEach(k => (cfg.threads[k] || []).forEach(m => { if (m && m.queued) { delete m.queued; sent++; } }));
- } catch {}
+ } catch (e) { ppSoft(e, 'ppPxOnline:keys'); }
  const p = ppPx();
  const q = p.queue.splice(0);
  let got = 0;
@@ -30810,7 +25789,7 @@ function ppPxOnline() {
   ppToast(`กลับมาออนไลน์ · ${sent ? `ส่งข้อความที่ค้าง ${sent} ` : ''}${got ? `ได้รับ ${got} รายการที่ค้างอยู่` : ''}`.trim());
   if (got) ppPxNotify('Pocket Phone', `มี ${got} รายการเข้ามาระหว่างที่ติดต่อไม่ได้`);
  }
- try { ppRefreshAllViews(); } catch {}
+ try { ppRefreshAllViews(); } catch (e) { ppSoft(e, 'ppPxOnline:ppRefreshAllViews'); }
 }
 /** เก็บ frame ที่เข้ามาตอนออฟไลน์ไว้ก่อน — คืน true ถ้าเก็บแล้ว */
 function ppPxQueueBatch(payload, speakerId) {
@@ -30833,13 +25812,6 @@ function ppPxQueuedCount() { return ppPx().queue.reduce((a, q) => a + (q.events 
 // ══════════════════════════════════════════════════════════
 // ★ โหมดโฟกัส
 // ══════════════════════════════════════════════════════════
-const PP_PX_FOCUS = {
- dnd: { label: 'ห้ามรบกวน', icon: 'moon', en: 'Do Not Disturb' },
- sleep: { label: 'นอนหลับ', icon: 'bed', en: 'Sleep' },
- work: { label: 'ทำงาน', icon: 'briefcase', en: 'Work' },
- drive: { label: 'ขับรถ', icon: 'car', en: 'Driving' },
- personal: { label: 'ส่วนตัว', icon: 'person', en: 'Personal' },
-};
 function ppPxFocus() {
  const f = ppPx().focus;
  if (f && PP_PX_FOCUS[f]) return f;
@@ -30851,7 +25823,7 @@ function ppPxSetFocus(f) {
  p.focus = PP_PX_FOCUS[f] ? f : '';
  ppCtrl().dnd = !!p.focus;
  saveCfg();
- try { ppApplyCtrl(); } catch {}
+ try { ppApplyCtrl(); } catch (e) { ppSoft(e, 'ppPxSetFocus:ppApplyCtrl'); }
  if (prev && !p.focus && p.silenced.length) {
   ppToast(`ระหว่างโฟกัส มีแจ้งเตือนเงียบ ${p.silenced.length} รายการ`);
   p.silenced = [];
@@ -30897,7 +25869,7 @@ function ppPxMissCall(c, why) {
  pushNotif(c.id, 'msg', `สายที่ไม่ได้รับจาก ${dname(c)}`);
  ppLog('call', `${dname(c)} โทรมาแต่ ${getUserDisplayName()} ไม่ได้รับสาย (${why || 'ไม่ได้รับ'})`);
  saveCfg();
- try { if (ppViewing(c.id)) renderThread(); else renderContactList(); } catch {}
+ try { if (ppViewing(c.id)) renderThread(); else renderContactList(); } catch (e) { ppSoft(e, 'ppPxMissCall:if'); }
 }
 /** คืน true ถ้าสายนี้ถูกกันไว้ ไม่ให้ดังจริง */
 function ppPxBlockIncoming(c) {
@@ -30972,13 +25944,6 @@ function ppPxApplyStatus() {
 // ══════════════════════════════════════════════════════════
 // ★ ส่องมือถือ — มีคนขอดู/แย่งมือถือในโรล ส่งของที่อยู่ในเครื่องจริงให้บอท
 // ══════════════════════════════════════════════════════════
-const PP_PX_INSPECT_RX = [
- /(ขอดู|ค้น|เช็ก|เช็ค|ส่อง|แย่ง|ยึด|เปิดดู|ไล่ดู|แอบดู|หยิบ|คว้า|รื้อ|ปลดล็อก)[^\n]{0,14}(มือถือ|โทรศัพท์|ไอโฟน|หน้าจอมือถือ|แชทใน)/,
- /(มือถือ|โทรศัพท์)[^\n]{0,10}(ขอดู|ให้ดู|มาดู|เอามา|ส่งมา|หน่อยสิ|หน่อย)/,
- /\b(check|go through|look through|look at|snoop through|snoop on|grab|take|unlock|scroll through|search)\s+(your|her|his|my|their|the)\s+phone\b/i,
- /\b(give|hand)\s+me\s+(your|the)\s+phone\b/i,
- /\bphone\s*(password|passcode|pin)\b/i,
-];
 function ppPxInspectTriggered(chat) {
  try {
   const arr = Array.isArray(chat) ? chat.filter(m => m && !m.is_system) : [];
@@ -31507,7 +26472,7 @@ function ppPxMapBind() {
   const dx = e.clientX - start.px, dy = e.clientY - start.py;
   if (!ppPxMapDragged && Math.abs(dx) + Math.abs(dy) > 5) {
    ppPxMapDragged = true;
-   try { map.setPointerCapture(e.pointerId); } catch {} // จับนิ้วเฉพาะตอนลากจริง แตะหมุดเฉย ๆ ยังกดได้
+   try { map.setPointerCapture(e.pointerId); } catch (e) { ppSoft(e, 'ppPxMapBind:setPointerCapture'); } // จับนิ้วเฉพาะตอนลากจริง แตะหมุดเฉย ๆ ยังกดได้
   }
   if (!ppPxMapDragged) return;
   ppPxMapView.x = start.x + dx; ppPxMapView.y = start.y + dy;
@@ -31569,14 +26534,6 @@ function renderPxMap() {
 // ══════════════════════════════════════════════════════════
 // ★ ส่งของ (อาหาร ของใช้ ของขวัญ)
 // ══════════════════════════════════════════════════════════
-const PP_PX_SHOP = [
- { cat: 'อาหาร', color: '#ff9f0a', ic: 'bag', items: [['ข้าวกะเพราไก่ไข่ดาว', 65], ['ส้มตำ ไก่ย่าง ข้าวเหนียว', 120], ['ก๋วยเตี๋ยวเรือ', 60], ['ซูชิเซ็ตใหญ่', 290], ['พิซซ่าถาดกลาง', 399], ['ชาบูชุดสองคน', 459], ['ข้าวมันไก่', 55], ['สเต๊กหมู', 159]] },
- { cat: 'เครื่องดื่ม', color: '#bf5af2', ic: 'drop', items: [['ชานมไข่มุก', 55], ['ลาเต้เย็น', 75], ['น้ำส้มคั้น', 45], ['ชาเขียวมัทฉะ', 85], ['เบียร์ 6 กระป๋อง', 280]] },
- { cat: 'ของหวาน', color: '#ff375f', ic: 'heart', items: [['เค้กวันเกิด', 450], ['บิงซู', 159], ['ช็อกโกแลตกล่อง', 180], ['มาการง 6 ชิ้น', 220]] },
- { cat: 'ของขวัญ', color: '#ff2d92', ic: 'gift', items: [['ช่อกุหลาบแดง', 590], ['ตุ๊กตาหมี', 390], ['เทียนหอม', 250], ['การ์ดเขียนมือ', 49]] },
- { cat: 'ของใช้', color: '#30d158', ic: 'bag', items: [['ยาแก้ปวด', 45], ['ผ้าอนามัย', 89], ['ที่ชาร์จแบตพกพา', 590], ['ร่มพับ', 159], ['ผ้าห่มนุ่ม', 490], ['ยาแก้หวัด', 120]] },
-];
-const PP_PX_FEE = 15;
 let ppPxShopTab = 'shop';
 function ppPxOrderStage(o) {
  if (o.done) return { i: 3, label: o.incoming ? 'ได้รับแล้ว' : o.to ? 'ส่งถึงผู้รับแล้ว' : 'ส่งถึงแล้ว' };
@@ -31607,7 +26564,7 @@ function renderPxShop() {
  body.innerHTML = seg + `<div class="pp-hint">ยอดเงินในกระเป๋า <b>${esc(fmtMoney(walletBalanceGet()))}</b> · ค่าส่ง ${esc(fmtMoney(PP_PX_FEE))} · สั่งให้ตัวเองหรือส่งไปให้คนในคอนแทกต์ก็ได้ ของที่มาส่งจะเกิดขึ้นในบทหลักด้วย</div>` +
   PP_PX_SHOP.map((g, gi) => `<div class="pp-sec-label">${esc(g.cat)}</div><div class="pp-px-shopgrid">${g.items.map((it, ii) => `
    <button class="pp-px-item" data-px="shop-item" data-g="${gi}" data-i="${ii}">
-    <span class="pp-px-item-ic" style="background:linear-gradient(150deg,${g.color},${g.color}99)">${ICON[g.ic] || ICON.bag}</span>
+    <span class="pp-px-item-ic" style="background:linear-gradient(150deg,${esc(g.color)},${esc(g.color)}99)">${ICON[g.ic] || ICON.bag}</span>
     <span class="pp-px-item-nm">${esc(it[0])}</span><span class="pp-px-item-pr">${esc(fmtMoney(it[1]))}</span></button>`).join('')}</div>`).join('');
 }
 function ppPxOrderFlow(gi, ii) {
@@ -31910,11 +26867,6 @@ function ppPxLifePageHTML() {
   </div>
   ${ppWdSettingsHTML()}`;
 }
-const PP_PX_SWITCHES = {
- 'pp-px-battsim': 'pxBattSim', 'pp-px-battdie': 'pxBattCanDie', 'pp-px-queue': 'pxOfflineQueue', 'pp-px-focusfav': 'pxFocusFav',
- 'pp-px-inspect': 'pxInspect', 'pp-px-rpstate': 'pxRpState', 'pp-px-calrp': 'pxCalRP', 'pp-px-presence': 'pxPresence',
- 'pp-px-today': 'pxTodayWidget', 'pp-px-lockstack': 'pxLockStack', 'pp-px-onehand': 'pxOneHand', 'pp-px-bigtext': 'pxBigText',
-};
 
 // ══════════════════════════════════════════════════════════
 // ★ หน้าจอแอพใหม่ + ตัวจัดการคลิก
@@ -31990,7 +26942,7 @@ async function ppPxClick(e) {
   case 'rc-open': getCfg().settingsPage = 'bridge'; return ppNav('setpage');
   case 'rc-clear': getCfg().recoverCands = []; saveCfg(); if (ppCurrentScreen === 'setpage') renderSetPage(); updateHomeWidgets(); return;
   case 'era-pick': ppEraSet(el.dataset.id); return renderSetPage();
-  case 'close-phone': try { ppClose(); } catch {} return;
+  case 'close-phone': try { ppClose(); } catch (e) { ppSoft(e, 'ppPxClick:ppClose'); } return;
   case 'cal-prev': ppPxCalMonth = new Date(ppPxCalMonth.getFullYear(), ppPxCalMonth.getMonth() - 1, 1); return renderPxCal();
   case 'cal-next': ppPxCalMonth = new Date(ppPxCalMonth.getFullYear(), ppPxCalMonth.getMonth() + 1, 1); return renderPxCal();
   case 'cal-day': ppPxCalSel = el.dataset.d; return renderPxCal();
@@ -32069,7 +27021,7 @@ function ppPxTick() {
  try { ppPxCalTick(); } catch (e) { console.warn('[pocket-phone] px cal', e); }
  try { ppWdFlush(); ppWdApplyFx(); } catch (e) { console.warn('[pocket-phone] wd', e); } // ★ [2.56.0]
  try { ppBkTick(); } catch (e) { console.warn('[pocket-phone] bank', e); } // ★ [2.58.0]
- try { ppPxHomeUpdate(null); } catch {}
+ try { ppPxHomeUpdate(null); } catch (e) { ppSoft(e, 'ppPxTick:ppPxHomeUpdate'); }
 }
 function ppPxInit() {
  const f = document.getElementById('pp-frame');
@@ -32090,191 +27042,10 @@ function ppPxInit() {
  ppPxWasOffline = ppPxOffline();
  ppPxApplyStatus();
  ppEraApply(); // ★ [2.51.0]
- if (!ppPxTimer) ppPxTimer = setInterval(ppPxTick, 20000);
+ if (!ppPxTimer) ppPxTimer = setInterval(() => { if (!document.hidden) ppPxTick(); }, 20000);
  ppPxTick();
 }
 
-const PP_PX_CSS = `
-#pp-sb-batt{display:inline-flex;align-items:center;gap:3px;}
-/* ★ [2.51.0] ป๊อปอัพทุกอัน: พื้นหลังเบลอจริง และตัวกล่องทึบพอให้อ่านออก ไม่ซ้อนตัวหนังสือข้างหลัง */
-#pp-frame{--pp-pop-bg:rgba(30,30,34,.9);--pp-pop-bd:rgba(255,255,255,.1);}
-#pp-frame.light{--pp-pop-bg:rgba(250,250,252,.94);--pp-pop-bd:rgba(0,0,0,.08);}
-#pp-frame .pp-ov{background:rgba(0,0,0,.42);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);}
-#pp-frame .pp-dlg,#pp-frame .pp-sheet{background:var(--pp-pop-bg) !important;border:.5px solid var(--pp-pop-bd) !important;
- backdrop-filter:blur(40px) saturate(1.8) !important;-webkit-backdrop-filter:blur(40px) saturate(1.8) !important;}
-#pp-frame #pp-toast{background:var(--pp-pop-bg) !important;color:var(--pp-txt) !important;border:.5px solid var(--pp-pop-bd);
- backdrop-filter:blur(30px) saturate(1.6) !important;-webkit-backdrop-filter:blur(30px) saturate(1.6) !important;}
-#pp-frame .pp-px-viewer{background:var(--pp-pop-bg);border:.5px solid var(--pp-pop-bd);}
-/* ★ [2.51.0] พื้นหลังแชทตรึงกับจอ ไม่เลื่อน ไม่ซูมตามข้อความ */
-#pp-scr-chat{isolation:isolate;}
-#pp-chat-bgl{position:absolute;inset:0;z-index:-1;pointer-events:none;background-repeat:no-repeat;background-position:center;background-size:cover;}
-#pp-chat-bgl.gx-bg-mesh{background-image:radial-gradient(circle at 20% 20%, color-mix(in srgb, var(--pp-accent) 22%, transparent), transparent 55%),
- radial-gradient(circle at 80% 80%, color-mix(in srgb, var(--pp-accent) 16%, transparent), transparent 55%),
- radial-gradient(circle at 50% 50%, rgba(255,255,255,.05), transparent 60%);
- background-size:180% 180%, 180% 180%, 160% 160%;animation:pp-gx-mesh 18s ease-in-out infinite;}
-#pp-frame.pp-lowpower #pp-chat-bgl.gx-bg-mesh{animation:none;}
-#pp-scr-chat.has-chatbg #pp-chat-bgl::after{content:'';position:absolute;inset:0;background:var(--pp-chatbg) center/cover no-repeat;opacity:calc(1 - var(--pp-chatbg-dim,0));}
-#pp-scr-chat.has-chatbg .pp-msgs::before{content:none !important;display:none !important;}
-#pp-scr-chat .pp-msgs{background-image:none;}
-/* ★ [2.51.0] ตัวเลขโทเคนเมื่อเปิดคีย์เวิร์ด */
-.pp-kwstat{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 6px;}
-.pp-kwstat div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 4px;border-radius:12px;background:var(--pp-fill3);}
-.pp-kwstat b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--pp-txt);}
-.pp-kwstat span{font-size:10px;color:var(--pp-txt3);text-align:center;line-height:1.3;}
-.pp-kwstat .save b{color:#30d158;}
-.pp-kwbar{height:6px;border-radius:3px;background:var(--pp-fill3);overflow:hidden;margin-bottom:6px;}
-.pp-kwsplit{display:flex;flex-direction:column;gap:4px;font-size:11.5px;line-height:1.45;margin:2px 0 8px;opacity:.95;}
-.pp-kwsplit .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:0;}
-.pp-kwsplit .dot.fix{background:#ff9f0a;} .pp-kwsplit .dot.kw{background:#30d158;}
-.pp-kwbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#30d158,#ffd60a);}
-/* ★ [2.51.0] แผนที่ลากได้ ซูมได้ */
-.pp-px-map{position:relative;height:380px;border-radius:20px;overflow:hidden;margin-bottom:6px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;
- background:#dfe6ea;box-shadow:inset 0 0 0 .5px var(--pp-sep);}
-#pp-frame:not(.light) .pp-px-map{background:#131920;}
-.pp-px-map:active{cursor:grabbing;}
-.pp-px-map-world{position:absolute;left:0;top:0;width:960px;height:960px;transform-origin:0 0;will-change:transform;
- background:radial-gradient(30% 25% at 70% 30%,rgba(48,209,88,.14),transparent 70%),linear-gradient(160deg,#eef2ea,#e1e8ee);}
-#pp-frame:not(.light) .pp-px-map-world{background:radial-gradient(30% 25% at 70% 30%,rgba(48,209,88,.1),transparent 70%),linear-gradient(160deg,#1b2427,#131a22);}
-.pp-px-map-roads,.pp-px-map-labels{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;}
-.pp-px-map-roads .blk{fill:rgba(0,0,0,.07);}
-#pp-frame:not(.light) .pp-px-map-roads .blk{fill:rgba(255,255,255,.05);}
-.pp-px-map-roads .park{fill:rgba(48,209,88,.3);}
-.pp-px-map-roads .river{fill:none;stroke:rgba(10,132,255,.5);stroke-width:12;stroke-linecap:round;vector-effect:non-scaling-stroke;}
-.pp-px-map-roads .rd{stroke:#fff;stroke-width:3;vector-effect:non-scaling-stroke;}
-#pp-frame:not(.light) .pp-px-map-roads .rd{stroke:rgba(255,255,255,.14);}
-.pp-px-map-roads .rd.main{stroke:#ffd98a;stroke-width:6;}
-#pp-frame:not(.light) .pp-px-map-roads .rd.main{stroke:rgba(255,200,90,.35);}
-.pp-px-map-labels .dist{font-size:1.35px;font-weight:700;fill:rgba(0,0,0,.35);letter-spacing:.1px;}
-#pp-frame:not(.light) .pp-px-map-labels .dist{fill:rgba(255,255,255,.3);}
-.pp-px-map-empty{position:absolute;inset:auto 16px 40px;font-size:12px;color:var(--pp-txt3);text-align:center;z-index:3;}
-.pp-px-map-ctrl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:3;}
-.pp-px-map-ctrl button{width:38px;height:38px;border-radius:12px;border:.5px solid var(--pp-pop-bd);background:var(--pp-pop-bg);color:var(--pp-accent);
- backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 2px 10px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;cursor:pointer;}
-.pp-px-map-ctrl button svg{width:18px;height:18px;}
-.pp-px-map-hint{position:absolute;left:10px;bottom:8px;font-size:10.5px;padding:3px 8px;border-radius:9px;background:rgba(0,0,0,.45);color:#fff;pointer-events:none;z-index:3;}
-#pp-cc .pp-px-cc3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
-.pp-px-lockn-mute svg{width:11px;height:11px;margin-right:4px;vertical-align:-1px;color:#bf5af2;}
-.pp-px-item-ic svg{width:20px;height:20px;}
-#pp-home #pp-appgrid:not(.free){flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;align-content:start;scrollbar-width:none;}
-#pp-home #pp-appgrid:not(.free)::-webkit-scrollbar{display:none;}
-.pp-px-dead-in .pp-btn{min-width:200px;}
-#pp-sb-batt svg{height:12px;width:auto;}
-#pp-sb-batt svg.pct{height:13px;}
-#pp-sb-batt #pp-battery-pct{font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;}
-#pp-frame.pp-battlow #pp-battery-pct{color:#ffd60a;}
-#pp-frame.pp-charging #pp-battery-pct{color:#30d158;}
-#pp-sb-focus{display:inline-flex;}
-#pp-sb-focus svg{height:12px;width:12px;color:#bf5af2;}
-#pp-frame.pp-nosignal .pp-sb-right > svg:nth-child(1){opacity:.28;}
-#pp-px-dead{position:absolute;inset:0;z-index:95;background:#000;display:flex;align-items:center;justify-content:center;animation:pp-px-fade .5s ease;}
-.pp-px-dead-in{text-align:center;color:#fff;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 30px;}
-.pp-px-dead-batt svg{width:120px;height:auto;color:#ff453a;}
-.pp-px-dead-t{font-size:22px;font-weight:700;}
-.pp-px-dead-s{font-size:13px;color:rgba(235,235,245,.6);line-height:1.6;}
-@keyframes pp-px-fade{from{opacity:0}to{opacity:1}}
-#pp-px-today{margin:4px 18px 0;padding:8px 12px;border-radius:18px;background:var(--pp-glass,rgba(28,28,30,.55));backdrop-filter:blur(24px) saturate(1.6);-webkit-backdrop-filter:blur(24px) saturate(1.6);
- border:.5px solid rgba(255,255,255,.14);display:flex;flex-direction:column;gap:6px;}
-.pp-px-tw-row{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap;cursor:pointer;}
-.pp-px-tw-row svg{width:15px;height:15px;flex-shrink:0;opacity:.85;}
-.pp-px-tw-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pp-px-track{height:6px;border-radius:3px;background:var(--pp-fill3,rgba(120,120,128,.24));overflow:hidden;margin:8px 0 4px;}
-.pp-px-track.sm{flex-basis:100%;height:4px;margin:0;}
-.pp-px-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#30d158,#0a84ff);transition:width .6s ease;}
-.pp-px-cc-batt{display:flex;align-items:center;gap:10px;padding:10px 14px;margin:0 0 10px;border-radius:16px;background:rgba(255,255,255,.1);color:#fff;font-size:13px;}
-.pp-px-cc-batt svg{width:34px;height:auto;}
-.pp-px-cc-batt b{font-size:18px;font-variant-numeric:tabular-nums;}
-.pp-px-lockstack{position:relative;margin:18px 14px 0;display:flex;flex-direction:column;gap:8px;}
-.pp-px-lockn{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:18px;background:rgba(40,40,44,.55);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);
- color:#fff;text-align:left;animation:pp-px-up .45s calc(var(--i) * 70ms) both cubic-bezier(.2,.9,.3,1.2);}
-.pp-px-lockn-ic{width:34px;height:34px;border-radius:10px;background:rgba(255,255,255,.15);display:flex;align-items:center;justify-content:center;}
-.pp-px-lockn-ic svg{width:18px;height:18px;}
-.pp-px-lockn-main{flex:1;min-width:0;display:flex;flex-direction:column;}
-.pp-px-lockn-top{display:flex;justify-content:space-between;font-size:13px;}
-.pp-px-lockn-top span{opacity:.6;font-size:12px;}
-.pp-px-lockn-txt{font-size:13px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pp-px-lock-charge{display:inline-flex;align-items:center;gap:6px;margin-top:10px;font-size:13px;color:#30d158;}
-.pp-px-lock-charge svg{width:14px;height:14px;}
-@keyframes pp-px-up{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
-.pp-px-cal-head{display:flex;align-items:center;justify-content:space-between;margin:2px 0 8px;font-size:17px;}
-.pp-px-cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;}
-.pp-px-cal-wd{font-size:11px;color:var(--pp-txt3);padding:4px 0;}
-.pp-px-cal-d{position:relative;aspect-ratio:1;border:none;border-radius:50%;background:none;color:var(--pp-txt);font-size:15px;cursor:pointer;}
-.pp-px-cal-d.today{color:#ff453a;font-weight:700;}
-.pp-px-cal-d.sel{background:var(--pp-accent);color:#fff;}
-.pp-px-cal-d.today.sel{background:#ff453a;}
-.pp-px-cal-d i{position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:currentColor;opacity:.7;}
-.pp-px-ev{display:flex;gap:10px;align-items:stretch;padding:10px 12px;border-bottom:.5px solid var(--pp-sep);cursor:pointer;}
-.pp-px-ev:last-child{border-bottom:none;}
-.pp-px-ev-bar{width:4px;border-radius:2px;flex-shrink:0;}
-.pp-px-ev-main{display:flex;flex-direction:column;gap:2px;font-size:14px;color:var(--pp-txt);}
-.pp-px-ev-main span{font-size:12px;color:var(--pp-txt3);}
-.pp-px-mail{display:flex;gap:12px;padding:12px 4px;border-bottom:.5px solid var(--pp-sep);cursor:pointer;}
-.pp-px-mail-av{width:40px;height:40px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;text-transform:uppercase;}
-.pp-px-mail-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
-.pp-px-mail-top{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--pp-txt);align-items:center;}
-.pp-px-mail-top > span{font-size:12px;color:var(--pp-txt3);}
-.pp-px-mail-subj{font-size:14px;color:var(--pp-txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pp-px-mail-subj svg{width:12px;height:12px;color:#ffd60a;margin-right:4px;vertical-align:-1px;}
-.pp-px-mail-prev{font-size:13px;color:var(--pp-txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-.pp-px-mail.unread .pp-px-mail-top b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--pp-accent);margin-right:6px;}
-.pp-px-mailread h2{font-size:21px;margin:4px 0 14px;color:var(--pp-txt);line-height:1.3;}
-.pp-px-mailread .pp-px-mail-top{justify-content:flex-start;gap:10px;margin-bottom:14px;}
-.pp-px-mailread .pp-px-mail-top > span:last-child{display:flex;flex-direction:column;font-size:12px;color:var(--pp-txt3);}
-.pp-px-mailread .pp-px-mail-top b{color:var(--pp-txt);font-size:15px;}
-.pp-px-mail-text{font-size:15px;line-height:1.7;color:var(--pp-txt);white-space:normal;word-break:break-word;}
-.pp-px-mail-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px;}
-.pp-px-mail-acts .pp-btn svg{width:15px;height:15px;margin-right:5px;vertical-align:-2px;}
-.pp-px-phgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;border-radius:14px;overflow:hidden;}
-.pp-px-ph{position:relative;aspect-ratio:1;border:none;padding:6px;background:var(--pp-fill3) center/cover no-repeat;color:#fff;cursor:pointer;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:11px;text-align:center;line-height:1.35;overflow:hidden;}
-.pp-px-ph.shot{background:linear-gradient(160deg,#3a3a3c,#1c1c1e);}
-.pp-px-ph svg{width:22px;height:22px;opacity:.8;}
-.pp-px-ph span{text-shadow:0 1px 4px rgba(0,0,0,.5);}
-.pp-px-ph-who{position:absolute;left:5px;bottom:4px;font-size:10px;opacity:.9;}
-.pp-px-snap{width:220px;max-width:100%;aspect-ratio:4/5;border-radius:16px;position:relative;display:flex;flex-direction:column;justify-content:flex-end;padding:12px;box-sizing:border-box;color:#fff;overflow:hidden;
- box-shadow:inset 0 0 0 .5px rgba(255,255,255,.25);}
-.pp-px-snap::before{content:'';position:absolute;inset:0;background:radial-gradient(90% 60% at 30% 20%,rgba(255,255,255,.35),transparent 60%),linear-gradient(180deg,transparent 45%,rgba(0,0,0,.55));}
-.pp-px-snap.big{width:300px;}
-.pp-px-snap-ic{position:absolute;top:10px;right:10px;opacity:.85;}
-.pp-px-snap-ic svg{width:18px;height:18px;}
-.pp-px-snap-cap{position:relative;font-size:13px;line-height:1.5;font-style:italic;}
-.pp-px-shot{width:230px;max-width:100%;border-radius:14px;overflow:hidden;background:rgba(0,0,0,.28);}
-.pp-px-shot-hd{display:flex;align-items:center;gap:6px;font-size:11px;padding:7px 10px;background:rgba(255,255,255,.12);}
-.pp-px-shot-hd svg{width:13px;height:13px;}
-.pp-px-shot-body{padding:8px;display:flex;flex-direction:column;gap:4px;}
-.pp-px-shot-row{display:flex;}
-.pp-px-shot-row span{max-width:85%;font-size:11.5px;line-height:1.4;padding:5px 9px;border-radius:12px;background:rgba(120,120,128,.45);color:#fff;}
-.pp-px-shot-row.me{justify-content:flex-end;}
-.pp-px-shot-row.me span{background:#0a84ff;}
-.pp-px-viewer{background:var(--pp-card,#1c1c1e);border-radius:22px;padding:14px;max-width:92%;display:flex;flex-direction:column;gap:8px;align-items:center;}
-.pp-px-viewer img{max-width:100%;max-height:52vh;border-radius:14px;}
-.pp-px-viewer-cap{font-size:14px;color:var(--pp-txt);text-align:center;}
-.pp-px-viewer-meta{font-size:12px;color:var(--pp-txt3);}
-.pp-px-mappin{position:absolute;transform:translate(-50%,-100%);border:none;background:none;padding:0;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;
- animation:pp-px-drop .5s both cubic-bezier(.3,1.5,.5,1);}
-@keyframes pp-px-drop{from{opacity:0;transform:translate(-50%,-160%)}to{opacity:1;transform:translate(-50%,-100%)}}
-.pp-px-pin{width:30px;height:30px;border-radius:50%;background:#ff453a;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px rgba(0,0,0,.35);border:2px solid #fff;}
-.pp-px-pin svg{width:16px;height:16px;}
-.pp-px-pin.me{background:#0a84ff;font-weight:700;font-size:13px;animation:pp-px-pulse 2s infinite;}
-.pp-px-pin.av{background:#fff;overflow:hidden;}
-@keyframes pp-px-pulse{0%{box-shadow:0 0 0 0 rgba(10,132,255,.55)}70%{box-shadow:0 0 0 14px rgba(10,132,255,0)}100%{box-shadow:0 0 0 0 rgba(10,132,255,0)}}
-.pp-px-mappin-lb{font-size:10px;font-weight:600;padding:1px 6px;border-radius:8px;background:rgba(0,0,0,.55);color:#fff;white-space:nowrap;}
-.pp-px-shopgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;}
-.pp-px-item{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:16px;border:.5px solid var(--pp-sep2,var(--pp-sep));background:var(--pp-card,var(--pp-fill3));cursor:pointer;text-align:left;color:var(--pp-txt);}
-.pp-px-item:active{transform:scale(.97);}
-.pp-px-item-ic{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:17px;}
-.pp-px-item-nm{font-size:13.5px;line-height:1.35;}
-.pp-px-item-pr{font-size:13px;color:var(--pp-accent);font-weight:700;}
-.pp-px-order{padding:12px 14px;}
-.pp-px-order-top{display:flex;justify-content:space-between;gap:8px;color:var(--pp-txt);font-size:15px;}
-.pp-px-order-top span{font-size:13px;color:var(--pp-txt3);}
-.pp-px-order-sub{font-size:12.5px;color:var(--pp-txt3);margin-top:2px;}
-.pp-px-steps{display:flex;justify-content:space-between;font-size:10.5px;color:var(--pp-txt3);}
-.pp-px-steps span.on{color:#30d158;font-weight:700;}
-.pp-voice-vm{display:flex;align-items:center;gap:5px;font-size:11px;opacity:.75;margin-bottom:4px;}
-.pp-voice-vm svg{width:12px;height:12px;}
-@media (prefers-reduced-motion: reduce){ .pp-px-lockn,.pp-px-mappin,.pp-px-pin.me,#pp-px-dead{animation:none !important;} }
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 5/5 พร้อม - ชีวิตจริงในมือถือ`);
 
 // ══════════════════════════════════════════════════════════
@@ -32291,393 +27062,12 @@ Object.assign(DEFAULTS, {
  eraHideApps: true,   // ซ่อนแอพที่ยุคนั้นยังไม่มี
 });
 
-const PP_ERA_ALL_APPS = null; // null = แสดงทุกแอพ
-const PP_ERAS = [
- { id: 'modern', name: 'ปัจจุบัน', year: '2020s', sub: 'หน้าตาเดิมของเครื่อง ใช้ iGlassOS และชุดสีที่ตั้งไว้',
-   pv: { bez: '#1a1a1a', scr: 'linear-gradient(160deg,#1c1c2e,#0a0a12)', bar: 'rgba(255,255,255,.08)', bin: '#3a3a3c', bout: '#0a84ff', ink: '#fff' } },
- { id: 'mono', name: 'ปุ่มกดจอเขียว', year: '1999', sub: 'จอขาวดำพื้นเขียว ตัวหนังสือพิกเซล ส่ง SMS กับโทรได้อย่างเดียว',
-   font: 'VT323', fontCss: 'VT323', fx: 'pixel',
-   apps: ['messages', 'calllog', 'pxcal', 'pet', 'settings', 'helper'],
-   bot: 'a late-1990s keypad mobile phone with a tiny monochrome green screen. It can only send short SMS text messages and make calls — no internet, no photos, no social media, no email. People text in short bursts with abbreviations because every SMS costs money.',
-   pv: { bez: '#3a3d42', scr: '#9bbc0f', bar: '#8bac0f', bin: '#8bac0f', bout: '#306230', ink: '#0f380f' } },
- { id: 'flip', name: 'ฝาพับจอสี Y2K', year: '2004', sub: 'เครื่องเงินเงา จอสีฟ้า ไอคอนมันวาว มีกล้องกับเพลง MP3',
-   font: 'Itim', fontCss: 'Itim',
-   apps: ['messages', 'calllog', 'pxcal', 'pxphotos', 'music', 'pet', 'wallet', 'settings', 'helper'],
-   bot: 'a mid-2000s colour flip phone with a small camera and an MP3 player. SMS and picture messages, calls, low-resolution photos, ringtones. No social media apps and no smartphone features.',
-   pv: { bez: '#c9ced6', scr: 'linear-gradient(180deg,#1e5bd8,#6ec3ff)', bar: 'linear-gradient(#5aa9ff,#1b5fd6)', bin: '#ffffff', bout: '#ff3ca0', ink: '#fff' } },
- { id: 'qwerty', name: 'คีย์บอร์ด QWERTY', year: '2008', sub: 'ดำเงาขอบโครเมียม แชทแบบ BBM อีเมลติดตัว แผนที่',
-   font: 'Sarabun', fontCss: 'Sarabun:wght@400;600;700',
-   apps: ['messages', 'calllog', 'pxmail', 'pxcal', 'pxmap', 'pxphotos', 'music', 'board', 'wallet', 'settings', 'helper'],
-   bot: 'a late-2000s smartphone with a physical QWERTY keyboard: instant messenger with read receipts, push email, a basic web browser and maps. No big social media feeds yet.',
-   pv: { bez: '#0a0a0a', scr: '#11151b', bar: 'linear-gradient(#3b4b61,#1c2533)', bin: '#e9eef5', bout: '#2e7bd6', ink: '#e8eef7' } },
- { id: 'skeuo', name: 'สมาร์ทโฟนยุคแรก', year: '2010', sub: 'แถบฟ้าไล่เฉด พื้นผ้าลินิน ไอคอนมันวาว ฟองแชทนูน',
-   font: 'Sarabun', fontCss: 'Sarabun:wght@400;600;700', light: true,
-   bot: 'an early-2010s smartphone with a glossy skeuomorphic interface: apps, messaging, photos and the first social media apps.',
-   pv: { bez: '#111', scr: 'repeating-linear-gradient(90deg,#c5ccd4 0 5px,#cbd2d8 5px 7px)', bar: 'linear-gradient(#b0bccd,#6d83a1)', bin: '#ffffff', bout: '#1f7ae0', ink: '#000' } },
- { id: 'metro', name: 'ไทล์สี่เหลี่ยม', year: '2012', sub: 'ดำสนิท ไทล์สีเต็มช่อง ตัวหนังสือบาง ไม่มีมุมโค้ง',
-   font: 'Kanit', fontCss: 'Kanit:wght@300;400;600',
-   bot: 'a 2012-era tile-interface smartphone.',
-   pv: { bez: '#111', scr: '#000', bar: '#000', bin: '#333', bout: '#1ba1e2', ink: '#fff' } },
- { id: 'holo', name: 'แอนดรอยด์โฮโล', year: '2012', sub: 'เทาดำ เส้นฟ้าบาง ไอคอนลอยไม่มีพื้น',
-   font: 'Sarabun', fontCss: 'Sarabun:wght@300;400;600',
-   bot: 'a 2012-era Android smartphone.',
-   pv: { bez: '#1a1a1a', scr: '#111', bar: '#222', bin: '#2b2b2b', bout: '#0099cc', ink: '#fff' } },
- { id: 'y2k', name: 'ลูกกวาดโปร่งแสง', year: 'Y2K', sub: 'พลาสติกใสสีบลูเบอร์รี่ ปุ่มอควาเงาวับ ลายเส้นแคนดี้',
-   font: 'Mitr', fontCss: 'Mitr:wght@300;400;500', light: true,
-   bot: 'a playful translucent candy-coloured Y2K-era gadget.',
-   pv: { bez: 'rgba(40,140,255,.7)', scr: 'linear-gradient(180deg,#e9fbff,#bfeaff)', bar: 'linear-gradient(#bfe8ff,#3aa6f0)', bin: '#ffffff', bout: '#ff8a00', ink: '#0a2a3a' } },
- { id: 'cyber', name: 'ไซเบอร์พังก์', year: '2077', sub: 'นีออนชมพูฟ้า เส้นสแกน มุมตัด ตัวเลขกระตุก',
-   font: 'Chakra Petch', fontCss: 'Chakra+Petch:wght@400;600;700', fx: 'scan',
-   bot: 'a cyberpunk 2077-era neural-linked phone: neon interface, encrypted chats, street slang, corporate surveillance.',
-   pv: { bez: '#ff2bd6', scr: '#07060d', bar: 'rgba(10,8,20,.9)', bin: '#0d1a24', bout: '#2a0626', ink: '#e8f7ff' } },
- { id: 'hologram', name: 'โฮโลแกรม', year: 'อนาคต', sub: 'จอลอยกลางอากาศ แสงฟ้าเรือง ภาพสั่นไหวเบา ๆ',
-   font: 'Chakra Petch', fontCss: 'Chakra+Petch:wght@400;600;700', fx: 'holo',
-   bot: 'a far-future holographic communicator projected in the air above the wrist.',
-   pv: { bez: 'rgba(120,255,255,.6)', scr: 'radial-gradient(circle,rgba(0,200,255,.25),rgba(0,20,40,.85))', bar: 'rgba(0,255,255,.1)', bin: 'rgba(0,255,255,.15)', bout: 'rgba(0,180,255,.45)', ink: '#bff7ff' } },
- { id: 'fantasy', name: 'กระจกเวทมนตร์', year: 'แฟนตาซี', sub: 'กรอบทองสลักลาย กระดาษหนัง ตัวอักษรคัดลายมือ ประกายเวท',
-   font: 'Noto Serif Thai', fontCss: 'Noto+Serif+Thai:wght@400;600;700', fx: 'sparkle',
-   bot: 'an enchanted scrying mirror used to send messages in a fantasy world. Describe texting, calls and payments in in-world magical terms (words sent through the mirror, voices through the crystal, gold coins). Never mention modern technology, phones, apps or the internet in prose.',
-   pv: { bez: '#c9a04a', scr: 'radial-gradient(circle,#fbf1d6,#e8d3a4)', bar: 'linear-gradient(#5b3a1a,#3a2410)', bin: '#fff8e6', bout: '#6b1f2a', ink: '#3b2a14' } },
- { id: 'steam', name: 'ทองเหลืองไอน้ำ', year: 'วิกตอเรียน', sub: 'กรอบทองเหลืองหมุดย้ำ กระดาษซีเปีย เฟือง ตัวอักษรคลาสสิก',
-   font: 'Noto Serif Thai', fontCss: 'Noto+Serif+Thai:wght@400;600;700', fx: 'sepia',
-   bot: 'a Victorian steampunk brass telegraph-telephone. Messages are telegrams, calls go through a brass receiver. Use period-appropriate language and never mention modern technology.',
-   pv: { bez: '#a37a2c', scr: 'linear-gradient(#efe0bf,#d9c08e)', bar: 'linear-gradient(#d6b25e,#8c6a2a)', bin: '#fff5dc', bout: '#8a4b1e', ink: '#3a2a18' } },
- { id: 'jade', name: 'หยกโบราณ', year: 'ย้อนยุคตะวันออก', sub: 'หยกเขียวขอบทอง กระดาษสา ภูเขาหมึกจีน ตราประทับแดง',
-   font: 'Noto Serif Thai', fontCss: 'Noto+Serif+Thai:wght@400;600;700', fx: 'mist',
-   bot: 'an ancient eastern jade talisman that carries written messages and voices between people. Use historical, in-world wording and never mention modern technology.',
-   pv: { bez: '#2f7d5b', scr: 'linear-gradient(#f4efe2,#e6dcc4)', bar: 'linear-gradient(#2f7d5b,#1d5a40)', bin: '#fffcf2', bout: '#2f7d5b', ink: '#1f2a22' } },
-];
 function ppEra() {
  const id = getCfg().phoneEra || 'modern';
  return PP_ERAS.find(e => e.id === id) || PP_ERAS[0];
 }
 
 /** สร้าง CSS ของยุคจากค่าตั้งต้น — ทุกกฎผูกกับ #pp-frame.pp-era-<id> จึงไม่รั่วไปยุคอื่น */
-function ppEraRule(id, o) {
- const F = `#pp-frame.pp-era-${id}.pp-era-${id}`;
- const r = [];
- r.push(`${F}{${o.vars || ''}font-family:${o.family} !important;background:${o.screen} !important;box-shadow:${o.bezel} !important;border-radius:${o.radius || '40px'} !important;color:var(--pp-txt);}`);
- r.push(`@media (max-width:440px){${F}{box-shadow:none !important;border-radius:0 !important;}}`);
- r.push(`${F} *{font-family:inherit !important;}`);
- if (o.wp) r.push(`${F} #pp-home-wp{background:${o.wp} !important;background-size:cover !important;filter:none !important;}`);
- if (o.home) r.push(`${F} #pp-home{${o.home}}`);
- if (o.clock) r.push(`${F} .pp-home-clock{${o.clock}}`);
- if (o.homeText) r.push(`${F} #pp-home-date,${F} #pp-home .pp-label{${o.homeText}}`);
- if (o.icon) r.push(`${F} .pp-icon{${o.icon}}`);
- r.push(`${F} .pp-icon::after{${o.iconAfter || 'display:none !important;'}}`);
- if (o.iconSvg) r.push(`${F} .pp-icon > svg{${o.iconSvg}}`);
- if (o.label) r.push(`${F} .pp-label{${o.label}}`);
- if (o.bar) r.push(`${F} .pp-nav,${F} .pp-chat-header,${F} .pp-tabs{${o.bar}}`);
- if (o.barText) r.push(`${F} .pp-nav-title,${F} .pp-chat-hdr-name,${F} .pp-nav .pp-nav-action,${F} .pp-nav .pp-nav-back,${F} .pp-chat-header .pp-nav-action,${F} .pp-chat-header .pp-nav-back{${o.barText}}`);
- if (o.body) r.push(`${F} .pp-screen:not(#pp-home):not(#pp-scr-call):not(#pp-scr-callend){background:${o.body} !important;}`);
- if (o.lt) r.push(`${F} .pp-lt{${o.lt}}`);
- if (o.card) r.push(`${F} .pp-card,${F} .pp-widget,${F} #pp-px-today,${F} .pp-px-item,${F} .pp-kwstat div{${o.card}}`);
- if (o.btn) r.push(`${F} .pp-btn{${o.btn}}`);
- if (o.btnP) r.push(`${F} .pp-btn.primary,${F} .pp-gen,${F} .pp-seg button.on{${o.btnP}}`);
- if (o.input) r.push(`${F} .pp-inputbar{${o.inputbar || ''}} ${F} .pp-input,${F} .pp-input-line,${F} .pp-search{${o.input}}`);
- if (o.bin) r.push(`${F} .pp-brow.in .pp-bubble{${o.bin}}`);
- if (o.bout) r.push(`${F} .pp-brow.out .pp-bubble{${o.bout}}`);
- if (o.dock) r.push(`${F} #pp-dock{${o.dock}}`);
- if (o.island) r.push(`${F} #pp-island{${o.island}}`);
- if (o.extra) r.push(o.extra.replace(/F\b/g, F));
- return r.join('\n');
-}
-const PP_ERA_CSS = [
- ppEraRule('mono', {
-  family: `'VT323','Sarabun',monospace`, radius: '18px',
-  vars: '--pp-txt:#0f380f;--pp-txt2:#1e4a1e;--pp-txt3:#306230;--pp-accent:#306230 !important;--pp-fill1:rgba(15,56,15,.35);--pp-fill2:rgba(15,56,15,.18);--pp-fill3:rgba(15,56,15,.1);--pp-sep:#306230;--pp-sep2:#306230;--pp-card:#8bac0f;--pp-glass:#8bac0f;--pp-glass2:#9bbc0f;--pp-sheet:#8bac0f;--pp-pop-bg:#8bac0f;--pp-pop-bd:#0f380f;--pp-bub-in:#8bac0f;',
-  screen: '#9bbc0f', bezel: '0 0 0 14px #3a3d42,0 0 0 16px #1d1f22,0 0 0 26px #4d5157,0 0 0 28px #25272b,0 40px 90px rgba(0,0,0,.8)',
-  wp: 'repeating-linear-gradient(0deg,rgba(15,56,15,.06) 0 2px,transparent 2px 4px),#9bbc0f',
-  clock: 'color:#0f380f !important;text-shadow:none !important;font-weight:400 !important;letter-spacing:2px !important;font-size:96px !important;',
-  homeText: 'color:#0f380f !important;text-shadow:none !important;',
-  icon: 'background:#8bac0f !important;border:2px solid #0f380f !important;border-radius:3px !important;box-shadow:3px 3px 0 #306230 !important;backdrop-filter:none !important;color:#0f380f !important;',
-  label: 'font-size:15px !important;',
-  bar: 'background:#8bac0f !important;border-bottom:2px solid #0f380f !important;backdrop-filter:none !important;box-shadow:none !important;',
-  barText: 'color:#0f380f !important;',
-  body: '#9bbc0f', card: 'background:#8bac0f !important;border:2px solid #306230 !important;border-radius:3px !important;box-shadow:none !important;backdrop-filter:none !important;',
-  btn: 'background:#8bac0f !important;color:#0f380f !important;border:2px solid #0f380f !important;border-radius:3px !important;box-shadow:none !important;',
-  btnP: 'background:#306230 !important;color:#9bbc0f !important;border-radius:3px !important;box-shadow:none !important;',
-  input: 'background:#9bbc0f !important;border:2px solid #0f380f !important;border-radius:3px !important;color:#0f380f !important;',
-  inputbar: 'background:#8bac0f !important;border-top:2px solid #0f380f !important;backdrop-filter:none !important;',
-  bin: 'background:#8bac0f !important;color:#0f380f !important;border:2px solid #0f380f !important;border-radius:3px !important;box-shadow:none !important;backdrop-filter:none !important;font-size:18px !important;',
-  bout: 'background:#306230 !important;background-image:none !important;color:#9bbc0f !important;border-radius:3px !important;box-shadow:none !important;font-size:18px !important;',
-  island: 'background:#0f380f !important;border-radius:4px !important;',
-  extra: `F #pp-statusbar{color:#0f380f !important;} F .pp-sb-right svg{color:#0f380f !important;}
-F .pp-switch span{background:#8bac0f !important;border:2px solid #0f380f;border-radius:3px !important;} F .pp-switch span::before{background:#0f380f !important;border-radius:1px !important;box-shadow:none !important;}
-F .pp-switch input:checked + span{background:#306230 !important;} F .pp-switch input:checked + span::before{background:#9bbc0f !important;}
-F .pp-avatar{border-radius:3px !important;filter:grayscale(1) sepia(1) hue-rotate(40deg) saturate(2.5) brightness(.8) contrast(1.2);}`,
- }),
- ppEraRule('flip', {
-  family: `'Itim','Sarabun',sans-serif`, radius: '26px',
-  vars: '--pp-txt:#0b1a33;--pp-txt2:#27406b;--pp-txt3:#5a78a8;--pp-accent:#ff3ca0 !important;--pp-fill1:rgba(30,90,200,.3);--pp-fill2:rgba(30,90,200,.14);--pp-fill3:rgba(30,90,200,.08);--pp-sep:rgba(30,90,200,.2);--pp-sep2:#9cc3ff;--pp-card:#fff;--pp-glass:rgba(255,255,255,.85);--pp-glass2:#fff;--pp-sheet:#f3f8ff;--pp-pop-bg:rgba(243,248,255,.97);--pp-pop-bd:#9cc3ff;--pp-bub-in:#fff;',
-  screen: 'linear-gradient(180deg,#1e5bd8,#6ec3ff)',
-  bezel: '0 0 0 10px #d9dde3,0 0 0 12px #8d939c,0 0 0 17px #eef0f3,0 0 0 19px #a4a9b1,0 30px 80px rgba(0,0,0,.7)',
-  wp: 'radial-gradient(circle at 20% 80%,rgba(255,255,255,.35) 0 8%,transparent 9%),radial-gradient(circle at 75% 30%,rgba(255,255,255,.25) 0 6%,transparent 7%),radial-gradient(circle at 60% 70%,rgba(255,255,255,.2) 0 4%,transparent 5%),linear-gradient(180deg,#1e5bd8,#6ec3ff 70%,#bfe7ff)',
-  clock: 'color:#fff !important;text-shadow:0 2px 0 #0b3aa0,0 0 18px rgba(255,255,255,.6) !important;font-weight:400 !important;',
-  homeText: 'color:#fff !important;text-shadow:0 1px 2px rgba(0,30,90,.7) !important;',
-  icon: 'background-color:currentColor !important;background-image:linear-gradient(180deg,rgba(255,255,255,.75),rgba(255,255,255,.1) 50%,rgba(0,0,0,.12)) !important;border:2px solid rgba(255,255,255,.85) !important;border-radius:18px !important;box-shadow:0 3px 8px rgba(0,40,120,.45) !important;backdrop-filter:none !important;',
-  iconSvg: 'color:#fff !important;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));',
-  bar: 'background:linear-gradient(180deg,#8cc6ff 0%,#3a8af0 50%,#1b5fd6 51%,#3f86ea 100%) !important;border-bottom:1px solid #0b3aa0 !important;backdrop-filter:none !important;',
-  barText: 'color:#fff !important;text-shadow:0 1px 1px rgba(0,0,0,.4);',
-  body: 'linear-gradient(180deg,#eaf4ff,#cfe4ff)',
-  card: 'background:#fff !important;border:1px solid #9cc3ff !important;border-radius:12px !important;box-shadow:0 2px 0 #c9defb !important;backdrop-filter:none !important;',
-  btn: 'background:linear-gradient(#fff,#dbe9ff) !important;border:1px solid #9cc3ff !important;color:#0b3aa0 !important;border-radius:16px !important;',
-  btnP: 'background:linear-gradient(#ff9ad3,#ff3ca0 55%,#e0288a) !important;color:#fff !important;border-radius:16px !important;',
-  input: 'background:#fff !important;border:1px solid #9cc3ff !important;color:#0b1a33 !important;',
-  inputbar: 'background:linear-gradient(#dcebff,#b9d6ff) !important;border-top:1px solid #7fb0f5 !important;',
-  bin: 'background:linear-gradient(#fff,#eef5ff) !important;color:#0b1a33 !important;border:1px solid #9cc3ff !important;border-radius:16px !important;',
-  bout: 'background:linear-gradient(#ff9ad3,#ff3ca0 55%,#e0288a) !important;background-image:linear-gradient(#ff9ad3,#ff3ca0 55%,#e0288a) !important;color:#fff !important;border-radius:16px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 4px rgba(200,0,100,.3) !important;',
-  extra: `F #pp-home .pp-widget,F #pp-home #pp-px-today{background:rgba(255,255,255,.3) !important;border:1px solid rgba(255,255,255,.6) !important;color:#fff !important;}
-F #pp-home .pp-widget *,F #pp-home #pp-px-today *{color:#fff !important;}`,
- }),
- ppEraRule('qwerty', {
-  family: `'Sarabun',sans-serif`, radius: '20px',
-  vars: '--pp-txt:#e8eef7;--pp-txt2:#b9c6d8;--pp-txt3:#7f8ea5;--pp-accent:#3a8ee6 !important;--pp-fill1:rgba(120,150,190,.35);--pp-fill2:rgba(120,150,190,.2);--pp-fill3:rgba(120,150,190,.12);--pp-sep:#2b3544;--pp-sep2:#2b3544;--pp-card:#1a2029;--pp-glass:#1c2533;--pp-glass2:#232d3d;--pp-sheet:#1a2029;--pp-pop-bg:rgba(26,32,41,.97);--pp-pop-bd:#3b4b61;--pp-bub-in:#e9eef5;',
-  screen: '#0d0f12',
-  bezel: '0 0 0 8px #0a0a0a,0 0 0 10px #9aa3ad,0 0 0 11px #d8dde2,0 0 0 16px #111,0 30px 80px rgba(0,0,0,.8)',
-  wp: 'radial-gradient(120% 80% at 50% 0%,#1e3a66,#0b1422 60%,#05080d)',
-  icon: 'background:linear-gradient(180deg,#3a4556,#151b24) !important;border:1px solid #4b5a70 !important;border-radius:12px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 6px rgba(0,0,0,.6) !important;backdrop-filter:none !important;',
-  bar: 'background:linear-gradient(180deg,#3b4b61,#1c2533) !important;border-bottom:1px solid #000 !important;backdrop-filter:none !important;',
-  barText: 'color:#e8eef7 !important;',
-  body: '#11151b', card: 'background:#1a2029 !important;border:1px solid #2b3544 !important;border-radius:6px !important;backdrop-filter:none !important;',
-  btn: 'background:linear-gradient(#2b3544,#1a2029) !important;border:1px solid #3b4b61 !important;border-radius:6px !important;color:#e8eef7 !important;',
-  btnP: 'background:linear-gradient(#5aa6f5,#2e7bd6) !important;color:#fff !important;border-radius:6px !important;',
-  input: 'background:#0d1117 !important;border:1px solid #3b4b61 !important;border-radius:6px !important;color:#e8eef7 !important;',
-  inputbar: 'background:#1c2533 !important;border-top:1px solid #000 !important;',
-  bin: 'background:#e9eef5 !important;color:#0b1320 !important;border-radius:8px !important;border:1px solid #c5cfdb !important;',
-  bout: 'background:#2e7bd6 !important;background-image:none !important;color:#fff !important;border-radius:8px !important;',
- }),
- ppEraRule('skeuo', {
-  family: `'Sarabun','Helvetica Neue',sans-serif`, radius: '40px',
-  vars: '--pp-txt:#111;--pp-txt2:#333;--pp-txt3:#6d6d72;--pp-accent:#1f7ae0 !important;--pp-fill1:rgba(0,0,0,.2);--pp-fill2:rgba(0,0,0,.08);--pp-fill3:rgba(0,0,0,.05);--pp-sep:#c8c7cc;--pp-sep2:#aab;--pp-card:#fff;--pp-glass:#f7f7f7;--pp-glass2:#fff;--pp-sheet:#f2f2f5;--pp-pop-bg:rgba(242,242,245,.97);--pp-pop-bd:#8e8e93;--pp-bub-in:#e5e5ea;',
-  screen: '#000',
-  bezel: '0 0 0 12px #111,0 0 0 13px #8a8f96,0 0 0 15px #cfd3d8,0 0 0 16px #6a6f76,0 30px 80px rgba(0,0,0,.8)',
-  wp: 'radial-gradient(80% 60% at 50% 30%,#2d6fb8,#0f2d57 60%,#050c18)',
-  clock: 'font-weight:300 !important;text-shadow:0 2px 6px rgba(0,0,0,.6) !important;',
-  homeText: 'color:#fff !important;text-shadow:0 1px 3px rgba(0,0,0,.9) !important;',
-  icon: 'background-color:currentColor !important;background-image:linear-gradient(180deg,rgba(255,255,255,.35),rgba(0,0,0,.18)) !important;border:none !important;border-radius:22% !important;box-shadow:0 2px 4px rgba(0,0,0,.7) !important;backdrop-filter:none !important;',
-  iconAfter: 'content:"" !important;display:block !important;position:absolute !important;inset:0 0 50% 0 !important;border-radius:22% 22% 50% 50% / 22% 22% 18% 18% !important;background:linear-gradient(180deg,rgba(255,255,255,.6),rgba(255,255,255,.12)) !important;',
-  iconSvg: 'color:#fff !important;filter:drop-shadow(0 -1px 0 rgba(0,0,0,.35));',
-  bar: 'background:linear-gradient(180deg,#b0bccd,#8c9db4 50%,#6d83a1) !important;border-bottom:1px solid #2d3642 !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5) !important;backdrop-filter:none !important;',
-  barText: 'color:#fff !important;text-shadow:0 -1px 0 rgba(0,0,0,.5);',
-  body: 'repeating-linear-gradient(90deg,#c5ccd4 0 5px,#cbd2d8 5px 7px)',
-  lt: 'color:#4c566c !important;text-shadow:0 1px 0 #fff;',
-  card: 'background:#fff !important;border:1px solid #aab !important;border-radius:10px !important;box-shadow:0 1px 0 #fff !important;backdrop-filter:none !important;',
-  btn: 'background:linear-gradient(#fdfdfd,#d9d9d9) !important;border:1px solid #a0a0a0 !important;border-radius:8px !important;color:#111 !important;box-shadow:inset 0 1px 0 #fff !important;',
-  btnP: 'background:linear-gradient(#7fb8f7,#2f86e6 50%,#1f6fd0) !important;border:1px solid #1a5fb4 !important;color:#fff !important;border-radius:8px !important;text-shadow:0 -1px 0 rgba(0,0,0,.3);',
-  input: 'background:#fff !important;border:1px solid #9a9a9a !important;border-radius:14px !important;box-shadow:inset 0 1px 2px rgba(0,0,0,.25) !important;color:#111 !important;',
-  inputbar: 'background:linear-gradient(#e7eaee,#c9ced6) !important;border-top:1px solid #8e949c !important;',
-  bin: 'background:linear-gradient(#fdfdfd,#e1e1e6) !important;color:#111 !important;border:1px solid #b8b8be !important;border-radius:16px !important;box-shadow:0 1px 1px rgba(0,0,0,.2) !important;',
-  bout: 'background:linear-gradient(#7cc0ff,#1f7ae0) !important;background-image:linear-gradient(#7cc0ff,#1f7ae0) !important;color:#fff !important;border-radius:16px !important;border:1px solid #1b63bb !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 1px rgba(0,0,0,.2) !important;',
-  dock: 'background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.08)) !important;border-top:1px solid rgba(255,255,255,.5) !important;border-radius:0 !important;',
- }),
- ppEraRule('metro', {
-  family: `'Kanit','Segoe UI',sans-serif`, radius: '12px',
-  vars: '--pp-txt:#fff;--pp-txt2:#ddd;--pp-txt3:#999;--pp-accent:#1ba1e2 !important;--pp-fill1:#555;--pp-fill2:#333;--pp-fill3:#1f1f1f;--pp-sep:#333;--pp-sep2:#333;--pp-card:#000;--pp-glass:#000;--pp-glass2:#1f1f1f;--pp-sheet:#1f1f1f;--pp-pop-bg:#1f1f1f;--pp-pop-bd:#1ba1e2;--pp-bub-in:#333;',
-  screen: '#000', bezel: '0 0 0 10px #111,0 0 0 12px #2a2a2a,0 30px 80px rgba(0,0,0,.8)',
-  wp: '#000',
-  clock: 'font-weight:300 !important;text-shadow:none !important;letter-spacing:-2px !important;',
-  icon: 'background-color:currentColor !important;background-image:none !important;border:none !important;border-radius:0 !important;box-shadow:none !important;backdrop-filter:none !important;width:100% !important;height:auto !important;aspect-ratio:1 !important;',
-  iconSvg: 'color:#fff !important;filter:none !important;',
-  label: 'position:absolute !important;left:6px !important;bottom:5px !important;font-size:11px !important;color:#fff !important;text-shadow:none !important;font-weight:400 !important;opacity:1 !important;',
-  bar: 'background:#000 !important;border-bottom:none !important;backdrop-filter:none !important;',
-  barText: 'color:#fff !important;text-transform:lowercase;',
-  body: '#000', lt: 'font-weight:300 !important;font-size:40px !important;text-transform:lowercase;letter-spacing:-1px;',
-  card: 'background:transparent !important;border:none !important;border-bottom:1px solid #333 !important;border-radius:0 !important;box-shadow:none !important;backdrop-filter:none !important;',
-  btn: 'background:transparent !important;border:2px solid #fff !important;border-radius:0 !important;color:#fff !important;box-shadow:none !important;',
-  btnP: 'background:#1ba1e2 !important;border:2px solid #1ba1e2 !important;color:#fff !important;border-radius:0 !important;box-shadow:none !important;',
-  input: 'background:#fff !important;color:#000 !important;border:none !important;border-radius:0 !important;',
-  inputbar: 'background:#1f1f1f !important;border-top:none !important;',
-  bin: 'background:#333 !important;color:#fff !important;border-radius:0 !important;box-shadow:none !important;',
-  bout: 'background:#1ba1e2 !important;background-image:none !important;color:#fff !important;border-radius:0 !important;box-shadow:none !important;',
-  extra: `F .pp-grid{gap:6px !important;padding:16px 12px 8px !important;} F .pp-app{position:relative !important;gap:0 !important;display:block !important;}
-F .pp-app:nth-child(3n+1) .pp-icon{filter:brightness(.92);} F .pp-app:nth-child(4n+2) .pp-icon{filter:brightness(1.08);}
-F .pp-widget,F #pp-px-today{background:#1ba1e2 !important;border:none !important;border-radius:0 !important;}`,
- }),
- ppEraRule('holo', {
-  family: `'Sarabun','Roboto',sans-serif`, radius: '30px',
-  vars: '--pp-txt:#fff;--pp-txt2:#ccc;--pp-txt3:#9a9a9a;--pp-accent:#33b5e5 !important;--pp-fill1:#444;--pp-fill2:#2a2a2a;--pp-fill3:#1f1f1f;--pp-sep:#2a2a2a;--pp-sep2:#2a2a2a;--pp-card:#1b1b1b;--pp-glass:#222;--pp-glass2:#2a2a2a;--pp-sheet:#1b1b1b;--pp-pop-bg:rgba(27,27,27,.98);--pp-pop-bd:#33b5e5;--pp-bub-in:#2b2b2b;',
-  screen: '#111', bezel: '0 0 0 10px #1a1a1a,0 0 0 11px #3a3a3a,0 0 0 14px #121212,0 30px 80px rgba(0,0,0,.8)',
-  wp: 'linear-gradient(160deg,#0b2233,#111 55%,#0a0a0a)',
-  clock: 'font-weight:300 !important;color:#33b5e5 !important;text-shadow:none !important;',
-  icon: 'background:transparent !important;border:none !important;box-shadow:none !important;backdrop-filter:none !important;',
-  iconSvg: 'width:40px !important;height:40px !important;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));',
-  bar: 'background:#222 !important;border-bottom:2px solid #33b5e5 !important;backdrop-filter:none !important;',
-  barText: 'color:#fff !important;',
-  body: '#111', card: 'background:#1b1b1b !important;border:none !important;border-bottom:1px solid #2a2a2a !important;border-radius:2px !important;backdrop-filter:none !important;',
-  btn: 'background:#2a2a2a !important;border-radius:2px !important;color:#fff !important;',
-  btnP: 'background:#33b5e5 !important;color:#fff !important;border-radius:2px !important;',
-  input: 'background:transparent !important;border:none !important;border-bottom:2px solid #33b5e5 !important;border-radius:0 !important;color:#fff !important;',
-  inputbar: 'background:#1b1b1b !important;',
-  bin: 'background:#2b2b2b !important;color:#fff !important;border-radius:2px !important;',
-  bout: 'background:#0099cc !important;background-image:none !important;color:#fff !important;border-radius:2px !important;',
- }),
- ppEraRule('y2k', {
-  family: `'Mitr',sans-serif`, radius: '46px',
-  vars: '--pp-txt:#0a2a3a;--pp-txt2:#1f4f66;--pp-txt3:#4f84a0;--pp-accent:#ff8a00 !important;--pp-fill1:rgba(0,120,200,.3);--pp-fill2:rgba(0,120,200,.14);--pp-fill3:rgba(0,120,200,.08);--pp-sep:rgba(0,120,200,.2);--pp-sep2:rgba(0,120,200,.3);--pp-card:rgba(255,255,255,.7);--pp-glass:rgba(255,255,255,.75);--pp-glass2:#fff;--pp-sheet:rgba(240,251,255,.96);--pp-pop-bg:rgba(240,251,255,.97);--pp-pop-bd:rgba(0,120,200,.4);--pp-bub-in:#fff;',
-  screen: 'linear-gradient(180deg,#e9fbff,#bfeaff)',
-  bezel: '0 0 0 12px rgba(40,140,255,.55),0 0 0 14px rgba(255,255,255,.7),0 0 0 22px rgba(40,140,255,.35),0 0 60px rgba(40,160,255,.5),0 30px 80px rgba(0,0,0,.6)',
-  wp: 'repeating-linear-gradient(0deg,rgba(255,255,255,.35) 0 2px,transparent 2px 5px),linear-gradient(180deg,#3aa0ff,#9be2ff)',
-  clock: 'color:#fff !important;text-shadow:0 3px 0 #1a78d8,0 6px 18px rgba(0,60,140,.5) !important;font-weight:500 !important;',
-  homeText: 'color:#fff !important;text-shadow:0 1px 2px rgba(0,60,140,.8) !important;',
-  icon: 'background-color:currentColor !important;background-image:radial-gradient(90% 60% at 50% 0%,rgba(255,255,255,.9),rgba(255,255,255,0) 60%),linear-gradient(180deg,rgba(255,255,255,.15),rgba(0,0,0,.15)) !important;border:none !important;border-radius:40% !important;box-shadow:inset 0 -4px 8px rgba(0,0,0,.2),0 4px 10px rgba(0,80,180,.4) !important;opacity:.92;backdrop-filter:none !important;',
-  iconSvg: 'color:#fff !important;',
-  bar: 'background:linear-gradient(180deg,#e6f7ff 0%,#9fd9ff 49%,#5bb8f5 50%,#b3e6ff 100%) !important;border-bottom:1px solid #3a9ae8 !important;backdrop-filter:none !important;',
-  barText: 'color:#0a4a7a !important;',
-  body: 'linear-gradient(180deg,#f2fcff,#d4f1ff)',
-  card: 'background:rgba(255,255,255,.72) !important;border:1px solid rgba(0,120,200,.25) !important;border-radius:20px !important;box-shadow:inset 0 1px 0 #fff,0 3px 10px rgba(0,100,200,.12) !important;',
-  btn: 'background:linear-gradient(180deg,#fff 0%,#dff4ff 49%,#bfe6ff 50%,#e6f7ff 100%) !important;border:1px solid #6cb8ec !important;border-radius:999px !important;color:#0a4a7a !important;',
-  btnP: 'background:linear-gradient(180deg,#ffd29a 0%,#ffa640 49%,#ff8a00 50%,#ffc070 100%) !important;border:1px solid #d66f00 !important;border-radius:999px !important;color:#fff !important;',
-  input: 'background:#fff !important;border:1px solid #6cb8ec !important;border-radius:999px !important;color:#0a2a3a !important;',
-  inputbar: 'background:rgba(255,255,255,.7) !important;',
-  bin: 'background:linear-gradient(180deg,#fff,#e8f7ff) !important;color:#0a2a3a !important;border:1px solid #9fd2f3 !important;border-radius:20px !important;',
-  bout: 'background:linear-gradient(180deg,#ffc57a 0%,#ff9a1f 50%,#ff8a00 100%) !important;background-image:linear-gradient(180deg,#ffc57a 0%,#ff9a1f 50%,#ff8a00 100%) !important;color:#fff !important;border-radius:20px !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.7) !important;',
- }),
- ppEraRule('cyber', {
-  family: `'Chakra Petch',monospace`, radius: '8px',
-  vars: '--pp-txt:#e8f7ff;--pp-txt2:#b8cbe8;--pp-txt3:#7a86a8;--pp-accent:#ff2bd6 !important;--pp-fill1:rgba(0,240,255,.3);--pp-fill2:rgba(0,240,255,.14);--pp-fill3:rgba(0,240,255,.07);--pp-sep:rgba(0,240,255,.25);--pp-sep2:rgba(0,240,255,.35);--pp-card:#0d0b18;--pp-glass:rgba(10,8,20,.92);--pp-glass2:#120f22;--pp-sheet:#0d0b18;--pp-pop-bg:rgba(13,11,24,.97);--pp-pop-bd:#00f0ff;--pp-bub-in:#0d1a24;',
-  screen: '#07060d',
-  bezel: '0 0 0 8px #111,0 0 0 9px #ff2bd6,0 0 0 12px #07060d,0 0 0 13px #00f0ff,0 0 40px rgba(255,43,214,.55),0 30px 80px rgba(0,0,0,.8)',
-  wp: 'linear-gradient(180deg,transparent 55%,rgba(255,43,214,.25) 55.4%,transparent 56%),repeating-linear-gradient(90deg,rgba(0,240,255,.15) 0 1px,transparent 1px 36px),repeating-linear-gradient(0deg,rgba(0,240,255,.1) 0 1px,transparent 1px 36px),radial-gradient(90% 60% at 50% 55%,#3a0a4a,#07060d 70%)',
-  clock: 'color:#e8f7ff !important;text-shadow:3px 0 #ff2bd6,-3px 0 #00f0ff,0 0 24px rgba(255,43,214,.6) !important;font-weight:700 !important;letter-spacing:0 !important;animation:pp-era-glitch 4s infinite steps(1);',
-  homeText: 'color:#00f0ff !important;text-shadow:0 0 8px rgba(0,240,255,.7) !important;text-transform:uppercase;',
-  icon: 'background:#07060d !important;border:1px solid currentColor !important;border-radius:6px !important;box-shadow:0 0 12px currentColor,inset 0 0 10px rgba(255,255,255,.05) !important;backdrop-filter:none !important;clip-path:polygon(0 0,80% 0,100% 20%,100% 100%,20% 100%,0 80%);',
-  iconSvg: 'filter:drop-shadow(0 0 4px currentColor) !important;',
-  bar: 'background:rgba(10,8,20,.94) !important;border-bottom:1px solid #00f0ff !important;box-shadow:0 0 14px rgba(0,240,255,.35) !important;backdrop-filter:none !important;',
-  barText: 'color:#00f0ff !important;text-transform:uppercase;letter-spacing:1px;',
-  body: 'linear-gradient(180deg,#07060d,#0c0718)',
-  card: 'background:#0d0b18 !important;border:1px solid rgba(0,240,255,.35) !important;border-radius:0 !important;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));backdrop-filter:none !important;',
-  btn: 'background:transparent !important;border:1px solid #ff2bd6 !important;color:#ff2bd6 !important;border-radius:0 !important;text-transform:uppercase;',
-  btnP: 'background:#ff2bd6 !important;color:#07060d !important;border-radius:0 !important;box-shadow:0 0 16px rgba(255,43,214,.7) !important;',
-  input: 'background:#07060d !important;border:1px solid #00f0ff !important;border-radius:0 !important;color:#e8f7ff !important;',
-  inputbar: 'background:rgba(10,8,20,.96) !important;border-top:1px solid #ff2bd6 !important;',
-  bin: 'background:#0d1a24 !important;color:#bffaff !important;border:1px solid #00f0ff !important;border-radius:0 !important;clip-path:polygon(0 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%);box-shadow:none !important;',
-  bout: 'background:#2a0626 !important;background-image:none !important;color:#ffd6f7 !important;border:1px solid #ff2bd6 !important;border-radius:0 !important;clip-path:polygon(10px 0,100% 0,100% 100%,0 100%,0 10px);box-shadow:none !important;',
-  island: 'border:1px solid #ff2bd6 !important;box-shadow:0 0 12px rgba(255,43,214,.6) !important;',
- }),
- ppEraRule('hologram', {
-  family: `'Chakra Petch',sans-serif`, radius: '34px',
-  vars: '--pp-txt:#bff7ff;--pp-txt2:#8fe9ff;--pp-txt3:#5fb8cc;--pp-accent:#5ff !important;--pp-fill1:rgba(120,255,255,.3);--pp-fill2:rgba(120,255,255,.14);--pp-fill3:rgba(120,255,255,.07);--pp-sep:rgba(120,255,255,.25);--pp-sep2:rgba(120,255,255,.35);--pp-card:rgba(0,255,255,.06);--pp-glass:rgba(0,40,60,.55);--pp-glass2:rgba(0,60,80,.6);--pp-sheet:rgba(0,30,45,.92);--pp-pop-bg:rgba(0,30,45,.94);--pp-pop-bd:rgba(120,255,255,.6);--pp-bub-in:rgba(0,255,255,.1);',
-  screen: 'radial-gradient(120% 90% at 50% 40%,rgba(0,200,255,.22),rgba(0,20,40,.82) 70%)',
-  bezel: '0 0 0 1px rgba(120,255,255,.7),0 0 18px rgba(0,255,255,.6),0 0 60px rgba(0,200,255,.35),inset 0 0 40px rgba(0,255,255,.18)',
-  wp: 'repeating-linear-gradient(0deg,rgba(120,255,255,.06) 0 1px,transparent 1px 4px),radial-gradient(60% 40% at 50% 60%,rgba(0,255,255,.18),transparent 70%)',
-  clock: 'color:#dfffff !important;text-shadow:0 0 12px #0ff,0 0 30px rgba(0,255,255,.6) !important;font-weight:400 !important;',
-  homeText: 'color:#bff7ff !important;text-shadow:0 0 8px #0ff !important;',
-  icon: 'background:rgba(0,255,255,.07) !important;border:1px solid rgba(120,255,255,.6) !important;border-radius:50% !important;box-shadow:0 0 14px rgba(0,255,255,.45),inset 0 0 10px rgba(0,255,255,.25) !important;backdrop-filter:none !important;color:#9ff !important;',
-  iconSvg: 'filter:drop-shadow(0 0 6px #0ff) !important;',
-  label: 'color:#bff7ff !important;text-shadow:0 0 6px #0ff !important;',
-  bar: 'background:rgba(0,255,255,.07) !important;border-bottom:1px solid rgba(120,255,255,.5) !important;backdrop-filter:blur(6px) !important;',
-  barText: 'color:#bff7ff !important;text-shadow:0 0 6px #0ff;',
-  body: 'transparent', card: 'background:rgba(0,255,255,.06) !important;border:1px solid rgba(120,255,255,.35) !important;border-radius:14px !important;box-shadow:0 0 14px rgba(0,255,255,.15),inset 0 0 14px rgba(0,255,255,.08) !important;',
-  btn: 'background:rgba(0,255,255,.08) !important;border:1px solid rgba(120,255,255,.6) !important;color:#bff7ff !important;',
-  btnP: 'background:rgba(0,255,255,.3) !important;border:1px solid #5ff !important;color:#fff !important;box-shadow:0 0 14px rgba(0,255,255,.6) !important;',
-  input: 'background:rgba(0,255,255,.05) !important;border:1px solid rgba(120,255,255,.5) !important;color:#dfffff !important;',
-  inputbar: 'background:rgba(0,40,60,.6) !important;border-top:1px solid rgba(120,255,255,.4) !important;',
-  bin: 'background:rgba(0,255,255,.1) !important;color:#dfffff !important;border:1px solid rgba(120,255,255,.45) !important;box-shadow:0 0 10px rgba(0,255,255,.25) !important;',
-  bout: 'background:rgba(0,180,255,.35) !important;background-image:none !important;color:#fff !important;border:1px solid rgba(160,255,255,.7) !important;box-shadow:0 0 12px rgba(0,200,255,.45) !important;',
- }),
- ppEraRule('fantasy', {
-  family: `'Noto Serif Thai',serif`, radius: '60px',
-  vars: '--pp-txt:#3b2a14;--pp-txt2:#5a4120;--pp-txt3:#8a6a3c;--pp-accent:#8a5a12 !important;--pp-fill1:rgba(138,90,18,.35);--pp-fill2:rgba(138,90,18,.16);--pp-fill3:rgba(138,90,18,.08);--pp-sep:rgba(201,160,74,.5);--pp-sep2:#c9a04a;--pp-card:rgba(255,248,230,.75);--pp-glass:rgba(255,246,222,.9);--pp-glass2:#fff8e6;--pp-sheet:#f8ebcb;--pp-pop-bg:rgba(250,238,208,.98);--pp-pop-bd:#c9a04a;--pp-bub-in:#fff8e6;',
-  screen: 'radial-gradient(120% 90% at 50% 30%,#fbf1d6,#e8d3a4 75%,#caa86b)',
-  bezel: '0 0 0 5px #e8c46a,0 0 0 8px #6b4a1a,0 0 0 11px #c9a04a,0 0 0 13px #f6dc8a,0 0 0 17px #5a3a12,0 0 50px rgba(233,196,106,.45),0 30px 80px rgba(0,0,0,.75)',
-  wp: 'radial-gradient(circle at 78% 18%,#fff7d6 0 4%,rgba(255,240,190,.3) 5%,transparent 16%),radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 60% 45%,#fff,transparent),radial-gradient(1px 1px at 35% 70%,#fff,transparent),radial-gradient(1px 1px at 85% 60%,#fff,transparent),radial-gradient(1.2px 1.2px at 12% 55%,#fff,transparent),linear-gradient(180deg,#1b1340,#3a2a6b 55%,#6b4a8a)',
-  clock: 'color:#f6dc8a !important;text-shadow:0 2px 0 #6b4a1a,0 0 22px rgba(246,220,138,.6) !important;font-weight:400 !important;letter-spacing:0 !important;',
-  homeText: 'color:#f6e7bf !important;text-shadow:0 1px 3px rgba(0,0,0,.8) !important;',
-  icon: 'background:radial-gradient(circle at 35% 30%,#fff3c4,#d4a13a 58%,#8a5a12) !important;border:2px solid #6b4a1a !important;border-radius:50% !important;box-shadow:0 0 0 2px #e8c46a,0 4px 10px rgba(0,0,0,.5) !important;backdrop-filter:none !important;color:#3b2a14 !important;',
-  label: 'color:#f6e7bf !important;text-shadow:0 1px 3px #000 !important;',
-  bar: 'background:linear-gradient(180deg,#6b4520,#3a2410) !important;border-bottom:2px solid #c9a04a !important;backdrop-filter:none !important;',
-  barText: 'color:#f5d98b !important;',
-  body: 'radial-gradient(120% 90% at 50% 20%,#fbf1d6,#ecd9ad 70%,#d9bd84)',
-  card: 'background:rgba(255,248,230,.78) !important;border:1px solid #c9a04a !important;border-radius:10px !important;box-shadow:inset 0 0 0 3px rgba(201,160,74,.18),0 2px 6px rgba(90,58,18,.2) !important;backdrop-filter:none !important;',
-  btn: 'background:linear-gradient(#fff3d0,#ead19a) !important;border:1px solid #b88a34 !important;color:#3b2a14 !important;border-radius:10px !important;',
-  btnP: 'background:linear-gradient(#f3d27a,#c9962c) !important;border:1px solid #8a5a12 !important;color:#3b2a14 !important;border-radius:10px !important;',
-  input: 'background:#fffaf0 !important;border:1px solid #c9a04a !important;color:#3b2a14 !important;',
-  inputbar: 'background:linear-gradient(#f3e3bb,#e2c890) !important;border-top:1px solid #c9a04a !important;',
-  bin: 'background:#fff8e6 !important;color:#3b2a14 !important;border:1px solid #c9a04a !important;box-shadow:0 2px 4px rgba(90,58,18,.2) !important;',
-  bout: 'background:linear-gradient(#8a2a38,#5b1520) !important;background-image:linear-gradient(#8a2a38,#5b1520) !important;color:#f8e7c0 !important;border:1px solid #c9a04a !important;',
-  island: 'background:#2a1a08 !important;border:1px solid #c9a04a !important;',
- }),
- ppEraRule('steam', {
-  family: `'Noto Serif Thai',serif`, radius: '30px',
-  vars: '--pp-txt:#3a2a18;--pp-txt2:#5a4128;--pp-txt3:#8a6a44;--pp-accent:#b5651d !important;--pp-fill1:rgba(140,106,42,.35);--pp-fill2:rgba(140,106,42,.16);--pp-fill3:rgba(140,106,42,.08);--pp-sep:rgba(140,106,42,.4);--pp-sep2:#8c6a2a;--pp-card:rgba(255,245,220,.65);--pp-glass:rgba(240,224,190,.92);--pp-glass2:#fff5dc;--pp-sheet:#efe0bf;--pp-pop-bg:rgba(239,224,191,.98);--pp-pop-bd:#8c6a2a;--pp-bub-in:#fff5dc;',
-  screen: 'linear-gradient(180deg,#efe0bf,#d9c08e)',
-  bezel: '0 0 0 10px #a37a2c,0 0 0 12px #5a3d12,0 0 0 16px #c89b45,0 0 0 18px #4a300c,0 30px 80px rgba(0,0,0,.75)',
-  wp: 'radial-gradient(circle at 80% 75%,transparent 0 18%,rgba(163,122,44,.55) 18.5% 20%,transparent 20.5% 26%,rgba(163,122,44,.45) 26.5% 28%,transparent 28.5%),radial-gradient(circle at 18% 28%,transparent 0 10%,rgba(163,122,44,.5) 10.5% 12%,transparent 12.5%),linear-gradient(160deg,#4a2f14,#2a1a0a 70%)',
-  clock: 'color:#f3d58a !important;text-shadow:0 2px 0 #4a300c,0 0 14px rgba(243,213,138,.4) !important;font-weight:400 !important;',
-  homeText: 'color:#f3e2b8 !important;text-shadow:0 1px 3px #000 !important;',
-  icon: 'background:radial-gradient(circle at 35% 30%,#f7e0a0,#c89b45 55%,#6b4a1a) !important;border:2px dashed #4a300c !important;border-radius:50% !important;box-shadow:0 0 0 3px #a37a2c,0 3px 8px rgba(0,0,0,.6) !important;backdrop-filter:none !important;color:#3a2a18 !important;',
-  label: 'color:#f3e2b8 !important;text-shadow:0 1px 3px #000 !important;',
-  bar: 'background:radial-gradient(circle at 10px 50%,#5a3d12 0 2px,transparent 2.5px) 0 0/22px 100% repeat-x,linear-gradient(180deg,#e2c16c,#a37a2c 55%,#7d5a1e) !important;border-bottom:2px solid #4a300c !important;backdrop-filter:none !important;',
-  barText: 'color:#2a1c0c !important;',
-  body: 'linear-gradient(180deg,#efe0bf,#dcc594)',
-  card: 'background:rgba(255,245,220,.7) !important;border:2px solid #8c6a2a !important;border-radius:6px !important;box-shadow:inset 0 0 20px rgba(140,106,42,.2) !important;backdrop-filter:none !important;',
-  btn: 'background:linear-gradient(#f0d9a0,#c89b45) !important;border:1px solid #6b4a1a !important;color:#2a1c0c !important;border-radius:6px !important;',
-  btnP: 'background:linear-gradient(#e0925a,#b5651d 55%,#7d3f0f) !important;border:1px solid #4a2408 !important;color:#fff3dc !important;border-radius:6px !important;',
-  input: 'background:#fff8e4 !important;border:1px solid #8c6a2a !important;border-radius:6px !important;color:#3a2a18 !important;',
-  inputbar: 'background:linear-gradient(#d9bd7a,#a37a2c) !important;border-top:2px solid #4a300c !important;',
-  bin: 'background:#fff5dc !important;color:#3a2a18 !important;border:1px solid #8c6a2a !important;border-radius:6px !important;',
-  bout: 'background:linear-gradient(#b5651d,#7d3f0f) !important;background-image:linear-gradient(#b5651d,#7d3f0f) !important;color:#fbe9c9 !important;border:1px solid #4a2408 !important;border-radius:6px !important;',
- }),
- ppEraRule('jade', {
-  family: `'Noto Serif Thai',serif`, radius: '36px',
-  vars: '--pp-txt:#1f2a22;--pp-txt2:#3b4a3f;--pp-txt3:#6b7a6c;--pp-accent:#2f7d5b !important;--pp-fill1:rgba(47,125,91,.3);--pp-fill2:rgba(47,125,91,.14);--pp-fill3:rgba(47,125,91,.07);--pp-sep:rgba(185,162,106,.5);--pp-sep2:#b9a26a;--pp-card:rgba(255,252,242,.82);--pp-glass:rgba(244,239,226,.92);--pp-glass2:#fffcf2;--pp-sheet:#f4efe2;--pp-pop-bg:rgba(244,239,226,.98);--pp-pop-bd:#b9a26a;--pp-bub-in:#fffcf2;',
-  screen: 'linear-gradient(180deg,#f4efe2,#e6dcc4)',
-  bezel: '0 0 0 8px #2f7d5b,0 0 0 10px #c9a04a,0 0 0 14px #1d5a40,0 0 0 15px #e8c46a,0 30px 80px rgba(0,0,0,.7)',
-  wp: 'radial-gradient(120% 50% at 20% 100%,rgba(40,50,45,.55),transparent 60%),radial-gradient(90% 40% at 80% 100%,rgba(40,50,45,.4),transparent 60%),radial-gradient(70% 30% at 55% 72%,rgba(60,70,65,.28),transparent 60%),radial-gradient(circle at 75% 22%,#c0392b 0 7%,transparent 7.5%),linear-gradient(180deg,#f4efe2,#e2d7bd)',
-  clock: 'color:#1f2a22 !important;text-shadow:none !important;font-weight:400 !important;',
-  homeText: 'color:#1f2a22 !important;text-shadow:0 1px 0 rgba(255,255,255,.6) !important;',
-  icon: 'background:radial-gradient(circle at 35% 30%,#b8f0d2,#2f7d5b 62%,#174d35) !important;border:none !important;border-radius:50% !important;box-shadow:0 0 0 2px #c9a04a,0 4px 10px rgba(0,0,0,.35) !important;backdrop-filter:none !important;color:#f4e3b1 !important;',
-  label: 'color:#1f2a22 !important;text-shadow:none !important;',
-  bar: 'background:linear-gradient(180deg,#2f7d5b,#1d5a40) !important;border-bottom:2px solid #c9a04a !important;backdrop-filter:none !important;',
-  barText: 'color:#f4e3b1 !important;',
-  body: 'linear-gradient(180deg,#f7f2e6,#ebe2cc)',
-  card: 'background:rgba(255,252,242,.85) !important;border:1px solid #b9a26a !important;border-radius:4px !important;box-shadow:0 2px 6px rgba(60,50,20,.15) !important;backdrop-filter:none !important;',
-  btn: 'background:#fffcf2 !important;border:1px solid #b9a26a !important;color:#1f2a22 !important;border-radius:4px !important;',
-  btnP: 'background:linear-gradient(#3d9a70,#1d5a40) !important;border:1px solid #c9a04a !important;color:#f7f1dc !important;border-radius:4px !important;',
-  input: 'background:#fffcf2 !important;border:1px solid #b9a26a !important;border-radius:4px !important;color:#1f2a22 !important;',
-  inputbar: 'background:rgba(244,239,226,.95) !important;border-top:1px solid #b9a26a !important;',
-  bin: 'background:#fffcf2 !important;color:#1f2a22 !important;border:1px solid #b9a26a !important;border-radius:4px !important;',
-  bout: 'background:linear-gradient(#3d9a70,#1d5a40) !important;background-image:linear-gradient(#3d9a70,#1d5a40) !important;color:#f7f1dc !important;border:1px solid #c9a04a !important;border-radius:4px !important;',
-  island: 'background:#1d5a40 !important;border:1px solid #c9a04a !important;',
- }),
-].join('\n') + `
-#pp-frame[class*="pp-era-"] .pp-homedot-search{background:var(--pp-pop-bg) !important;color:var(--pp-txt) !important;border:1px solid var(--pp-pop-bd) !important;box-shadow:none !important;}
-#pp-frame[class*="pp-era-"] .pp-homedot-search svg{color:var(--pp-txt) !important;}
-/* ยุคก่อนมีติ่งจอ: ไม่มีเกาะลอย โผล่เฉพาะตอนมีแจ้งเตือน เป็นแถบแจ้งเตือนบนจอแทน */
-${['mono', 'flip', 'qwerty', 'skeuo', 'metro', 'holo', 'y2k', 'fantasy', 'steam', 'jade'].map(id => `#pp-frame.pp-era-${id} #pp-island:not(.pp-island-live)`).join(',')}{opacity:0 !important;pointer-events:none !important;}
-${['mono', 'flip', 'qwerty', 'skeuo', 'metro', 'holo', 'y2k', 'fantasy', 'steam', 'jade'].map(id => `#pp-frame.pp-era-${id} #pp-island.pp-island-live`).join(',')}{width:calc(100% - 20px) !important;border-radius:10px !important;top:6px !important;}
-#pp-frame.pp-era-mono .pp-px-snap,#pp-frame.pp-era-mono .pp-px-ph,#pp-frame.pp-era-mono .pp-img-thumb{filter:grayscale(1) sepia(1) hue-rotate(40deg) saturate(2.5) brightness(.85) contrast(1.15);}
-#pp-frame.pp-era-mono #pp-statusbar,#pp-frame.pp-era-mono .pp-sb-right{color:#0f380f !important;}
-@keyframes pp-era-glitch{0%,92%,100%{transform:none;clip-path:none}93%{transform:translateX(-3px);clip-path:inset(10% 0 55% 0)}95%{transform:translateX(3px);clip-path:inset(55% 0 10% 0)}97%{transform:translateX(-1px)}}
-#pp-era-fx{position:absolute;inset:0;pointer-events:none;z-index:96;border-radius:inherit;overflow:hidden;}
-#pp-era-fx.fx-pixel{background:repeating-linear-gradient(0deg,rgba(15,56,15,.07) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(15,56,15,.05) 0 1px,transparent 1px 3px);}
-#pp-era-fx.fx-scan{background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(120% 100% at 50% 50%,transparent 60%,rgba(0,0,0,.55));}
-#pp-era-fx.fx-scan::after{content:'';position:absolute;left:0;right:0;height:60px;background:linear-gradient(180deg,transparent,rgba(0,240,255,.08),transparent);animation:pp-era-beam 6s linear infinite;}
-#pp-era-fx.fx-holo{background:repeating-linear-gradient(0deg,rgba(120,255,255,.05) 0 1px,transparent 1px 3px);animation:pp-era-flicker 5s infinite;box-shadow:inset 0 0 50px rgba(0,255,255,.25);}
-#pp-era-fx.fx-holo::after{content:'';position:absolute;left:0;right:0;height:120px;background:linear-gradient(180deg,transparent,rgba(120,255,255,.12),transparent);animation:pp-era-beam 4s linear infinite;}
-#pp-era-fx.fx-sparkle{background:radial-gradient(2px 2px at 15% 20%,rgba(255,236,160,.9),transparent),radial-gradient(1.5px 1.5px at 80% 35%,rgba(255,236,160,.8),transparent),radial-gradient(2px 2px at 40% 80%,rgba(255,236,160,.8),transparent),radial-gradient(1.5px 1.5px at 70% 70%,rgba(255,236,160,.7),transparent),radial-gradient(1px 1px at 25% 55%,rgba(255,236,160,.9),transparent);
- background-size:100% 100%;animation:pp-era-twinkle 3.5s ease-in-out infinite alternate;box-shadow:inset 0 0 60px rgba(201,160,74,.35);}
-#pp-era-fx.fx-sepia{box-shadow:inset 0 0 80px rgba(74,48,12,.55);background:radial-gradient(120% 100% at 50% 50%,transparent 65%,rgba(60,35,10,.25));}
-#pp-era-fx.fx-mist{background:radial-gradient(80% 30% at 50% 105%,rgba(255,255,255,.55),transparent 70%);box-shadow:inset 0 0 50px rgba(185,162,106,.3);}
-@keyframes pp-era-beam{from{top:-120px}to{top:110%}}
-@keyframes pp-era-flicker{0%,100%{opacity:1}47%{opacity:1}48%{opacity:.55}49%{opacity:1}73%{opacity:.8}74%{opacity:1}}
-@keyframes pp-era-twinkle{from{opacity:.45}to{opacity:1}}
-@media (prefers-reduced-motion: reduce){#pp-era-fx,#pp-era-fx::after,#pp-frame .pp-home-clock{animation:none !important;}}
-#pp-frame.pp-lowpower #pp-era-fx,#pp-frame.pp-lowpower #pp-era-fx::after{animation:none !important;}
-.pp-era-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;}
-.pp-era-card{border:none;padding:10px;border-radius:18px;background:var(--pp-fill3);color:var(--pp-txt);cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:6px;position:relative;}
-.pp-era-card.on{box-shadow:0 0 0 2px var(--pp-accent);}
-.pp-era-card.on::after{content:'ใช้อยู่';position:absolute;top:8px;right:8px;font-size:10px;font-weight:700;padding:2px 7px;border-radius:8px;background:var(--pp-accent);color:#fff;}
-.pp-era-mini{height:128px;border-radius:14px;overflow:hidden;display:flex;flex-direction:column;gap:5px;padding:0 0 8px;position:relative;}
-.pp-era-mini-bar{height:18px;flex-shrink:0;}
-.pp-era-mini-b{max-width:70%;height:14px;border-radius:7px;margin:0 8px;}
-.pp-era-mini-b.o{align-self:flex-end;}
-.pp-era-mini-t{font-size:15px;font-weight:700;padding:2px 10px 0;line-height:1.2;}
-.pp-era-name{font-size:14px;font-weight:700;}
-.pp-era-year{font-size:11px;color:var(--pp-txt3);}
-.pp-era-sub{font-size:11px;color:var(--pp-txt3);line-height:1.45;}
-`;
 
 /** ทายุคลงเครื่อง — เรียกหลัง ppApplyIglass / ppApplyDeco ทุกครั้ง เพราะสองตัวนั้นใส่คลาสของมันเองกลับมา */
 function ppEraApply() {
@@ -32728,9 +27118,9 @@ function ppEraSet(id) {
  cfg.phoneEra = PP_ERAS.some(e => e.id === id) ? id : 'modern';
  saveCfg();
  // กลับยุคปัจจุบัน: ทาหน้าตาเดิมกลับทั้งหมด
- try { applyTheme(); ppApplyDeco(); ppApplyIglass(); } catch {}
+ try { applyTheme(); ppApplyDeco(); ppApplyIglass(); } catch (e) { ppSoft(e, 'ppEraSet:applyTheme'); }
  ppEraApply();
- try { ppRenderApps(); } catch {} // ★ [2.57.0] ชื่อแอพตามยุค
+ try { ppRenderApps(); } catch (e) { ppSoft(e, 'ppEraSet:ppRenderApps'); } // ★ [2.57.0] ชื่อแอพตามยุค
  const now = ppEra();
  if (prev.id !== now.id) {
   ppLog('phone', now.id === 'modern' ? `มือถือของ ${getUserDisplayName()} กลับมาเป็นสมาร์ทโฟนยุคปัจจุบัน` : `มือถือของ ${getUserDisplayName()} เป็นแบบ "${now.name}" (${now.year})`);
@@ -32746,13 +27136,13 @@ function ppEraBotLine() {
 function ppEraPageHTML() {
  const cur = ppEra().id;
  const cfg = getCfg();
- const card = e => `<button class="pp-era-card${e.id === cur ? ' on' : ''}" data-px="era-pick" data-id="${e.id}">
-  <div class="pp-era-mini" style="background:${e.pv.scr};box-shadow:0 0 0 4px ${e.pv.bez};color:${e.pv.ink}">
-   <div class="pp-era-mini-bar" style="background:${e.pv.bar}"></div>
-   <div class="pp-era-mini-t" style="font-family:'${e.font || 'inherit'}',serif">${esc(e.year)}</div>
-   <div class="pp-era-mini-b" style="width:62%;background:${e.pv.bin}"></div>
-   <div class="pp-era-mini-b o" style="width:48%;background:${e.pv.bout}"></div>
-   <div class="pp-era-mini-b" style="width:40%;background:${e.pv.bin}"></div>
+ const card = e => `<button class="pp-era-card${e.id === cur ? ' on' : ''}" data-px="era-pick" data-id="${esc(e.id)}">
+  <div class="pp-era-mini" style="background:${esc(e.pv.scr)};box-shadow:0 0 0 4px ${esc(e.pv.bez)};color:${esc(e.pv.ink)}">
+   <div class="pp-era-mini-bar" style="background:${esc(e.pv.bar)}"></div>
+   <div class="pp-era-mini-t" style="font-family:'${esc(e.font || 'inherit')}',serif">${esc(e.year)}</div>
+   <div class="pp-era-mini-b" style="width:62%;background:${esc(e.pv.bin)}"></div>
+   <div class="pp-era-mini-b o" style="width:48%;background:${esc(e.pv.bout)}"></div>
+   <div class="pp-era-mini-b" style="width:40%;background:${esc(e.pv.bin)}"></div>
   </div>
   <span class="pp-era-name">${esc(e.name)}</span>
   <span class="pp-era-year">${esc(e.year)}</span>
@@ -32835,8 +27225,6 @@ function ppBrForbidReason(type, ev) {
  return '';
 }
 
-// ── งบโทเคน ──
-const PP_BR_DROP_ORDER = ['inv_ui', 'inv_posts', 'inv_stickers', 'news', 'social', 'story', 'board', 'feed', 'life', 'wallet', 'inv_contacts', 'groupcall'];
 /** ตัดโมดูลลำดับความสำคัญต่ำทิ้งจนกว่าจะไม่เกินงบ คืนรายการที่ถูกตัด */
 function ppBrApplyBudget(parts, coreTok) {
  const cfg = getCfg();
@@ -32882,36 +27270,6 @@ function ppBrUsefulness() {
  return { turns: hist.length, rows };
 }
 
-// ── แนวโรลสำเร็จรูป ──
-const PP_GENRES = [
- { id: 'romance', name: 'โรแมนซ์ / ดราม่ารัก', sub: 'อ่านไม่ตอบ พิมพ์แล้วลบ หึงสตอรี่ นัดเดต',
-   mods: ['msg', 'groupcall', 'story', 'feed', 'life', 'social'], kw: ['feed', 'life', 'social'], pace: 'normal',
-   line: `GENRE romance/drama: phone life is emotional — read-but-no-reply, late-night texts, typing then stopping, jealousy over stories and likes, date plans and anniversaries in the calendar, a photo that says more than words.` },
- { id: 'mystery', name: 'สืบสวน / สยองขวัญ', sub: 'เบอร์แปลก สายเงียบ รูปประหลาด ถูกแฮ็ก',
-   mods: ['msg', 'groupcall', 'life', 'news', 'board'], kw: ['news', 'board'], pace: 'normal',
-   line: `GENRE mystery/horror: the phone is unsettling — messages and calls from unknown numbers, silent calls, photos nobody remembers taking, shared locations that make no sense, a hacked account, coded messages. Keep every clue consistent across turns.` },
- { id: 'school', name: 'โรงเรียน / มหาลัย', sub: 'กลุ่มห้อง ประกาศ คะแนน ข่าวลือบอร์ด',
-   mods: ['msg', 'groupcall', 'feed', 'story', 'board', 'life', 'news'], kw: ['feed', 'story', 'news', 'life'], pace: 'busy',
-   line: `GENRE school/university: class group chats, teacher announcements, exam results by email, class schedule and exams in the calendar, rumours on the school board, classmates posting stories.` },
- { id: 'office', name: 'ออฟฟิศ / ทำงาน', sub: 'อีเมลงาน หัวหน้าทักนอกเวลา เงินเดือน ประชุม',
-   mods: ['msg', 'groupcall', 'life', 'wallet'], kw: ['wallet'], pace: 'normal',
-   line: `GENRE office/work: work emails, the boss texting after hours, payday, meetings in the calendar, a work group chat and a separate gossip group.` },
- { id: 'idol', name: 'คนดัง / ไอดอล', sub: 'ยอดฟอลพุ่ง ไลฟ์ แฟนคลับ แอนตี้ ข่าวฉาว',
-   mods: ['msg', 'groupcall', 'feed', 'story', 'social', 'news', 'life'], kw: ['news', 'life'], pace: 'busy',
-   line: `GENRE celebrity/idol: follower spikes, fans and antis flooding the comments, a manager controlling what gets posted, scandal rumours in the news, livestreams, paparazzi photos.` },
- { id: 'mafia', name: 'มาเฟีย / อาชญากรรม', sub: 'โค้ดลับ โอนเงินใต้ดิน ถูกติดตาม ดักฟัง',
-   mods: ['msg', 'groupcall', 'wallet', 'life'], kw: ['life'], pace: 'quiet',
-   line: `GENRE crime/mafia: burner-phone habits, short coded texts, untraceable transfers, location tracking, fear of wiretaps, calls from unknown numbers. Nobody says anything incriminating in plain words.` },
- { id: 'family', name: 'ครอบครัว / ชีวิตประจำวัน', sub: 'กลุ่มบ้าน สติกเกอร์สวัสดีตอนเช้า บิล สั่งกับข้าว',
-   mods: ['msg', 'groupcall', 'wallet', 'life', 'feed'], kw: ['feed', 'wallet'], pace: 'normal',
-   line: `GENRE family/slice of life: a family group chat, parents sending good-morning stickers, bills and small transfers, food orders, pickups and appointments in the calendar.` },
- { id: 'fantasy', name: 'แฟนตาซี / ย้อนยุค', sub: 'ใช้กับยุคกระจกเวท ทองเหลือง หรือหยกโบราณ',
-   mods: ['msg', 'groupcall', 'wallet'], kw: ['wallet'], pace: 'quiet', era: 'fantasy',
-   line: `GENRE fantasy/period: the device is part of the world's magic or technology — keep every phone event in-world, never mention modern apps or the internet.` },
- { id: 'scifi', name: 'ไซไฟ / อนาคต', sub: 'ผู้ช่วย AI หุ่นยนต์ สแกนร่างกาย',
-   mods: ['msg', 'groupcall', 'life', 'news', 'feed'], kw: ['news', 'feed'], pace: 'normal', era: 'hologram',
-   line: `GENRE science fiction: the device has an AI assistant, people chat with robots and AIs, body-scan and health alerts, news from other colonies.` },
-];
 function ppBrApplyGenre(id, withEra) {
  const cfg = getCfg();
  const g = PP_GENRES.find(x => x.id === id);
@@ -32968,7 +27326,7 @@ function ppBrOfferRecover(prose) {
  cfg.recoverCands = cands.map(c => Object.assign({ id: 'rc' + newId(), ts: Date.now() }, c));
  saveCfg();
  ppToast(`บอทเล่าว่าใช้มือถือ ${cands.length} อย่างแต่ไม่ได้แนบ · เปิดมือถือเพื่อเพิ่มเอง`);
- try { updateHomeWidgets(); } catch {}
+ try { updateHomeWidgets(); } catch (e) { ppSoft(e, 'ppBrOfferRecover:updateHomeWidgets'); }
 }
 function ppBrRecoverLabel(c) {
  if (c.type === 'dm') return `${c.from} ส่งข้อความ "${String(c.text).slice(0, 40)}"`;
@@ -33041,11 +27399,11 @@ function ppBrTopHTML() {
  const chk = (id, on, lb) => `<label class="pp-br-chip${on ? ' on' : ''}"><input type="checkbox" id="${id}"${on ? ' checked' : ''}>${esc(lb)}</label>`;
  return `${ppBrRecoverHTML()}
  <div class="pp-sec-label">แนวโรล · ตั้งทีเดียวได้ทั้งชุด</div>
- <div class="pp-br-genres">${PP_GENRES.map(x => `<button class="pp-br-genre${x.id === cfg.rpGenre ? ' on' : ''}" data-px="br-genre" data-id="${x.id}"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('')}</div>
+ <div class="pp-br-genres">${PP_GENRES.map(x => `<button class="pp-br-genre${x.id === cfg.rpGenre ? ' on' : ''}" data-px="br-genre" data-id="${esc(x.id)}"><b>${esc(x.name)}</b><span>${esc(x.sub)}</span></button>`).join('')}</div>
  ${g ? `<div class="pp-hint">ตอนนี้: <b>${esc(g.name)}</b> · เปิดโมดูลที่เหมาะ เปิดคีย์เวิร์ดให้โมดูลที่ไม่ได้ใช้บ่อย และบอกบอทว่ามือถือในแนวนี้มีเรื่องแบบไหนบ้าง <a href="#" data-px="br-genre-off">เลิกใช้แนว</a></div>` : ''}
  <div class="pp-card" style="margin-bottom:8px">
   <div class="pp-cell"><span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px"><span>ย่อคำสั่งแกนหลักอัตโนมัติ</span>
-   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">บอทแนบข้อมูลถูกติดกันแล้ว ส่งฉบับย่อ${coreS ? ` (${coreS} tok แทน ${cache.mods.core})` : ''} ส่งฉบับเต็มซ้ำทุก 8 เทิร์น และทันทีที่บอทพลาด · ตอนนี้ถูกติดกัน ${cfg.syncGoodStreak || 0} เทิร์น</span></span>
+   <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">บอทแนบข้อมูลถูกติดกันแล้ว ส่งฉบับย่อ${coreS ? ` (${coreS} tok แทน ${cache.mods.core})` : ''} ส่งฉบับเต็มซ้ำทุก 8 เทิร์น และทันทีที่บอทพลาด · ตอนนี้ถูกติดกัน ${esc(cfg.syncGoodStreak || 0)} เทิร์น</span></span>
    <label class="pp-switch"><input type="checkbox" id="pp-br-adaptive"${cfg.coreAdaptive !== false ? ' checked' : ''}><span></span></label></div>
   <div class="pp-cell"><span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px"><span>งบโทเคนต่อเทิร์น</span>
    <span style="font-size:11px;color:var(--pp-txt3);line-height:1.4">เกินงบแล้วตัดโมดูลสำคัญน้อยทิ้งก่อน ใส่ 0 = ไม่จำกัด</span></span>
@@ -33069,12 +27427,12 @@ function ppBrTopHTML() {
 function ppBrUsefulHTML() {
  const u = ppBrUsefulness();
  if (!u || u.turns < 3) return `<div class="pp-sec-label">ความคุ้มค่าของแต่ละโมดูล</div><div class="pp-hint">เล่นอีกสักสองสามเทิร์น แล้วจะบอกได้ว่าโมดูลไหนทำให้มีอะไรเกิดขึ้นในมือถือจริง และโมดูลไหนจ่ายโทเคนไปเปล่า ๆ</div>`;
- return `<div class="pp-sec-label">ความคุ้มค่าของแต่ละโมดูล · ${u.turns} เทิร์นล่าสุด</div>
+ return `<div class="pp-sec-label">ความคุ้มค่าของแต่ละโมดูล · ${esc(u.turns)} เทิร์นล่าสุด</div>
  <div class="pp-card">${u.rows.map(r => {
   const waste = r.sentTurns >= 5 && !r.events;
   return `<div class="pp-cell"><span class="pp-cell-lb" style="flex-direction:column;align-items:flex-start;gap:2px"><span>${esc(r.label)}</span>
-   <span style="font-size:11px;color:${waste ? '#ff9f0a' : 'var(--pp-txt3)'};line-height:1.4">ส่ง ${r.sentTurns} เทิร์น · เกิดเหตุการณ์ ${r.events} ครั้ง${r.per != null ? ` · ~${r.per} tok ต่อหนึ่งเหตุการณ์` : ''}${waste ? ' · จ่ายไปเปล่า ๆ แนะนำให้ปิดหรือเปิดคีย์เวิร์ด' : ''}</span></span>
-   <span class="pp-cell-val">${r.spent ? r.spent + ' tok' : ''}</span></div>`;
+   <span style="font-size:11px;color:${waste ? '#ff9f0a' : 'var(--pp-txt3)'};line-height:1.4">ส่ง ${esc(r.sentTurns)} เทิร์น · เกิดเหตุการณ์ ${esc(r.events)} ครั้ง${r.per != null ? ` · ~${r.per} tok ต่อหนึ่งเหตุการณ์` : ''}${waste ? ' · จ่ายไปเปล่า ๆ แนะนำให้ปิดหรือเปิดคีย์เวิร์ด' : ''}</span></span>
+   <span class="pp-cell-val">${r.spent ? esc(r.spent) + ' tok' : ''}</span></div>`;
  }).join('')}</div>`;
 }
 function ppBrChange(e) {
@@ -33101,39 +27459,6 @@ function ppBrApplyA11y() {
  f.classList.toggle('pp-bigtext', !!getCfg().pxBigText);
 }
 
-const PP_BR_CSS = `
-.pp-br-genres{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:8px;}
-.pp-br-genre{display:flex;flex-direction:column;gap:3px;text-align:left;padding:10px 12px;border-radius:14px;border:.5px solid var(--pp-sep2,var(--pp-sep));background:var(--pp-card,var(--pp-fill3));color:var(--pp-txt);cursor:pointer;}
-.pp-br-genre b{font-size:13.5px;}
-.pp-br-genre span{font-size:11px;color:var(--pp-txt3);line-height:1.4;}
-.pp-br-genre.on{box-shadow:0 0 0 2px var(--pp-accent);}
-.pp-br-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
-.pp-br-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;background:var(--pp-fill3);color:var(--pp-txt);font-size:13px;cursor:pointer;}
-.pp-br-chip input{display:none;}
-.pp-br-chip.on{background:#ff453a;color:#fff;}
-.pp-br-recover{border-radius:16px;padding:12px;margin-bottom:10px;background:rgba(255,159,10,.14);border:1px solid rgba(255,159,10,.45);display:flex;flex-direction:column;gap:8px;}
-.pp-br-recover-hd{display:flex;align-items:center;gap:6px;font-size:13.5px;color:var(--pp-txt);}
-.pp-br-recover-hd svg{width:16px;height:16px;color:#ff9f0a;}
-.pp-br-recover-row{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--pp-txt);}
-.pp-br-recover-row span{flex:1;min-width:0;}
-.pp-br-recover .pp-btn{padding:6px 12px;}
-.pp-br-preview{max-width:340px !important;}
-.pp-br-pv-core{font-size:13px;margin-bottom:8px;color:var(--pp-txt);}
-.pp-br-pv-row{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:6px 0;border-bottom:.5px solid var(--pp-sep);}
-.pp-br-pv-row.on span:first-child{color:var(--pp-txt);font-weight:600;}
-.pp-br-pv-row.off{opacity:.55;}
-.pp-br-pv-row span:last-child{text-align:right;color:var(--pp-txt3);}
-.pp-br-pv-raw{margin-top:10px;font-size:12px;}
-.pp-br-pv-raw pre{white-space:pre-wrap;word-break:break-word;font-size:11px;line-height:1.5;max-height:240px;overflow:auto;background:var(--pp-fill3);padding:8px;border-radius:10px;color:var(--pp-txt2);}
-/* โหมดมือเดียว: ดึงหน้าจอลงมาครึ่งทาง แบบ Reachability */
-#pp-frame.pp-onehand #pp-screens{transform:translateY(34%);transition:transform .3s var(--pp-spring,ease);}
-#pp-frame.pp-onehand #pp-statusbar::after{content:'แตะที่ว่างด้านบนเพื่อกลับ';position:absolute;left:0;right:0;top:120px;text-align:center;font-size:12px;opacity:.5;font-weight:500;}
-/* ตัวหนังสือใหญ่ */
-#pp-frame.pp-bigtext .pp-bubble{font-size:19px !important;line-height:1.45 !important;}
-#pp-frame.pp-bigtext .pp-body,#pp-frame.pp-bigtext .pp-cell,#pp-frame.pp-bigtext .pp-row-name{font-size:17px !important;}
-#pp-frame.pp-bigtext .pp-row-sub,#pp-frame.pp-bigtext .pp-hint{font-size:14.5px !important;}
-#pp-frame.pp-bigtext .pp-label{font-size:13.5px !important;}
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 7 พร้อม - สะพานอัจฉริยะ`);
 
 // ══════════════════════════════════════════════════════════
@@ -33227,7 +27552,6 @@ function ppChFindMine(tid, snippet) {
  if (sn) { const hit = mine.slice().reverse().find(m => String(m.text || m.caption || '').toLowerCase().includes(sn)); if (hit) return hit; }
  return mine.slice(-1)[0] || null;
 }
-const PP_CH_TYPES = ['unknown', 'reveal', 'seen', 'typing', 'msg_react', 'edit', 'leak'];
 function ppChApplyEvent(type, ev) {
  if (!PP_CH_TYPES.includes(type)) return null;
  if (type === 'unknown') {
@@ -33322,7 +27646,7 @@ function ppChShowTyping(c, willStop) {
    islandRefresh();
    if (willStop) ppLogBot('chat', `${dname(c)} พิมพ์อยู่แล้วหยุดไป ไม่ได้ส่งอะไร`);
   }, willStop ? 4200 : 6000);
- } catch {}
+ } catch (e) { ppSoft(e, 'ppChShowTyping:islandTyping'); }
 }
 /** หลังเหตุการณ์ dm: ตอบเจาะจง + คำแปล */
 function ppChAfterEvent(type, ev, r) {
@@ -33430,10 +27754,6 @@ async function ppChThemeFromAvatar(tid) {
  ppToast('ใช้สีจากรูปของ ' + dname(c) + ' แล้ว');
 }
 
-// ── ค้นหาในแชทตามชนิด ──
-const PP_CH_FILTERS = [
- ['#รูป', 'รูป'], ['#เสียง', 'เสียง'], ['#ตำแหน่ง', 'ตำแหน่ง'], ['#ลิงก์', 'ลิงก์'], ['#ดาว', 'ติดดาว'], ['#ฉัน', 'ของฉัน'], ['#เขา', 'ของเขา'], ['#แก้', 'แก้ไขแล้ว'],
-];
 function ppChMsgMatch(m, filter, tid) {
  const f = String(filter || '').trim().toLowerCase();
  if (!f) return true;
@@ -33473,22 +27793,13 @@ function ppChNoteSticker(cid, m) {
   if (!cfg.stkFav || typeof cfg.stkFav !== 'object') cfg.stkFav = {};
   const map = cfg.stkFav[cid] || (cfg.stkFav[cid] = {});
   map[m.label] = (map[m.label] || 0) + 1;
- } catch {}
+ } catch (e) { ppSoft(e, 'ppChNoteSticker:if'); }
 }
 function ppChFavStickers(cid) {
  const map = (getCfg().stkFav || {})[cid] || {};
  return Object.keys(map).sort((a, b) => map[b] - map[a]).slice(0, 4);
 }
 
-const PP_CH_CSS = `
-.pp-trans{margin-top:5px;padding-top:5px;border-top:.5px solid rgba(127,127,127,.35);font-size:13px;opacity:.85;}
-.pp-trans b{font-size:10.5px;font-weight:700;opacity:.7;margin-right:4px;}
-.pp-ch-chips{display:flex;gap:6px;overflow-x:auto;padding:6px 2px 2px;scrollbar-width:none;}
-.pp-ch-chips::-webkit-scrollbar{display:none;}
-.pp-ch-chip{flex-shrink:0;border:none;border-radius:999px;padding:5px 11px;font-size:12.5px;background:var(--pp-fill3);color:var(--pp-txt);cursor:pointer;}
-.pp-ch-chip.on{background:var(--pp-accent);color:#fff;}
-.pp-px-shot.leak .pp-px-shot-hd{background:rgba(255,69,58,.25);}
-`;
 // ── แชทลับ ใส่รหัสก่อนเปิด ──
 const ppChUnlocked = new Map(); // tid -> เวลาที่ปลดล็อก (หมดอายุ 5 นาที)
 function ppChIsLocked(tid) { return !!((getCfg().chatLocks || {})[tid]); }
@@ -33701,7 +28012,6 @@ function ppFdTrendsHTML() {
 
 // ── หน้าไลฟ์ ──
 let ppFdLiveTimer = null;
-const PP_FD_CROWD = ['มาแล้ววว', 'สวยมาก', 'รอนานแล้ว', 'ทักทายค่า', 'ใครมาจากฟีดบ้าง', 'เสียงเบาไปนิด', 'ไลฟ์ยาว ๆ นะ', 'คิดถึงงง', 'ขอเพลงหน่อย', 'ฮาาา', 'กดใจรัว ๆ', 'แชร์แล้วนะ'];
 function ppFdOpenLive(id) {
  const l = ppFd().lives.find(x => x.id === id);
  if (!l) return;
@@ -33711,7 +28021,7 @@ function ppFdOpenLive(id) {
  box.id = 'pp-fd-live';
  box.innerHTML = `<div class="pp-fd-live-bg" style="background:${ppPxGrad(l.author)}"></div>
   <div class="pp-fd-live-top">${contactAvatarHTML(c || { name: '?' }, 36)}<span><b>${esc(c ? dname(c) : '?')}</b><span>${esc(l.title)}</span></span>
-   <span class="pp-fd-live-tag">LIVE</span><span class="pp-fd-live-view" id="pp-fd-live-view">${ICON.eye}${l.viewers}</span>
+   <span class="pp-fd-live-tag">LIVE</span><span class="pp-fd-live-view" id="pp-fd-live-view">${ICON.eye}${esc(l.viewers)}</span>
    <button class="pp-fd-live-x" data-px="live-close">${ICON.close}</button></div>
   <div class="pp-fd-live-face">${contactAvatarHTML(c || { name: '?' }, 128)}<span class="pp-fd-live-wave"><i></i><i></i><i></i><i></i><i></i></span></div>
   <div class="pp-fd-live-hearts" id="pp-fd-live-hearts"></div>
@@ -33731,6 +28041,7 @@ function ppFdOpenLive(id) {
  clearInterval(ppFdLiveTimer);
  ppFdLiveTimer = setInterval(() => {
   if (!document.getElementById('pp-fd-live')) { clearInterval(ppFdLiveTimer); return; }
+    if (!document.getElementById('pp-dialog')?.hasAttribute('open') || document.hidden) return;
   if (l.shown < l.comments.length) { const x = l.comments[l.shown++]; add(x.who, x.text); }
   else if (Math.random() < 0.55) add(`user${100 + Math.floor(Math.random() * 900)}`, PP_FD_CROWD[Math.floor(Math.random() * PP_FD_CROWD.length)]);
   l.viewers = Math.max(1, l.viewers + Math.round((Math.random() - 0.4) * 9));
@@ -33776,67 +28087,6 @@ function ppFdGuess(pid) {
  ppSheet('เดาว่าโพสต์นี้แซะใคร', opts);
 }
 
-const PP_FD_CSS = `
-.pp-fd-badge{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:1px 7px;border-radius:9px;font-size:10.5px;font-weight:700;vertical-align:1px;}
-.pp-fd-badge svg{width:10px;height:10px;}
-.pp-fd-badge.tag{background:rgba(10,132,255,.18);color:#0a84ff;}
-.pp-fd-badge.vague{background:rgba(255,159,10,.2);color:#ff9f0a;cursor:pointer;}
-.pp-fd-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--pp-txt3);padding:6px 14px 0;}
-.pp-fd-tags svg{width:13px;height:13px;}
-.pp-fd-tags b{color:var(--pp-txt);font-weight:600;}
-.pp-fd-reel{position:relative;aspect-ratio:9/13;margin:8px 0 0;display:flex;align-items:flex-end;padding:14px;box-sizing:border-box;color:#fff;overflow:hidden;cursor:pointer;}
-.pp-fd-reel::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 40%,rgba(0,0,0,.6));}
-.pp-fd-reel-play{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:58px;height:58px;border-radius:50%;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;}
-.pp-fd-reel-play svg{width:26px;height:26px;}
-.pp-fd-reel-scene{position:relative;font-size:13.5px;line-height:1.5;font-style:italic;max-width:85%;}
-.pp-fd-reel-dur{position:absolute;top:10px;right:12px;font-size:11px;font-weight:700;background:rgba(0,0,0,.45);padding:2px 7px;border-radius:8px;}
-.pp-fd-reel-bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.25);}
-.pp-fd-reel-bar i{display:block;height:100%;width:0;background:#fff;}
-.pp-fd-reel.playing .pp-fd-reel-bar i{animation:pp-fd-reelp 12s linear forwards;}
-.pp-fd-reel.playing .pp-fd-reel-play{opacity:0;transition:opacity .3s;}
-@keyframes pp-fd-reelp{to{width:100%}}
-.pp-fd-cta{display:flex;align-items:center;justify-content:space-between;width:calc(100% - 28px);margin:8px 14px 0;padding:10px 14px;border:none;border-radius:12px;background:var(--pp-accent);color:#fff;font-weight:700;font-size:14px;cursor:pointer;}
-.pp-fd-cta svg{width:14px;height:14px;}
-.pp-fd-seg{margin:6px 16px 4px !important;}
-.pp-fd-livebar{display:flex;gap:12px;overflow-x:auto;padding:4px 16px 8px;scrollbar-width:none;}
-.pp-fd-livecell{border:none;background:none;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--pp-txt);font-size:11.5px;cursor:pointer;flex-shrink:0;}
-.pp-fd-livering{position:relative;padding:3px;border-radius:50%;background:linear-gradient(45deg,#ff375f,#ff9f0a);}
-.pp-fd-livering .pp-avatar{border:2px solid var(--pp-card,#000);}
-.pp-fd-livering i{position:absolute;left:50%;bottom:-4px;transform:translateX(-50%);font-style:normal;font-size:9px;font-weight:800;padding:1px 6px;border-radius:5px;background:#ff375f;color:#fff;border:2px solid var(--pp-card,#000);}
-#pp-fd-live{position:absolute;inset:0;z-index:9000;display:flex;flex-direction:column;color:#fff;overflow:hidden;animation:pp-px-fade .3s ease;}
-.pp-fd-live-bg{position:absolute;inset:0;filter:saturate(1.2);}
-.pp-fd-live-bg::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,.05) 35%,rgba(0,0,0,.7));}
-.pp-fd-live-top{position:relative;display:flex;align-items:center;gap:8px;padding:60px 12px 10px;}
-.pp-fd-live-top > span:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;font-size:12px;}
-.pp-fd-live-top b{font-size:14px;}
-.pp-fd-live-tag{background:#ff375f;font-size:11px;font-weight:800;padding:3px 7px;border-radius:6px;}
-.pp-fd-live-view{display:inline-flex;align-items:center;gap:4px;background:rgba(0,0,0,.4);font-size:11.5px;padding:3px 8px;border-radius:6px;}
-.pp-fd-live-view svg{width:13px;height:13px;}
-.pp-fd-live-x{background:rgba(0,0,0,.4);border:none;color:#fff;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;}
-.pp-fd-live-x svg{width:14px;height:14px;}
-.pp-fd-live-cm{position:relative;margin-top:auto;display:flex;flex-direction:column;gap:6px;padding:0 12px 10px;max-height:46%;overflow:hidden;mask-image:linear-gradient(180deg,transparent,#000 30%);-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%);}
-.pp-fd-live-line{font-size:13.5px;line-height:1.4;text-shadow:0 1px 3px rgba(0,0,0,.7);animation:pp-px-up .35s both;}
-.pp-fd-live-line b{opacity:.75;font-weight:700;margin-right:4px;}
-.pp-fd-live-line.me b{color:#ffd60a;opacity:1;}
-.pp-fd-live-bar{position:relative;display:flex;gap:8px;padding:8px 12px 26px;}
-.pp-fd-live-bar input{flex:1;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.3);color:#fff;border-radius:22px;padding:9px 14px;font-size:14px;}
-.pp-fd-live-bar input::placeholder{color:rgba(255,255,255,.65);}
-.pp-fd-live-bar button{width:40px;height:40px;border-radius:50%;border:none;background:rgba(0,0,0,.35);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}
-.pp-fd-live-bar button:last-child{color:#ff375f;}
-.pp-fd-live-bar svg{width:19px;height:19px;}
-.pp-fd-live-face{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:14px;}
-.pp-fd-live-face .pp-avatar{box-shadow:0 0 0 4px rgba(255,255,255,.25),0 0 0 14px rgba(255,55,95,.15);animation:pp-fd-pulse 2.4s ease-in-out infinite;}
-@keyframes pp-fd-pulse{0%,100%{box-shadow:0 0 0 4px rgba(255,255,255,.25),0 0 0 10px rgba(255,55,95,.18)}50%{box-shadow:0 0 0 4px rgba(255,255,255,.35),0 0 0 22px rgba(255,55,95,.05)}}
-.pp-fd-live-wave{display:flex;gap:4px;align-items:flex-end;height:22px;}
-.pp-fd-live-wave i{width:4px;background:#fff;border-radius:2px;animation:pp-fd-wave 1s ease-in-out infinite;}
-.pp-fd-live-wave i:nth-child(2){animation-delay:.15s}.pp-fd-live-wave i:nth-child(3){animation-delay:.3s}.pp-fd-live-wave i:nth-child(4){animation-delay:.45s}.pp-fd-live-wave i:nth-child(5){animation-delay:.6s}
-@keyframes pp-fd-wave{0%,100%{height:6px}50%{height:22px}}
-.pp-fd-live-hearts{position:absolute;right:14px;bottom:80px;width:60px;height:260px;pointer-events:none;}
-.pp-fd-live-hearts span{position:absolute;bottom:0;animation:pp-fd-float 2.6s ease-out forwards;}
-.pp-fd-live-hearts svg{width:24px;height:24px;}
-@keyframes pp-fd-float{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-240px) translateX(-14px) scale(1.1);opacity:0}}
-@media (prefers-reduced-motion: reduce){.pp-fd-live-hearts span,.pp-fd-live-line{animation:none !important;}}
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 9 พร้อม - ฟีดคึกคัก`);
 
 // ══════════════════════════════════════════════════════════
@@ -33859,17 +28109,6 @@ function ppClPromptLines() {
  ];
 }
 
-// ── วิดีโอคอล: สีหน้า ──
-const PP_CL_FACE_WORDS = {
- joy: ['ฮ่า', '555', 'ดีใจ', 'สนุก', 'ยิ้ม', 'เย้', 'haha', 'lol', 'yay', 'glad', 'happy'],
- love: ['รัก', 'คิดถึง', 'หอม', 'จุ๊บ', 'ที่รัก', 'love', 'miss you', 'darling'],
- sadness: ['เสียใจ', 'ร้องไห้', 'เศร้า', 'ขอโทษ', 'เหงา', 'sorry', 'sad', 'cry'],
- anger: ['โกรธ', 'บ้า', 'หงุดหงิด', 'เงียบ!', 'หุบปาก', 'angry', 'shut up', 'damn'],
- surprise: ['หา?', 'จริงดิ', 'เฮ้ย', 'อะไรนะ', 'ตกใจ', 'what?', 'really?', 'no way'],
- fear: ['กลัว', 'น่ากลัว', 'ช่วยด้วย', 'scared', 'afraid'],
- embarrassment: ['เขิน', 'อาย', 'แหม', 'embarrass', 'blush'],
-};
-const PP_CL_FACES = ['neutral', 'joy', 'love', 'sadness', 'anger', 'surprise', 'fear', 'embarrassment'];
 function ppClDetectFace(text) {
  const t = String(text || '').toLowerCase();
  for (const f of Object.keys(PP_CL_FACE_WORDS)) if (PP_CL_FACE_WORDS[f].some(w => t.includes(w))) return f;
@@ -34100,37 +28339,9 @@ function ppClAfterEvent(type, ev) {
   ppCall.video = true;
   ppClApplyVideo();
   const st = document.getElementById('pp-call-status'); if (st) st.textContent = 'วิดีโอคอลเรียกเข้า';
- } catch {}
+ } catch (e) { ppSoft(e, 'ppClAfterEvent:if'); }
 }
 
-const PP_CL_CSS = `
-#pp-cl-video{position:absolute;inset:0;z-index:0;background:#111 center/cover no-repeat;transition:background-image .35s ease;}
-#pp-cl-video.no-img{background:radial-gradient(90% 70% at 50% 40%,#3a3a44,#0c0c10);}
-#pp-cl-video::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.45),rgba(0,0,0,0) 30%,rgba(0,0,0,0) 55%,rgba(0,0,0,.7));}
-#pp-cl-video.bump{animation:pp-cl-bump .5s ease;}
-@keyframes pp-cl-bump{0%{transform:scale(1)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
-#pp-scr-call.pp-cl-video-on .pp-call-bg{display:none;}
-#pp-scr-call.pp-cl-video-on #pp-call-av{display:none;}
-#pp-scr-call.pp-cl-video-on .pp-call-top{padding-top:30px;}
-#pp-scr-call.pp-cl-video-on .pp-call-name{font-size:22px;}
-#pp-cl-self{position:absolute;right:14px;top:96px;width:92px;height:128px;border-radius:16px;overflow:hidden;z-index:5;background:#2c2c2e;border:1.5px solid rgba(255,255,255,.35);box-shadow:0 8px 24px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;color:#fff;cursor:pointer;}
-#pp-cl-self img{width:100%;height:100%;object-fit:cover;}
-#pp-cl-self b{font-size:34px;}
-#pp-cl-self span{font-size:11px;opacity:.7;}
-.pp-cl-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 14px;margin-top:6px;}
-.pp-cl-grid span{display:flex;flex-direction:column;align-items:center;gap:4px;}
-.pp-cl-grid i{font-style:normal;font-size:11px;color:rgba(235,235,245,.8);max-width:72px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-#pp-cl-wait{position:absolute;left:12px;right:12px;top:58px;z-index:20;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:20px;
- background:rgba(30,30,34,.92);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);color:#fff;box-shadow:0 10px 30px rgba(0,0,0,.5);animation:pp-px-up .35s both;}
-#pp-cl-wait > :first-child{flex:0 0 40px;width:40px !important;height:40px !important;min-width:40px;}
-#pp-cl-wait > span{flex:1;min-width:0;display:flex;flex-direction:column;font-size:12px;}
-#pp-cl-wait b{font-size:15px;}
-#pp-cl-wait button{width:42px;height:42px;border-radius:50%;border:none;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;}
-#pp-cl-wait button svg{width:20px;height:20px;}
-.pp-cl-wait-no{background:#ff453a;}
-.pp-cl-wait-yes{background:#30d158;}
-.pp-call-barbtn.on{background:#fff !important;color:#000 !important;}
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 10 พร้อม - โทรสมจริง`);
 
 // ══════════════════════════════════════════════════════════
@@ -34215,23 +28426,11 @@ function ppWdSkip(ms, why) {
  w.lastSkip = { ms, ts: Date.now(), why: String(why || '').slice(0, 60) };
  if (ms >= 6 * 3600000 && w.weather) w.weather.stale = true; // ข้ามไปนาน อากาศเดิมอาจไม่ใช่แล้ว
  saveCfg();
- try { document.querySelectorAll('.pp-clock').forEach(e => e.textContent = ppNow()); const dl = document.getElementById('pp-home-date'); if (dl) dl.textContent = ppDateLabel(); } catch {}
+ try { document.querySelectorAll('.pp-clock').forEach(e => e.textContent = ppNow()); const dl = document.getElementById('pp-home-date'); if (dl) dl.textContent = ppDateLabel(); } catch (e) { ppSoft(e, 'ppWdSkip:querySelectorAll'); }
  return true;
 }
 function ppWdResetTime() { ppWd().offset = 0; saveCfg(); ppToast('กลับมาใช้เวลาจริงแล้ว'); }
 
-// ── สภาพอากาศ ──
-const PP_WD_WX = [
- ['storm', /ฟ้าร้อง|ฟ้าผ่า|พายุ|storm|thunder|typhoon|lightning/i, 'พายุฝนฟ้าคะนอง', 'drop'],
- ['snow', /หิมะ|snow|blizzard/i, 'หิมะตก', 'cloud'],
- ['rain', /ฝน|rain|drizzle|shower/i, 'ฝนตก', 'drop'],
- ['fog', /หมอก|fog|mist|haze|ฝุ่น|pm ?2\.5|smog/i, 'หมอก', 'cloud'],
- ['wind', /ลมแรง|wind|gale/i, 'ลมแรง', 'cloud'],
- ['cloud', /เมฆ|ครึ้ม|cloud|overcast|grey|gray/i, 'เมฆมาก', 'cloud'],
- ['hot', /ร้อน|hot|heat|scorch/i, 'ร้อนจัด', 'sun'],
- ['sun', /แดด|ฟ้าใส|sun|clear|bright/i, 'แดดดี', 'sun'],
- ['cold', /หนาว|เย็น|cold|chilly|freez/i, 'อากาศหนาว', 'cloud'],
-];
 function ppWdWxKind(cond) {
  const s = String(cond || '');
  const hit = PP_WD_WX.find(x => x[1].test(s));
@@ -34253,7 +28452,7 @@ function ppWdSetWeather(cond, temp, place) {
  ppWd().weather = wx;
  saveCfg();
  ppWdApplyFx();
- try { ppPxHomeUpdate(null); } catch {}
+ try { ppPxHomeUpdate(null); } catch (e) { ppSoft(e, 'ppWdSetWeather:ppPxHomeUpdate'); }
  return wx;
 }
 function ppWdApplyFx() {
@@ -34280,7 +28479,7 @@ function ppWdApplyFx() {
    const wp = document.getElementById('pp-home-wp');
    if (wp) wp.after(fx); else home.prepend(fx);
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppWdApplyFx:getElementById'); }
 }
 function ppWdTodayRow() {
  const bits = [];
@@ -34291,13 +28490,6 @@ function ppWdTodayRow() {
  return bits.join('');
 }
 
-// ── ข่าวลือ ──
-const PP_WD_RUMOR_TPL = [
- t => `ได้ยินมาว่า${t} จริงป่ะ`,
- t => `เฮ้ย มีคนเล่าว่า${t} อะ`,
- t => `แกรู้ยัง ${t}`,
- t => `ตอนนี้ใคร ๆ ก็พูดกันว่า${t}`,
-];
 function ppWdRumorSpreaders(ev, aboutId) {
  const out = [];
  const raw = Array.isArray(ev.spread) ? ev.spread : Array.isArray(ev.to) ? ev.to : (ev.spread ? [ev.spread] : []);
@@ -34331,7 +28523,7 @@ function ppWdAddRumor(ev) {
 }
 /** ส่งข่าวลือที่ถึงเวลาแล้ว — ออฟไลน์อยู่ก็รอ */
 function ppWdFlush(nowArg) {
- try { if (ppPxOffline()) return 0; } catch {}
+ try { if (ppPxOffline()) return 0; } catch (e) { ppSoft(e, 'ppWdFlush:if'); }
  const now = nowArg || Date.now();
  let sent = 0;
  ppWd().rumors.forEach(r => {
@@ -34351,7 +28543,7 @@ function ppWdFlush(nowArg) {
    sent++;
   });
  });
- if (sent) { saveCfg(); try { if (ppCurrentScreen === 'messages') renderContactList(); } catch {} }
+ if (sent) { saveCfg(); try { if (ppCurrentScreen === 'messages') renderContactList(); } catch (e) { ppSoft(e, 'ppWdFlush:if'); } }
  return sent;
 }
 
@@ -34441,26 +28633,6 @@ function ppWdClick(act, el) {
  return false;
 }
 
-const PP_WD_CSS = `
-.pp-wd-fx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:0;}
-.pp-wd-fx i{position:absolute;top:-12%;display:block;}
-.pp-wd-fx.rain i,.pp-wd-fx.storm i{width:1.5px;height:44px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(210,225,255,.55));animation:pp-wd-rain .8s linear infinite;}
-.pp-wd-fx.storm::after{content:'';position:absolute;inset:0;background:#fff;opacity:0;animation:pp-wd-flash 7s infinite;}
-.pp-wd-fx.snow i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.85);filter:blur(.5px);animation:pp-wd-snow 6s linear infinite;}
-.pp-wd-fx.fog i{top:10%;width:160%;height:40%;left:-30% !important;border-radius:50%;background:radial-gradient(closest-side,rgba(255,255,255,.22),rgba(255,255,255,0));animation:pp-wd-fog 18s ease-in-out infinite alternate !important;}
-.pp-wd-fx.fog i:nth-child(2){top:45%;}
-.pp-wd-fx.fog i:nth-child(3){top:70%;}
-@keyframes pp-wd-rain{to{transform:translate(-40px,120vh);}}
-@keyframes pp-wd-snow{0%{transform:translate(0,0)}50%{transform:translate(14px,55vh)}100%{transform:translate(-6px,115vh)}}
-@keyframes pp-wd-fog{from{transform:translateX(-12%)}to{transform:translateX(12%)}}
-@keyframes pp-wd-flash{0%,93%,100%{opacity:0}94%{opacity:.35}95%{opacity:0}96.5%{opacity:.22}}
-@media (prefers-reduced-motion: reduce){.pp-wd-fx i{animation:none !important;opacity:.5;}.pp-wd-fx.storm::after{animation:none;}}
-#pp-home>#pp-wd-fx{position:absolute;z-index:0;}
-.pp-wd-btns{gap:6px;flex-wrap:wrap;justify-content:flex-start;}
-.pp-wd-btns .pp-btn{padding:6px 10px;font-size:12.5px;}
-.pp-lock-wx{display:flex;align-items:center;gap:6px;justify-content:center;font-size:13px;color:rgba(255,255,255,.85);margin-top:4px;}
-.pp-lock-wx svg{width:15px;height:15px;}
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 11 พร้อม - โลกในเรื่อง`);
 
 // ══════════════════════════════════════════════════════════
@@ -34482,21 +28654,6 @@ Object.assign(DEFAULTS, {
 });
 Object.assign(PP_PX_SWITCHES, { 'pp-lk-zoom': 'lkZoomAnim', 'pp-lk-live': 'lkLive', 'pp-lk-clear': 'lkLockClear', 'pp-px-eralang': 'eraLang' });
 
-// ── ชื่อแอพตามยุค ──
-const PP_LK_ERA_LABELS = {
- mono: { messages: 'ข้อความ', calllog: 'รายชื่อ', feed: 'WAP', wallet: 'เติมเงิน', music: 'เสียงเรียกเข้า', settings: 'ตั้งค่าเครื่อง', pet: 'เลี้ยงสัตว์', pxcal: 'ออแกไนเซอร์' },
- flip: { messages: 'SMS / MMS', calllog: 'สมุดโทรศัพท์', feed: 'บล็อก', music: 'เครื่องเล่น MP3', pxphotos: 'แกลเลอรี', wallet: 'เติมเงิน', board: 'เว็บบอร์ด', pxmail: 'อีเมล WAP' },
- qwerty: { messages: 'แชทพิน', calllog: 'โทรศัพท์', feed: 'บล็อก', pxmail: 'อีเมลพุช', pxphotos: 'กล้อง', pxcal: 'ปฏิทินงาน', music: 'มีเดีย' },
- skeuo: { messages: 'SMS', feed: 'ฟีดเพื่อน', pxphotos: 'อัลบั้มรูป', wallet: 'สมุดบัญชี', pxcal: 'ปฏิทิน', pxmap: 'แผนที่', board: 'ฟอรัม' },
- metro: { messages: 'messaging', calllog: 'phone', feed: 'me', pxphotos: 'photos', music: 'music+videos', settings: 'settings', pxmail: 'mail', wallet: 'wallet', pxcal: 'calendar', pxmap: 'maps', pxshop: 'store', helper: 'people', board: 'forums', pet: 'games', period: 'health' },
- holo: { messages: 'ข้อความ', calllog: 'โทรออก', pxphotos: 'แกลเลอรี', feed: 'โซเชียล', pxshop: 'ช็อป' },
- y2k: { messages: 'แชท', feed: 'ไดอารี่', music: 'เพลงโปรด', pxphotos: 'สติกเกอร์ภาพ', pet: 'เพื่อนตัวจิ๋ว', board: 'กระทู้' },
- cyber: { messages: 'ช่องสัญญาณ', calllog: 'ลิงก์เสียง', feed: 'เน็ตฟีด', wallet: 'เครดิต', pxmap: 'ระบบนำทาง', pxphotos: 'ความจำภาพ', helper: 'AI', settings: 'เฟิร์มแวร์', pxmail: 'ดาต้าแพ็ก', pxshop: 'โดรนส่งของ', music: 'ซินธ์', period: 'ไบโอมอนิเตอร์', board: 'ดาร์กบอร์ด' },
- hologram: { messages: 'ส่งความคิด', calllog: 'โฮโลคอล', feed: 'สตรีม', pxphotos: 'ความทรงจำ', pxmap: 'พิกัด', settings: 'แกนระบบ', wallet: 'หน่วยพลังงาน', helper: 'ผู้ช่วยจิต', pxshop: 'เทเลพอร์ตของ' },
- fantasy: { messages: 'สาส์นเวท', calllog: 'กระจกสื่อสาร', feed: 'กระดานประกาศ', wallet: 'ถุงเหรียญ', music: 'พิณ', pxmap: 'แผนที่โบราณ', pxcal: 'ปฏิทินจันทรา', pxmail: 'ม้วนสาส์น', pxphotos: 'ภาพเวท', pxshop: 'นกส่งของ', helper: 'ภูตผู้ช่วย', settings: 'ตำรา', pet: 'สัตว์อสูร', board: 'กระดานกิลด์', period: 'รอบจันทร์' },
- steam: { messages: 'โทรเลข', calllog: 'ท่อพูด', feed: 'หนังสือพิมพ์', wallet: 'กระเป๋าเหรียญ', music: 'หีบเพลง', pxmail: 'ไปรษณีย์', pxphotos: 'ภาพถ่ายเงิน', pxcal: 'สมุดนัด', settings: 'เฟือง', helper: 'หุ่นกล', pxshop: 'ส่งพัสดุ', pxmap: 'แผนที่เดินเรือ' },
- jade: { messages: 'สาส์น', calllog: 'ส่งเสียง', feed: 'กระดานข่าว', wallet: 'ถุงเงิน', music: 'ดนตรี', pxmap: 'แผนที่แคว้น', pxcal: 'ปฏิทินจันทรคติ', pxmail: 'ม้วนหนังสือ', pxphotos: 'ภาพวาด', helper: 'ที่ปรึกษา', settings: 'ตำรับ', pet: 'สัตว์วิเศษ', board: 'ป้ายประกาศ', pxshop: 'ม้าเร็วส่งของ' },
-};
 function ppLkLabel(a) {
  try {
   if (getCfg().eraLang === false) return a.label;
@@ -34543,7 +28700,7 @@ function ppLkLive() {
    const mins = Math.max(0, Math.round((od.eta - Date.now()) / 60000));
    return { k: 'order', to: 'pxshop', icon: ICON.bag, left: od.item, right: mins ? `${mins} นาที` : 'ถึงแล้ว', color: '#ff9f0a' };
   }
- } catch {}
+ } catch (e) { ppSoft(e, 'ppLkLive:if'); }
  return null;
 }
 function ppLkRenderCompact(el, la) {
@@ -34551,7 +28708,7 @@ function ppLkRenderCompact(el, la) {
  el.classList.add('pp-island-compact');
  el.dataset.cid = '';
  el.dataset.calllive = '';
- el.innerHTML = `<div class="pp-lk-la" data-px="lk-go" data-to="${la.to}" data-k="${la.k}"><span class="pp-lk-l" style="color:${la.color}">${la.icon}<b>${esc(la.left)}</b></span><span class="pp-lk-r" style="color:${la.color}">${la.raw ? la.right : esc(la.right)}</span></div>`;
+ el.innerHTML = `<div class="pp-lk-la" data-px="lk-go" data-to="${esc(la.to)}" data-k="${esc(la.k)}"><span class="pp-lk-l" style="color:${esc(la.color)}">${la.icon}<b>${esc(la.left)}</b></span><span class="pp-lk-r" style="color:${esc(la.color)}">${la.raw ? la.right : esc(la.right)}</span></div>`;
 }
 /** เรียกหลัง islandRefresh — คืน true ถ้าวาดแบบย่อแล้ว */
 function ppLkIsland(el) {
@@ -34563,21 +28720,10 @@ function ppLkIsland(el) {
   return false;
  }
  ppLkRenderCompact(el, la);
- if (!ppLkTimer) ppLkTimer = setInterval(() => { try { if (!ppIslandState) islandRefresh(); } catch {} }, 1000);
+ if (!ppLkTimer) ppLkTimer = setInterval(() => { try { if (!document.hidden && !ppIslandState) islandRefresh(); } catch (e) { ppSoft(e, 'ppLkIsland:if'); } }, 1000);
  return true;
 }
 
-// ── เสียงข้อความรายคน ──
-const PP_LK_TONES = {
- ding: { name: 'ติ๊ง', n: [[880, 0, .12], [1320, .1, .22]] },
- tri: { name: 'สามโน้ต', n: [[784, 0, .09], [988, .09, .09], [1175, .18, .16]] },
- chime: { name: 'กระดิ่งลม', n: [[1047, 0, .3], [1319, .08, .3], [1568, .16, .4]] },
- pop: { name: 'ป๊อป', n: [[520, 0, .06], [780, .05, .05]] },
- bubble: { name: 'ฟองน้ำ', n: [[400, 0, .12, 900]] },
- bell: { name: 'ระฆัง', n: [[660, 0, .7], [990, 0, .5]] },
- knock: { name: 'เคาะ', n: [[190, 0, .05], [190, .14, .05]] },
- retro: { name: 'ปุ่มกด', n: [[1200, 0, .08, 0, 'square'], [1600, .1, .08, 0, 'square']] },
-};
 let ppLkAudioCtx = null;
 function ppLkPlayTone(id, vol) {
  const t = PP_LK_TONES[id];
@@ -34659,16 +28805,6 @@ function ppLkPickDepth() {
  inp.click();
 }
 
-// ── หน้าล็อก ──
-const PP_LK_FONTS = {
- thin: { name: 'บางเฉียบ', css: 'font-weight:200;' },
- bold: { name: 'หนาหนัก', css: 'font-weight:800;letter-spacing:-2px;' },
- rounded: { name: 'มนกลม', css: "font-family:ui-rounded,'SF Pro Rounded','Varela Round',system-ui,sans-serif;font-weight:600;letter-spacing:-1px;" },
- serif: { name: 'มีเชิง', css: "font-family:'New York',Georgia,'Noto Serif Thai',serif;font-weight:400;letter-spacing:-1px;" },
- mono: { name: 'ดิจิทัล', css: "font-family:ui-monospace,'SF Mono',Menlo,monospace;font-weight:300;letter-spacing:0;" },
- hand: { name: 'ลายมือ', css: "font-family:'Itim',cursive;font-weight:400;letter-spacing:0;", font: 'Itim' },
- outline: { name: 'ตัวโปร่ง', css: 'font-weight:700;color:transparent !important;-webkit-text-stroke:2px var(--pp-lk-ink,#fff);' },
-};
 function ppLkDecorateLock(box) {
  try {
   const cfg = getCfg();
@@ -34725,7 +28861,7 @@ function ppLkPageHTML() {
   <div class="pp-sec-label">เสียงข้อความเข้า</div>
   <div class="pp-card">
    <div class="pp-cell"><span class="pp-cell-lb">เสียงเริ่มต้น</span><select class="pp-sel" id="pp-lk-tone">${ppLkToneOptions(cfg.lkMsgTone || 'none', false)}</select></div>
-   <div class="pp-cell"><span class="pp-cell-lb">ความดัง</span><input type="range" id="pp-lk-vol" min="0" max="1" step="0.05" value="${cfg.lkToneVol ?? .5}" style="flex:1;max-width:52%"></div>
+   <div class="pp-cell"><span class="pp-cell-lb">ความดัง</span><input type="range" id="pp-lk-vol" min="0" max="1" step="0.05" value="${esc(cfg.lkToneVol ?? .5)}" style="flex:1;max-width:52%"></div>
    <div class="pp-cell pp-lk-tonerow">${Object.keys(PP_LK_TONES).map(k => `<button class="pp-btn" data-px="lk-tone-try" data-id="${k}">${esc(PP_LK_TONES[k].name)}</button>`).join('')}</div>
   </div>
   <div class="pp-hint">ตั้งเสียงแยกรายคนได้ที่ ตั้งค่าแชท ของคนนั้น · โหมดโฟกัสและแชทที่ปิดเสียงจะไม่ดัง</div>
@@ -34753,42 +28889,10 @@ function ppLkChange(e) {
  if (t.id === 'pp-lk-tone') { cfg.lkMsgTone = t.value; saveCfg(); ppLkPlayTone(t.value); return true; }
  if (t.id === 'pp-lk-vol') { cfg.lkToneVol = +t.value; saveCfg(); ppLkPlayTone(cfg.lkMsgTone && cfg.lkMsgTone !== 'none' ? cfg.lkMsgTone : 'ding'); return true; }
  if (t.id === 'pp-lk-ctone' && ppActiveContact) { getChatStyle(ppActiveContact.id).msgTone = t.value; saveCfg(); if (t.value && t.value !== 'none') ppLkPlayTone(t.value); ppToast('ตั้งเสียงข้อความของแชทนี้แล้ว'); return true; }
- if (t.id === 'pp-px-eralang') { cfg.eraLang = !!t.checked; saveCfg(); try { ppRenderApps(); } catch {} return true; }
+ if (t.id === 'pp-px-eralang') { cfg.eraLang = !!t.checked; saveCfg(); try { ppRenderApps(); } catch (e) { ppSoft(e, 'ppLkChange:ppRenderApps'); } return true; }
  return false;
 }
 
-const PP_LK_CSS = `
-@keyframes pp-app-zoom{from{opacity:.25;transform:scale(.14);}60%{opacity:1;}to{opacity:1;transform:none;}}
-#pp-frame .pp-screen.pp-anim-zoom{animation:pp-app-zoom .42s cubic-bezier(.2,.9,.25,1.02) both;transform-origin:var(--pp-zx,50%) var(--pp-zy,50%);overflow:hidden;will-change:transform,opacity;}
-@media (prefers-reduced-motion: reduce){#pp-frame .pp-screen.pp-anim-zoom{animation:none !important;}}
-#pp-island.pp-island-compact{width:min(212px,62%);cursor:pointer;padding:0 12px;justify-content:space-between;}
-.pp-lk-la{display:flex;align-items:center;justify-content:space-between;width:100%;gap:10px;font-size:12px;font-weight:600;animation:pp-lk-in .4s .1s both;}
-@keyframes pp-lk-in{from{opacity:0}to{opacity:1}}
-.pp-lk-l{display:flex;align-items:center;gap:6px;min-width:0;}
-.pp-lk-l svg{width:14px;height:14px;flex-shrink:0;}
-.pp-lk-l b{color:#fff;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px;}
-.pp-lk-r{font-variant-numeric:tabular-nums;white-space:nowrap;}
-.pp-lk-bars{display:inline-flex;align-items:flex-end;gap:2px;height:12px;}
-.pp-lk-bars i{width:2.5px;height:100%;border-radius:2px;background:currentColor;animation:pp-lk-bar .9s ease-in-out infinite;}
-.pp-lk-bars i:nth-child(2){animation-delay:-.3s}.pp-lk-bars i:nth-child(3){animation-delay:-.6s}.pp-lk-bars i:nth-child(4){animation-delay:-.15s}
-@keyframes pp-lk-bar{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
-#pp-home>#pp-lk-depth{position:absolute;inset:-12%;z-index:1;pointer-events:none;background:center/cover no-repeat;}
-#pp-lock.pp-lk-top{justify-content:flex-start;padding-top:74px;}
-#pp-lock.pp-lk-clear{backdrop-filter:none;-webkit-backdrop-filter:none;background:transparent;}
-#pp-lock .pp-lk-lockwp{position:absolute;inset:0;z-index:-1;background-size:cover;background-position:center;}
-#pp-lock.pp-lk-clear{isolation:isolate;}
-#pp-lock .pp-lk-lockdepth{position:absolute;inset:0;z-index:0;pointer-events:none;background:center/cover no-repeat;}
-#pp-lock.pp-lk-clear > :not(.pp-lk-lockwp):not(.pp-lk-lockdepth){position:relative;z-index:1;}
-#pp-lock.pp-lk-clear > .pp-lock-clock{z-index:0;}
-#pp-lock > .pp-lock-hint{position:absolute !important;}
-.pp-lk-fonts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px;}
-.pp-lk-font{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:14px;border:1.5px solid transparent;background:var(--pp-fill1);color:var(--pp-txt);cursor:pointer;}
-.pp-lk-font span{font-size:26px;line-height:1;}
-.pp-lk-font i{font-style:normal;font-size:10.5px;color:var(--pp-txt3);}
-.pp-lk-font.on{border-color:var(--pp-accent);}
-.pp-lk-tonerow{flex-wrap:wrap;gap:6px;justify-content:flex-start;}
-.pp-lk-tonerow .pp-btn{padding:5px 10px;font-size:12px;}
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 12 พร้อม - หน้าตาและลูกเล่น`);
 
 // ══════════════════════════════════════════════════════════
@@ -34805,7 +28909,6 @@ Object.assign(PP_PX_SWITCHES, { 'pp-dt-rp': 'dtRpAware', 'pp-bk-rp': 'bkRp' });
 if (typeof PP_LK_ERA_LABELS !== 'undefined') Object.assign(PP_LK_ERA_LABELS.fantasy, { dating: 'ด้ายแดง' });
 
 // ══ ปัดใจ ══
-const PP_DT_APP = 'ปัดใจ';
 function ppDt() {
  const cfg = getCfg();
  if (!cfg.dating || typeof cfg.dating !== 'object') cfg.dating = {};
@@ -34945,7 +29048,7 @@ function ppDtMatch(p) {
  ppDtMatchOverlay(p, c);
 }
 function ppDtAvatar(p, size) {
- return `<span class="pp-dt-av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .42)}px;background:linear-gradient(150deg,hsl(${p.hue} 70% 62%),hsl(${(p.hue + 40) % 360} 60% 40%))">${esc(p.name[0] || '?')}</span>`;
+ return `<span class="pp-dt-av" style="width:${size}px;height:${size}px;font-size:${Math.round(size * .42)}px;background:linear-gradient(150deg,hsl(${esc(p.hue)} 70% 62%),hsl(${(p.hue + 40) % 360} 60% 40%))">${esc(p.name[0] || '?')}</span>`;
 }
 function ppDtMatchOverlay(p, c) {
  document.getElementById('pp-dt-match')?.remove();
@@ -34977,12 +29080,12 @@ function ppDtUnmatch(id) {
 }
 function ppDtCardHTML(p) {
  return `<div class="pp-dt-card" data-id="${esc(p.id)}">
-  <div class="pp-dt-photo" style="background:linear-gradient(160deg,hsl(${p.hue} 65% 58%),hsl(${(p.hue + 50) % 360} 55% 32%))">
+  <div class="pp-dt-photo" style="background:linear-gradient(160deg,hsl(${esc(p.hue)} 65% 58%),hsl(${(p.hue + 50) % 360} 55% 32%))">
    <span class="pp-dt-initial">${esc(p.name[0] || '?')}</span>
    ${p.looks ? `<span class="pp-dt-looks">${esc(p.looks)}</span>` : ''}
    <div class="pp-dt-stamp like">ถูกใจ</div><div class="pp-dt-stamp nope">ผ่าน</div>
-   <div class="pp-dt-head"><b>${esc(p.name)}</b> <span>${p.age}</span>
-    <div class="pp-dt-sub">${esc(p.job || '')}${p.job ? ' · ' : ''}ห่าง ${p.distance} กม.</div></div>
+   <div class="pp-dt-head"><b>${esc(p.name)}</b> <span>${esc(p.age)}</span>
+    <div class="pp-dt-sub">${esc(p.job || '')}${p.job ? ' · ' : ''}ห่าง ${esc(p.distance)} กม.</div></div>
   </div>
   <div class="pp-dt-info">
    ${p.bio ? `<div class="pp-dt-bio">${esc(p.bio)}</div>` : ''}
@@ -35016,7 +29119,7 @@ function ppDtRender() {
   const liked = d.profiles.filter(p => p.status === 'liked').length;
   body.innerHTML = seg + (ms.length ? `<div class="pp-dt-mrow">${ms.map(p => `<button class="pp-dt-mav" data-px="dt-chat" data-cid="${esc(p.cid)}">${ppDtAvatar(p, 62)}<span>${esc(p.name)}</span></button>`).join('')}</div>
    <div class="pp-card">${ms.map(p => { const last = p.cid ? getThread(p.cid).slice(-1)[0] : null; return `<div class="pp-cell">
-    <span class="pp-cell-lb" data-px="dt-chat" data-cid="${esc(p.cid)}" style="gap:10px;cursor:pointer">${ppDtAvatar(p, 40)}<span style="display:flex;flex-direction:column;min-width:0"><b>${esc(p.name)}, ${p.age}</b><span style="font-size:12px;color:var(--pp-txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last ? msgPreview(last) : 'ยังไม่ได้คุย ทักก่อนเลย')}</span></span></span>
+    <span class="pp-cell-lb" data-px="dt-chat" data-cid="${esc(p.cid)}" style="gap:10px;cursor:pointer">${ppDtAvatar(p, 40)}<span style="display:flex;flex-direction:column;min-width:0"><b>${esc(p.name)}, ${esc(p.age)}</b><span style="font-size:12px;color:var(--pp-txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(last ? msgPreview(last) : 'ยังไม่ได้คุย ทักก่อนเลย')}</span></span></span>
     <button class="pp-btn" data-px="dt-unmatch" data-id="${esc(p.id)}" style="padding:5px 10px;font-size:12px">เลิกแมตช์</button></div>`; }).join('')}</div>`
    : `<div class="pp-empty">${ICON.dating}<br>ยังไม่มีแมตช์</div>`)
    + (liked ? `<div class="pp-hint">กดถูกใจไปแล้ว ${liked} คนที่ยังไม่ถูกใจกลับ</div>` : '');
@@ -35059,7 +29162,7 @@ function ppDtBindDrag(card) {
  card.addEventListener('pointermove', e => {
   if (!on) return;
   dx = e.clientX - x0;
-  if (Math.abs(dx) > 6) { try { card.setPointerCapture(e.pointerId); } catch {} }
+  if (Math.abs(dx) > 6) { try { card.setPointerCapture(e.pointerId); } catch (e) { ppSoft(e, 'ppDtBindDrag:setPointerCapture'); } }
   card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
   card.style.setProperty('--like', Math.max(0, Math.min(1, dx / 90)));
   card.style.setProperty('--nope', Math.max(0, Math.min(1, -dx / 90)));
@@ -35199,7 +29302,7 @@ function ppBkPayBill(id, auto) {
  ppLog('wallet', `${auto ? 'ระบบตัดบิล' : 'จ่ายบิล'} ${b.name} ${fmtMoney(b.amount)}`, [`ยอดคงเหลือ ${fmtMoney(walletBalanceGet())}`]);
  if (auto) ppPxNotify('ธนาคาร', `ตัดบิล ${b.name} ${fmtMoney(b.amount)}`);
  else ppToast(`จ่าย ${b.name} แล้ว`);
- try { updateHomeWidgets(); if (ppCurrentScreen === 'wallet') renderWallet(); } catch {}
+ try { updateHomeWidgets(); if (ppCurrentScreen === 'wallet') renderWallet(); } catch (e) { ppSoft(e, 'ppBkPayBill:updateHomeWidgets'); }
  return true;
 }
 function ppBkPlanDue(pl) { return pl.paidCount < pl.months && pl.lastPaid !== ppBkMonth(ppBkToday()); }
@@ -35216,7 +29319,7 @@ function ppBkPayPlan(id, auto) {
  saveCfg();
  ppLog('wallet', `ผ่อน ${pl.name} งวด ${pl.paidCount}/${pl.months} ${fmtMoney(amt)}`);
  if (auto) ppPxNotify('ธนาคาร', `ตัดผ่อน ${pl.name} งวด ${pl.paidCount}/${pl.months}`);
- try { updateHomeWidgets(); if (ppCurrentScreen === 'wallet') renderWallet(); } catch {}
+ try { updateHomeWidgets(); if (ppCurrentScreen === 'wallet') renderWallet(); } catch (e) { ppSoft(e, 'ppBkPayPlan:updateHomeWidgets'); }
  return true;
 }
 function ppBkCredit(amount, from, note) {
@@ -35227,7 +29330,7 @@ function ppBkCredit(amount, from, note) {
  ppLog('wallet', `เงินเข้าบัญชี ${fmtMoney(n)} จาก ${from || 'นายจ้าง'}${note ? ` (${note})` : ''}`, [`ยอดคงเหลือ ${fmtMoney(walletBalanceGet())}`]);
  ppPxNotify('ธนาคาร', `เงินเข้า +${fmtMoney(n)}${from ? ' จาก ' + from : ''}`);
  pushNotif('', 'msg', `เงินเข้า +${fmtMoney(n)}${from ? ' จาก ' + from : ''}`);
- try { updateHomeWidgets(); if (ppCurrentScreen === 'wallet') renderWallet(); } catch {}
+ try { updateHomeWidgets(); if (ppCurrentScreen === 'wallet') renderWallet(); } catch (e) { ppSoft(e, 'ppBkCredit:updateHomeWidgets'); }
  return true;
 }
 /** เงินเดือนเข้า บิลตัดอัตโนมัติ ผ่อนตัดอัตโนมัติ — เช็คทุก 20 วินาที */
@@ -35284,12 +29387,12 @@ function ppBkRender(body, cfg) {
   <div class="pp-card"><div class="pp-cell" data-px="bk-salary"><span class="pp-cell-lb">${ICON.arrowIn} ${s && s.amount ? `${esc(fmtMoney(s.amount))} ทุกวันที่ ${s.day}${s.from ? ' · ' + esc(s.from) : ''}` : 'ตั้งเงินเดือน เข้าเองทุกเดือน'}</span><span class="pp-cell-val">${ICON.chevron}</span></div></div>
   <div class="pp-sec-label">บิล <button class="pp-bk-add" data-px="bk-bill-add">${ICON.plus}</button></div>
   ${bills.length ? `<div class="pp-card">${bills.map(({ b, st }) => `<div class="pp-cell pp-bk-row">
-   <span class="pp-cell-lb" data-px="bk-bill" data-id="${esc(b.id)}" style="flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer"><span>${esc(b.name)} · ${esc(fmtMoney(b.amount))}</span><span class="pp-bk-st ${st.k}">${esc(st.label)}${b.auto ? ' · ตัดอัตโนมัติ' : ''}${b.due ? ' · ครั้งเดียว' : ''}</span></span>
+   <span class="pp-cell-lb" data-px="bk-bill" data-id="${esc(b.id)}" style="flex-direction:column;align-items:flex-start;gap:2px;cursor:pointer"><span>${esc(b.name)} · ${esc(fmtMoney(b.amount))}</span><span class="pp-bk-st ${esc(st.k)}">${esc(st.label)}${b.auto ? ' · ตัดอัตโนมัติ' : ''}${b.due ? ' · ครั้งเดียว' : ''}</span></span>
    ${st.k === 'paid' ? `<span class="pp-bk-paid">${ICON.check}</span>` : `<button class="pp-btn primary" data-px="bk-pay" data-id="${esc(b.id)}" style="padding:6px 12px">จ่าย</button>`}
   </div>`).join('')}</div>` : `<div class="pp-hint">ยังไม่มีบิล กดบวกเพื่อเพิ่ม ค่าเช่า ค่าไฟ ค่าโทรศัพท์ หรือให้บทหลักส่งบิลมาเอง</div>`}
   <div class="pp-sec-label">ผ่อนชำระ <button class="pp-bk-add" data-px="bk-plan-add">${ICON.plus}</button></div>
   ${bk.plans.length ? `<div class="pp-card">${bk.plans.map(pl => `<div class="pp-cell pp-cell-col pp-bk-plan">
-   <div class="pp-bk-plan-top" data-px="bk-plan" data-id="${esc(pl.id)}"><span>${esc(pl.name)}</span><span>${pl.paidCount}/${pl.months} งวด · งวดละ ${esc(fmtMoney(ppBkPlanMonthly(pl)))}</span></div>
+   <div class="pp-bk-plan-top" data-px="bk-plan" data-id="${esc(pl.id)}"><span>${esc(pl.name)}</span><span>${esc(pl.paidCount)}/${esc(pl.months)} งวด · งวดละ ${esc(fmtMoney(ppBkPlanMonthly(pl)))}</span></div>
    <div class="pp-px-track"><i style="width:${Math.round(pl.paidCount / pl.months * 100)}%"></i></div>
    ${ppBkPlanDue(pl) ? `<button class="pp-btn primary" data-px="bk-plan-pay" data-id="${esc(pl.id)}" style="padding:5px 12px;align-self:flex-end">จ่ายงวดนี้</button>` : `<span class="pp-bk-st paid" style="align-self:flex-end">${pl.paidCount >= pl.months ? 'ผ่อนครบแล้ว' : 'เดือนนี้จ่ายแล้ว'}</span>`}
   </div>`).join('')}</div>` : `<div class="pp-hint">ผ่อนของ เช่น มือถือ 10 เดือน กดบวกเพื่อเพิ่ม</div>`}
@@ -35400,86 +29503,6 @@ function ppBkClick(a, el) {
 
 PP_PX_RENDER.dating = ppDtRender;
 
-const PP_DT_CSS = `
-#pp-scr-dating .pp-body{padding-bottom:18px;}
-.pp-dt-seg{margin-bottom:12px;}
-.pp-dt-setup{display:flex;flex-direction:column;gap:12px;}
-.pp-dt-logo{display:flex;align-items:center;justify-content:center;gap:8px;color:#ff375f;margin:6px 0 2px;}
-.pp-dt-logo svg{width:64px;height:64px;}
-.pp-dt-logo b{font-size:26px;letter-spacing:-.5px;}
-.pp-dt-gen{align-self:stretch;padding:12px;font-size:15px;}
-.pp-dt-stack{position:relative;height:430px;margin:0 2px;}
-.pp-dt-stack > .pp-dt-card,.pp-dt-under{position:absolute;inset:0;}
-.pp-dt-under{transform:scale(.95) translateY(10px);opacity:.6;pointer-events:none;}
-.pp-dt-card{border-radius:22px;overflow:hidden;background:var(--pp-surface,#1c1c1e);box-shadow:0 12px 34px rgba(0,0,0,.35);display:flex;flex-direction:column;touch-action:pan-y;transition:transform .25s ease,opacity .25s ease;user-select:none;-webkit-user-select:none;--like:0;--nope:0;}
-.pp-dt-card.drag{transition:none;cursor:grabbing;}
-.pp-dt-photo{position:relative;flex:1 1 58%;min-height:0;display:flex;align-items:center;justify-content:center;color:#fff;}
-.pp-dt-initial{font-size:110px;font-weight:200;opacity:.55;line-height:1;}
-.pp-dt-looks{position:absolute;top:12px;left:12px;right:12px;font-size:11.5px;line-height:1.4;padding:6px 9px;border-radius:10px;background:rgba(0,0,0,.28);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
-.pp-dt-head{position:absolute;left:0;right:0;bottom:0;padding:34px 14px 10px;background:linear-gradient(180deg,transparent,rgba(0,0,0,.6));}
-.pp-dt-head b{font-size:24px;}
-.pp-dt-head > span{font-size:20px;font-weight:300;}
-.pp-dt-sub{font-size:12.5px;opacity:.85;margin-top:2px;}
-.pp-dt-stamp{position:absolute;top:58px;padding:4px 12px;border:3px solid;border-radius:10px;font-size:22px;font-weight:800;letter-spacing:1px;}
-.pp-dt-stamp.like{left:16px;color:#30d158;transform:rotate(-14deg);opacity:var(--like);}
-.pp-dt-stamp.nope{right:16px;color:#ff453a;transform:rotate(14deg);opacity:var(--nope);}
-.pp-dt-info{flex:0 1 auto;padding:12px 14px 14px;display:flex;flex-direction:column;gap:8px;overflow:auto;max-height:44%;}
-.pp-dt-bio{font-size:13.5px;line-height:1.45;}
-.pp-dt-chips{display:flex;flex-wrap:wrap;gap:5px;}
-.pp-dt-chips span{font-size:11.5px;padding:3px 9px;border-radius:99px;background:var(--pp-fill1);}
-.pp-dt-qa{display:flex;flex-direction:column;gap:3px;padding:9px 11px;border-radius:12px;background:var(--pp-fill1);}
-.pp-dt-qa i{font-style:normal;font-size:11px;color:var(--pp-txt3);}
-.pp-dt-qa b{font-size:14px;font-weight:600;}
-.pp-dt-acts{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:14px;}
-.pp-dt-btn{width:58px;height:58px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;background:var(--pp-surface,#1c1c1e);box-shadow:0 6px 18px rgba(0,0,0,.3);transition:transform .15s;}
-.pp-dt-btn:active{transform:scale(.9);}
-.pp-dt-btn svg{width:26px;height:26px;}
-.pp-dt-btn.nope{color:#ff453a;}.pp-dt-btn.like{color:#ff375f;}
-.pp-dt-btn.super{width:46px;height:46px;color:#0a84ff;}
-.pp-dt-btn.super svg{width:22px;height:22px;}
-.pp-dt-left{text-align:center;font-size:11.5px;color:var(--pp-txt3);margin-top:8px;}
-.pp-dt-av{display:inline-flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:500;flex-shrink:0;}
-.pp-dt-mrow{display:flex;gap:12px;overflow-x:auto;padding:2px 2px 12px;}
-.pp-dt-mav{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;color:inherit;cursor:pointer;font-size:11.5px;}
-#pp-dt-match{position:absolute;inset:0;z-index:420;display:flex;align-items:center;justify-content:center;background:rgba(10,0,6,.72);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);animation:pp-px-up .35s both;}
-.pp-dt-match-in{display:flex;flex-direction:column;align-items:center;gap:10px;padding:24px;color:#fff;text-align:center;}
-.pp-dt-match-t{font-size:34px;font-weight:800;letter-spacing:-1px;background:linear-gradient(90deg,#ff375f,#ff9f0a);-webkit-background-clip:text;background-clip:text;color:transparent;}
-.pp-dt-match-s{font-size:14px;opacity:.85;}
-.pp-dt-match-avs{display:flex;margin:14px 0 10px;}
-.pp-dt-match-avs > *{border:3px solid #fff;border-radius:50%;box-shadow:0 8px 24px rgba(0,0,0,.4);}
-.pp-dt-match-avs > :last-child{margin-left:-18px;}
-.pp-dt-match-in .pp-btn{min-width:200px;}
-.pp-bk-sum{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 6px;}
-.pp-bk-sum > div{padding:10px 12px;border-radius:14px;background:var(--pp-fill1);display:flex;flex-direction:column;gap:2px;}
-.pp-bk-sum span{font-size:11px;color:var(--pp-txt3);}
-.pp-bk-sum b{font-size:17px;}
-.pp-bk-add{border:none;background:none;color:var(--pp-accent);cursor:pointer;padding:0 4px;vertical-align:middle;}
-.pp-bk-add svg{width:16px;height:16px;}
-.pp-bk-st{font-size:11.5px;color:var(--pp-txt3);}
-.pp-bk-st.over{color:#ff453a;font-weight:600;}
-.pp-bk-st.soon{color:#ff9f0a;font-weight:600;}
-.pp-bk-st.paid{color:#30d158;}
-.pp-bk-paid{color:#30d158;display:flex;}
-.pp-bk-paid svg{width:20px;height:20px;}
-.pp-bk-plan{gap:6px;}
-.pp-bk-plan-top{display:flex;justify-content:space-between;gap:8px;font-size:14px;cursor:pointer;}
-.pp-bk-plan-top span:last-child{font-size:11.5px;color:var(--pp-txt3);}
-.pp-wrow[data-px]{cursor:pointer;}
-.pp-bk-slip{width:min(300px,86vw);background:#fff;color:#1c1c1e;border-radius:18px;padding:22px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:4px;box-shadow:0 20px 50px rgba(0,0,0,.45);}
-.pp-bk-slip-ok{width:50px;height:50px;border-radius:50%;background:#30d158;color:#fff;display:flex;align-items:center;justify-content:center;}
-.pp-bk-slip-ok svg{width:28px;height:28px;}
-.pp-bk-slip-t{font-size:17px;font-weight:700;margin-top:6px;}
-.pp-bk-slip-d{font-size:12px;color:#6e6e73;}
-.pp-bk-slip-amt{font-size:30px;font-weight:700;margin:10px 0 6px;letter-spacing:-.5px;}
-.pp-bk-slip-amt.in{color:#1a9e45;}
-.pp-bk-slip-rows{width:100%;border-top:1px dashed #d1d1d6;border-bottom:1px dashed #d1d1d6;padding:8px 0;display:flex;flex-direction:column;gap:7px;}
-.pp-bk-slip-rows > div{display:grid;grid-template-columns:78px 1fr;gap:2px 8px;font-size:12.5px;}
-.pp-bk-slip-rows span{color:#6e6e73;}
-.pp-bk-slip-rows i{grid-column:2;font-style:normal;font-size:11px;color:#8e8e93;}
-.pp-bk-slip-rows .mono{font-family:ui-monospace,Menlo,monospace;font-weight:500;}
-.pp-bk-slip-foot{font-size:11px;color:#8e8e93;margin:8px 0 6px;letter-spacing:1px;}
-.pp-bk-slip .pp-btn{min-width:120px;background:#1c1c1e !important;color:#fff !important;border:none !important;}
-`;
 console.log(`[pocket-phone] ${PP_VERSION} ท่อน 13 พร้อม - แอพหาคู่ + ธนาคาร`);
 
 // ══════════════════════════════════════════════════════════
@@ -35521,7 +29544,7 @@ window.PP_LOADED = 'parsed';
   ppBridgeExpected = false; ppCancelActionBatch(); getCfg().logStamps = []; saveCfg();
   // ★ [2.49.0] สลับแชท/สลับกลุ่ม แล้วขอบเขตคอนแทกต์เปลี่ยน ต้องวาดใหม่ทั้งเครื่อง
   ppIdentityWatch();
-  try { ppRefreshAllViews(); } catch {}
+  try { ppRefreshAllViews(); } catch (e) { ppSoft(e, 'timer:ppRefreshAllViews'); }
   if (ppCurrentScreen === 'chat' && ppActiveContact && ppIsMainChar(ppActiveContact.id)) renderThread();
   updateHomeWidgets();
  });
@@ -35529,7 +29552,7 @@ window.PP_LOADED = 'parsed';
  } catch (e) { console.warn('[pocket-phone] event hook', e); }
  // ★ [2.49.0] เฝ้าดู persona และกลุ่มที่เปิดอยู่ — ST ไม่มี event ให้ตอนสลับ persona
  // เปลี่ยน persona แล้วชื่อในมือถือต้องเปลี่ยนตามทันที ไม่ต้องรีเฟรชหน้าเว็บ
- try { setInterval(ppIdentityWatch, 1500); } catch {}
+ try { setInterval(() => { if (!document.hidden) ppIdentityWatch(); }, 1500); } catch (e) { ppSoft(e, 'timer:setInterval'); }
  // ★ 1.3.0 วัดโทเคนล่วงหน้าเงียบ ๆ (tokenizer ในเครื่อง ไม่ยิง API)
  setTimeout(() => { ppMeasureBridgeTokens(false).catch(() => {}); }, 3000);
  // ★ 1.8.0 ตัวนำเข้าย้ายไปอยู่ที่ ppAddContact แล้ว — จังหวะแน่นอนกว่าตอนบูต
@@ -35574,12 +29597,12 @@ window.PP_LOADED = 'parsed';
  }, 500);
  const wandTimer = setInterval(() => { if (injectWandButton()) clearInterval(wandTimer); }, 700);
  // ★ 2.35.0 ปิดเบราว์เซอร์ตอนอยู่ในโหมดแอพ เปิดมาใหม่ต้องมีปุ่มกลับบ้านให้
- try { setTimeout(() => { if (getCfg().stAppMode && !getCfg().extOff) ppStHomeBtn(true); }, 1200); } catch {}
+ try { setTimeout(() => { if (getCfg().stAppMode && !getCfg().extOff) ppStHomeBtn(true); }, 1200); } catch (e) { ppSoft(e, 'boot:setTimeout'); }
  setTimeout(() => clearInterval(wandTimer), 45000);
  try {
  const mo = new MutationObserver(() => { if (!document.getElementById('pp-wand-btn')) injectWandButton(); });
  mo.observe(document.body, { childList: true, subtree: true });
- } catch {}
+ } catch (e) { ppSoft(e, 'boot:MutationObserver'); }
 })();
 
 // ══ iOS motion add-on: push/pop, ปิดชีตแบบนุ่ม, กดแล้วเด้ง ══
@@ -35684,7 +29707,7 @@ async function ppOwnGen(prompt) {
 function ppOwnApiDialog() {
  const a = ppOwnApi();
  let list = [];
- try { list = ctx()?.ConnectionManagerRequestService?.getSupportedProfiles() || []; } catch {}
+ try { list = ctx()?.ConnectionManagerRequestService?.getSupportedProfiles() || []; } catch (e) { ppSoft(e, 'ppOwnApiDialog:ctx'); }
  const cur = !a.on ? '' : (a.profile || '*');
  const opt = (v, t) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`;
  const field = (id, label, type, v) => `<label class="pp-hint">${label}<input class="pp-input-line" id="${id}" type="${type}" value="${esc(v || '')}" autocomplete="off"></label>`;
@@ -35804,7 +29827,7 @@ function ppGuideFirstRun() {
   ];
   const wrap = document.createElement('div');
   wrap.innerHTML = `<div class="pp-sec-label">อื่น ๆ</div><div class="pp-card">${items.map((it, i) => `<div class="pp-setrow" data-xrow="${i}">
-   <span class="pp-seticon" style="background:linear-gradient(158deg,${it[1]},${it[1]}cc);color:#fff">${it[0]}</span>
+   <span class="pp-seticon" style="background:linear-gradient(158deg,${esc(it[1])},${esc(it[1])}cc);color:#fff">${it[0]}</span>
    <span class="pp-setmeta"><span class="pp-setname">${esc(it[2])}</span>${it[3] ? `<span class="pp-setsub">${esc(it[3])}</span>` : ''}</span>
    <span class="pp-setval">${ICON.chevron}</span></div>`).join('')}</div>`;
   wrap.querySelectorAll('[data-xrow]').forEach(r => r.addEventListener('click', e => { e.stopPropagation(); items[+r.dataset.xrow][4](); }));
@@ -35879,18 +29902,34 @@ async function ppBackup() {
 }
 async function ppRestore(file) {
  let data;
- try { data = JSON.parse(await file.text()); } catch {}
+ try { data = JSON.parse(await file.text()); } catch (e) { ppSoft(e, 'ppRestore:parse'); }
+ if (data?.app === 'pocket-phone' && data.kind === 'theme' && data.deco) return ppApplyCardTheme(data);
  if (data?.app !== 'pocket-phone' || !data.cfg) return ppToast('ไฟล์นี้ไม่ใช่ไฟล์สำรองของ Pocket Phone');
- ppConfirm('กู้คืนข้อมูล', 'ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์นี้', async () => {
-  for (const [k, v] of Object.entries(data.media || {})) if (!(await saveMedia(k, v))) return ppToast('พื้นที่ไม่พอ ยังไม่ได้กู้คืนแชท');
-  const cfg = getCfg();
-  Object.keys(cfg).forEach(k => delete cfg[k]);
-  Object.assign(cfg, data.cfg);
-  if (data.threads && typeof data.threads === 'object') cfg.threads = data.threads; // ★ [2.59.0]
-  if (ppHeavy.enabled) { ppHeavy.sigs = {}; await ppHeavyFlush(true); }
-  saveCfg();
-  ppAlert('กู้คืนแล้ว', 'รีเฟรชหน้า SillyTavern หนึ่งครั้ง');
+ ppConfirm('กู้คืนข้อมูล', 'ข้อมูลปัจจุบันจะถูกแทนที่ด้วยไฟล์นี้\n\nระบบจะเก็บสำเนาข้อมูลปัจจุบันไว้ก่อน (ไม่รวมรูป) กู้กลับได้จากหน้าเครื่องมือเสริม', async () => {
+  if (await ppBackupBeforeRestore()) return ppRestoreApply(data);
+  ppConfirm('สำรองข้อมูลปัจจุบันไม่สำเร็จ', 'ถ้าแทนที่ต่อจะย้อนกลับไม่ได้ แนะนำให้ยกเลิกแล้วกดปุ่ม "สำรอง" เป็นไฟล์ก่อน', () => ppRestoreApply(data), 'แทนที่โดยไม่สำรอง');
  }, 'แทนที่');
+}
+async function ppRestoreApply(data) {
+ for (const [k, v] of Object.entries(data.media || {})) if (!(await saveMedia(k, v))) return ppToast('พื้นที่ไม่พอ ยังไม่ได้กู้คืนแชท');
+ const cfg = getCfg();
+ Object.keys(cfg).forEach(k => delete cfg[k]);
+ Object.assign(cfg, data.cfg);
+ if (data.threads && typeof data.threads === 'object') cfg.threads = data.threads; // ★ [2.59.0]
+ if (ppHeavy.enabled) { ppHeavy.sigs = {}; await ppHeavyFlush(true); }
+ saveCfg();
+ ppAlert('กู้คืนแล้ว', 'รีเฟรชหน้า SillyTavern หนึ่งครั้ง');
+}
+// ★ [2.65.0] สำเนาก่อนกู้คืน เก็บ 3 ชุดล่าสุด คนละชุดกับสำรองรายวัน
+async function ppBackupBeforeRestore() {
+ try {
+  const store = ppBackupStore(); if (!store) return false;
+  const cfg = getCfg(), ts = Date.now();
+  await store.setItem('prev-' + ts, { ts, cfg: JSON.parse(JSON.stringify(cfg)), threads: JSON.parse(JSON.stringify(cfg.threads || {})) });
+  const all = (await store.keys()).filter(k => k.startsWith('prev-')).sort();
+  for (const k of all.slice(0, Math.max(0, all.length - 3))) await store.removeItem(k);
+  return true;
+ } catch (e) { console.warn('[pocket-phone] backup before restore', e); return false; }
 }
 // ★ [2.59.0] สำรองอัตโนมัติรายวัน (ตั้งค่า + แชท ไม่รวมรูป) เก็บ 3 ชุดล่าสุดใน IndexedDB ของเบราว์เซอร์
 function ppBackupStore() {
@@ -35913,11 +29952,11 @@ async function ppAutoBackupList() {
  try {
   const store = ppBackupStore(); if (!store) return [];
   const out = [];
-  for (const k of (await store.keys()).filter(k => k.startsWith('auto-')).sort().reverse()) {
+  for (const k of (await store.keys()).filter(k => /^(auto|prev)-/.test(k))) {
    const v = await store.getItem(k);
-   out.push({ key: k, ts: v?.ts || 0, rooms: Object.keys(v?.threads || {}).length });
+   out.push({ key: k, ts: v?.ts || 0, rooms: Object.keys(v?.threads || {}).length, prev: k.startsWith('prev-') });
   }
-  return out;
+  return out.sort((a, b) => b.ts - a.ts);
  } catch { return []; }
 }
 async function ppAutoBackupRestore(key) {
@@ -35926,9 +29965,6 @@ async function ppAutoBackupRestore(key) {
  ppRestore({ text: async () => JSON.stringify({ app: 'pocket-phone', cfg: v.cfg, threads: v.threads, media: {} }) });
 }
 // ══ ★ [2.63.0] ฝังทั้งมือถือลงการ์ด ══
-// เก็บทุกอย่างของมือถือ (ตั้งค่า ธีม คอนแทกต์ แชท โพสต์ ไฮไลท์ ฯลฯ + รูปจากเครื่องถ้าเลือก) ไว้ที่ data.extensions['pocket-phone-full'] ของการ์ดตัวละคร
-// แยกจากช่องโปรไฟล์ 'pocket-phone' เดิม จึงไม่ทับกัน · ไม่เข้า prompt ไม่กินโทเคน · ไม่รวม API Key (อยู่ใน localStorage ไม่อยู่ใน cfg)
-const PP_FULL_KEY = 'pocket-phone-full';
 function ppFullCharIndex() {
  const c = ctx();
  const i = Number(c && c.characterId);
@@ -35954,42 +29990,77 @@ function ppFullFromCard() {
  if (i < 0) return null;
  const ch = c.characters[i];
  const ext = (ch && ch.data && ch.data.extensions) || (ch && ch.extensions) || null;
- const p = ext && ext[PP_FULL_KEY];
- return (p && typeof p === 'object' && p.app === 'pocket-phone' && p.cfg) ? p : null;
+ let p = ext && ext[PP_FULL_KEY];
+ if (typeof p === 'string') { try { p = JSON.parse(p); } catch { return null; } } // ★ [2.65.0] ของรุ่นก่อนเป็นวัตถุ ยังอ่านได้
+ if (!p || typeof p !== 'object' || p.app !== 'pocket-phone') return null;
+ return (p.kind === 'theme' ? p.deco : p.cfg) ? p : null;
 }
-async function ppFullToCard(withMedia) {
+function ppThemeSnapshot() {
+ const cfg = getCfg(), look = {};
+ PP_LOOK_KEYS.forEach(k => { if (cfg[k] !== undefined && !(k === 'wallpaper' && cfg[k] === 'custom')) look[k] = cfg[k]; });
+ return { v: 1, app: 'pocket-phone', kind: 'theme', by: 'pocket-phone ' + PP_VERSION, at: Date.now(), deco: ppThemePortable().deco, look };
+}
+function ppApplyCardTheme(data) {
+ ppConfirm('ใช้ธีมนี้', 'ทับการตกแต่งปัจจุบันด้วยธีมนี้ · แชทและข้อมูลอื่นไม่ถูกแตะ', () => {
+  const cfg = getCfg();
+  cfg.deco = data.deco;
+  PP_LOOK_KEYS.forEach(k => { const v = data.look?.[k]; if (typeof v === typeof DEFAULTS[k]) cfg[k] = v; });
+  ppDeco(); saveCfg(); applyTheme(); ppApplyDeco(); ppRenderApps(); renderSetPage();
+  ppToast('ใช้ธีมแล้ว');
+ }, 'ใช้ธีม');
+}
+/* SillyTavern รวมข้อมูลใหม่เข้ากับของเดิมแบบลึก (deep merge) ถ้าเขียนเป็นวัตถุ แชทเก่าจะค้างอยู่ในการ์ด
+   จึงเก็บเป็นข้อความ JSON ก้อนเดียว ซึ่งจะแทนของเดิมทั้งก้อนเสมอ (null = ลบ) */
+async function ppFullWrite(i, value) {
+ await ctx().writeExtensionField(i, PP_FULL_KEY, value ? JSON.stringify(value) : null);
+ await ppRefreshCharacters();
+}
+async function ppFullToCard(mode) {
  const c = ctx(), i = ppFullCharIndex();
  if (i < 0 || typeof c.writeExtensionField !== 'function') {
   return ppAlert('ฝังไม่ได้', 'ต้องเปิดแชทกับตัวละครเดี่ยวก่อน (แชทกลุ่มใช้ไม่ได้) และ SillyTavern ต้องมี writeExtensionField');
  }
+ const themeOnly = mode === 'theme', withMedia = mode === 'all';
  islandStatus('กำลังรวมข้อมูลมือถือ…');
  let snap;
- try { snap = await ppFullSnapshot(withMedia); } catch (e) { islandCollapse(); console.warn('[pocket-phone] full snapshot', e); return ppAlert('รวมข้อมูลไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ')); }
+ try { snap = themeOnly ? ppThemeSnapshot() : await ppFullSnapshot(withMedia); } catch (e) { islandCollapse(); console.warn('[pocket-phone] full snapshot', e); return ppAlert('รวมข้อมูลไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ')); }
  islandCollapse();
  const bytes = ppCardBytes(snap);
  const rooms = Object.keys(snap.threads || {}).length, imgs = Object.keys(snap.media || {}).length;
  const big = bytes > 10 * 1048576 ? '\n\nใหญ่เกิน 10 MB การ์ดจะโหลดช้าและอาจเขียนไม่ผ่าน ลองเลือกฝังไม่รวมรูป' : '';
- ppConfirm('ฝังทั้งมือถือลงการ์ด',
-  `เขียนข้อมูลขนาด ${ppBytesLabel(bytes)} ลงการ์ด ${c.characters[i].name}\n\nแชท ${rooms} ห้อง · รูปจากเครื่อง ${imgs} รูป${withMedia ? '' : ' (ไม่รวมรูป)'}\nของที่ฝังไว้ก่อนหน้าในช่องนี้จะถูกแทนที่ · ไม่แตะช่องโปรไฟล์เดิมและส่วนอื่นของการ์ด${big}`,
+ const what = themeOnly
+  ? 'ฝังเฉพาะธีมและหน้าตา ไม่มีแชท คอนแทกต์ หรือโพสต์ รูปจากเครื่องไม่ติดไปด้วย'
+  : `แชท ${rooms} ห้อง · รูปจากเครื่อง ${imgs} รูป${withMedia ? '' : ' (ไม่รวมรูป)'}\n\nคำเตือน: ถ้าส่งไฟล์การ์ดนี้ให้คนอื่น แชทส่วนตัว โพสต์ และข้อมูลทั้งหมดในมือถือจะติดไปด้วย`;
+ ppConfirm(themeOnly ? 'ฝังธีมลงการ์ด' : 'ฝังทั้งมือถือลงการ์ด',
+  `เขียนข้อมูลขนาด ${ppBytesLabel(bytes)} ลงการ์ด ${c.characters[i].name}\n\n${what}\n\nของที่ฝังไว้ก่อนหน้าในช่องนี้จะถูกลบแล้วแทนที่ · ไม่แตะช่องโปรไฟล์เดิมและส่วนอื่นของการ์ด${big}`,
   async () => {
    islandStatus('กำลังเขียนลงการ์ด…');
    try {
-    await c.writeExtensionField(i, PP_FULL_KEY, snap);
-    await ppRefreshCharacters();
+    await ppFullWrite(i, snap);
     const back = ppFullFromCard();
     islandCollapse();
-    if (back && back.at === snap.at) ppAlert('ฝังลงการ์ดแล้ว', `ตรวจย้อนแล้วข้อมูลเข้าครบ · ${esc(ppBytesLabel(bytes))}<br><br>เปิดเมนูเดิมแล้วกด "โหลดจากการ์ด" เพื่อกู้ทั้งมือถือกลับมา`);
-    else ppAlert('ฝังแล้วแต่ตรวจย้อนไม่ผ่าน', 'ลองกดฝังอีกครั้ง หรือฝังแบบไม่รวมรูป');
+    if (back && back.at === snap.at && !(themeOnly && (back.cfg || back.threads))) ppAlert(themeOnly ? 'ฝังธีมแล้ว' : 'ฝังลงการ์ดแล้ว', `ตรวจย้อนแล้วข้อมูลเข้าครบ · ${esc(ppBytesLabel(bytes))}<br><br>เปิดเมนูเดิมแล้วกด "โหลดจากการ์ด" เพื่อนำกลับมาใช้`);
+    else ppAlert('ตรวจย้อนไม่ผ่าน', 'อย่าเพิ่งส่งการ์ดนี้ให้ใคร ลองกดฝังอีกครั้ง');
    } catch (e) {
     islandCollapse(); console.warn('[pocket-phone] full write', e);
     ppAlert('ฝังไม่สำเร็จ', esc(e && e.message || 'ไม่ทราบสาเหตุ'));
    }
   }, 'ฝังเลย');
 }
+function ppFullRemoveFromCard() {
+ const c = ctx(), i = ppFullCharIndex();
+ if (i < 0 || typeof c.writeExtensionField !== 'function') return ppAlert('ลบไม่ได้', 'ต้องเปิดแชทกับตัวละครเดี่ยวก่อน');
+ ppConfirm('ลบข้อมูลที่ฝังไว้', `ลบข้อมูลมือถือที่ฝังอยู่ในการ์ด ${c.characters[i].name} · ข้อมูลในเครื่องไม่ถูกแตะ`, async () => {
+  try {
+   await ppFullWrite(i, null);
+   ppToast(ppFullFromCard() ? 'ยังลบไม่ออก ลองใหม่อีกครั้ง' : 'ลบออกจากการ์ดแล้ว');
+  } catch (e) { console.warn('[pocket-phone] full remove', e); ppToast('ลบไม่สำเร็จ'); }
+ }, 'ลบ');
+}
 async function ppFullLoadFromCard() {
  await ppRefreshCharacters();
  const p = ppFullFromCard();
- if (!p) return ppAlert('ไม่พบข้อมูลในการ์ด', 'การ์ดตัวละครที่เปิดอยู่ยังไม่เคยฝังทั้งมือถือ หรือเปิดแชทกลุ่มอยู่');
+ if (!p) return ppAlert('ไม่พบข้อมูลในการ์ด', 'การ์ดตัวละครที่เปิดอยู่ยังไม่เคยฝังข้อมูลมือถือ หรือเปิดแชทกลุ่มอยู่');
  ppRestore({ text: async () => JSON.stringify(p) }); // ใช้ตัวกู้คืนเดิม มีกล่องยืนยันก่อนแทนที่
 }
 function ppExtraDialog() {
@@ -36000,18 +30071,24 @@ function ppExtraDialog() {
   ${getContacts().map(c => `<label class="pp-hint"><input type="checkbox" class="pp-who" value="${esc(c.id)}"${x.who.includes(c.id) ? ' checked' : ''}> ${esc(dname(c))}</label>`).join('')}
   ${num('pp-x-hours', 'เว้นอย่างน้อย (ชั่วโมง)', x.hours)}${num('pp-x-max', 'สูงสุดต่อวัน (ครั้ง)', x.max)}
   ${num('pp-x-cap', `เพดานโทเคนต่อวัน (0 = ไม่จำกัด) · วันนี้ใช้ประมาณ ${ppDay().tok}`, x.cap)}
-  <div class="pp-hint">ฝังทั้งมือถือลงการ์ด (แชท โพสต์ ตั้งค่า ธีม ทุกอย่าง) · ใช้กับแชทตัวละครเดี่ยว</div>
-  <div class="pp-dlg-row"><button class="pp-btn pp-fc-w">ฝังรวมรูป</button><button class="pp-btn pp-fc-w2">ฝังไม่รวมรูป</button><button class="pp-btn pp-fc-r">โหลดจากการ์ด</button></div>
-  <div class="pp-dlg-row"><button class="pp-btn pp-bk">สำรอง</button><label class="pp-btn">กู้คืน<input type="file" accept=".json" class="pp-rs" hidden></label><button class="pp-btn primary pp-yes">บันทึก</button></div></div>`);
- ov.querySelector('.pp-bk').onclick = () => ppBackup().catch(() => ppToast('สำรองไม่สำเร็จ'));
- ov.querySelector('.pp-fc-w').onclick = () => { ov.remove(); ppFullToCard(true); };
- ov.querySelector('.pp-fc-w2').onclick = () => { ov.remove(); ppFullToCard(false); };
+  <div class="pp-hint">ฝังลงการ์ด (ใช้กับแชทตัวละครเดี่ยว) · "เฉพาะธีม" ส่งต่อได้ · "ทั้งหมด" มีแชทส่วนตัว ห้ามส่งต่อ</div>
+  <div class="pp-dlg-row" style="flex-direction:column"><button class="pp-btn pp-fc-t">เฉพาะธีม</button><button class="pp-btn pp-fc-w">ทั้งหมดรวมรูป</button><button class="pp-btn pp-fc-w2">ทั้งหมดไม่รวมรูป</button></div>
+  <div class="pp-dlg-row" style="flex-direction:column"><button class="pp-btn pp-fc-r">โหลดจากการ์ด</button><button class="pp-btn pp-fc-x">ลบออกจากการ์ด</button></div>
+  <div class="pp-dlg-row"><button class="pp-btn pp-tx">ส่งออกแชท (.txt)</button><button class="pp-btn pp-hide">ซ่อนแอป</button></div>
+   <div class="pp-dlg-row"><button class="pp-btn pp-bk">สำรอง</button><label class="pp-btn">กู้คืน<input type="file" accept=".json" class="pp-rs" hidden></label><button class="pp-btn primary pp-yes">บันทึก</button></div></div>`);
+ ov.querySelector('.pp-tx').onclick = () => ppExportChats();
+  ov.querySelector('.pp-hide').onclick = () => { ov.remove(); ppHideAppsSheet(); };
+  ov.querySelector('.pp-bk').onclick = () => ppBackup().catch(() => ppToast('สำรองไม่สำเร็จ'));
+ ov.querySelector('.pp-fc-t').onclick = () => { ov.remove(); ppFullToCard('theme'); };
+ ov.querySelector('.pp-fc-w').onclick = () => { ov.remove(); ppFullToCard('all'); };
+ ov.querySelector('.pp-fc-w2').onclick = () => { ov.remove(); ppFullToCard('noimg'); };
+ ov.querySelector('.pp-fc-x').onclick = () => { ov.remove(); ppFullRemoveFromCard(); };
  ov.querySelector('.pp-fc-r').onclick = () => { ov.remove(); ppFullLoadFromCard(); };
  ppAutoBackupList().then(list => {
   if (!list.length) return;
   const box = document.createElement('div'); box.className = 'pp-hint';
-  box.innerHTML = '<div>สำรองอัตโนมัติ (รายวัน เก็บ 3 ชุด ไม่รวมรูป)</div>' + list.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span>${esc(new Date(b.ts).toLocaleString('th-TH'))} · ${b.rooms} ห้อง</span><button class="pp-btn pp-ab" data-k="${esc(b.key)}">กู้คืน</button></div>`).join('');
-  ov.querySelector('.pp-dlg-row')?.before(box);
+  box.innerHTML = '<div>สำเนาที่เก็บไว้ (รายวัน 3 ชุด และก่อนกู้คืน 3 ชุด ไม่รวมรูป)</div>' + list.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px"><span>${b.prev ? '[ก่อนกู้คืน] ' : ''}${esc(new Date(b.ts).toLocaleString('th-TH'))} · ${esc(b.rooms)} ห้อง</span><button class="pp-btn pp-ab" data-k="${esc(b.key)}">กู้คืน</button></div>`).join('');
+  ov.querySelector('.pp-bk')?.closest('.pp-dlg-row')?.before(box); // ★ [2.65.0] วางเหนือแถวสำรอง/กู้คืน
   box.querySelectorAll('.pp-ab').forEach(btn => btn.onclick = () => { const k = btn.dataset.k; ov.remove(); ppAutoBackupRestore(k); });
  });
  ov.querySelector('.pp-rs').onchange = e => { const f = e.target.files[0]; if (f) { ov.remove(); ppRestore(f); } };
@@ -36023,8 +30100,6 @@ function ppExtraDialog() {
 }
 
 // ══ ชีวิตตัวละคร: ตารางประจำวัน อารมณ์ สถานะ ══
-const PP_LIFE_PLAN = '00:00 นอนหลับ\n07:00 ตื่นนอนและเตรียมตัว\n09:00 ทำงานหรือเรียน\n12:00 พักกินข้าว\n13:00 ทำงานหรือเรียน\n18:00 เวลาว่าง\n23:00 นอนหลับ';
-const PP_MOODS = ['อารมณ์ดี', 'สงบ', 'เหนื่อยนิดหน่อย', 'คึกคัก', 'คิดอะไรเพลินๆ', 'หงุดหงิดง่าย'];
 function ppLifeNow(cid, date) {
  const life = getCfg().life?.[cid];
  if (!life?.on) return null;
@@ -36110,7 +30185,7 @@ function ppDiaryHTML(text) {
 }
 function ppSearchHTML(text) {
  return String(text).split('\n').map(l => l.split('|').map(v => v.trim())).filter(p => p.length >= 4).map(([time, query, flag, thought]) =>
-  `<button class="s-row s-${/^[dip]$/.test(flag) ? flag : 'n'}"><small>${esc(time)}${{ d: ' · ลบแล้ว', i: ' · ไม่ระบุตัวตน', p: ' · ค้นซ้ำหลายรอบ' }[flag] || ''}</small><b>${esc(query)}</b><span>${esc(thought)}</span></button>`).join('');
+  `<button class="s-row s-${/^[dip]$/.test(flag) ? flag : 'n'}"><small>${esc(time)}${esc({ d: ' · ลบแล้ว', i: ' · ไม่ระบุตัวตน', p: ' · ค้นซ้ำหลายรอบ' }[flag] || '')}</small><b>${esc(query)}</b><span>${esc(thought)}</span></button>`).join('');
 }
 function ppSecretPrompt(kind, c) {
  const hist = getThread(c.id).slice(-30).map(m => `${m.from === 'me' ? getUserDisplayName() : dname(c)}: ${m.text || ''}`).join('\n');
@@ -36132,7 +30207,7 @@ function ppSecretRender(kind) {
  scr.innerHTML = `<div class="pp-nav"><button class="pp-nav-back" aria-label="กลับ">‹</button><div class="pp-nav-title">${title}</div></div>
   <div class="s-bar"><select class="pp-sel" aria-label="ตัวละคร">${list.map(x => `<option value="${esc(x.id)}"${x.id === c?.id ? ' selected' : ''}>${esc(dname(x))}</option>`).join('')}</select>
   <button class="pp-btn primary s-make">${ppSecretBusy ? 'กำลังเขียน...' : kind === 'diary' ? 'เขียนไดอารี่วันนี้' : 'ดูของวันนี้'}</button></div>
-  <div class="s-body">${pages.map((p, i) => `<article class="${kind === 'diary' ? 'd-page d-paper' + (p.paper || 0) : 's-day'}" data-i="${i}">
+  <div class="s-body">${pages.map((p, i) => `<article class="${kind === 'diary' ? 'd-page d-paper' + (esc(p.paper || 0)) : 's-day'}" data-i="${i}">
    <header><span>${new Date(p.ts).toLocaleDateString('th-TH', { day: 'numeric', month: 'long' })}</span>
    <span>${kind === 'diary' ? '<button class="s-paper">เปลี่ยนกระดาษ</button>' : ''}<button class="s-del">ลบ</button></span></header>
    ${kind === 'diary' ? ppDiaryHTML(p.text) : ppSearchHTML(p.text) || `<p>${esc(p.text)}</p>`}</article>`).join('')
@@ -36214,11 +30289,6 @@ function ppSecretRender(kind) {
 // ══════════════════════════════════════════════════════════
 APPS.push({ nav: 'storybook', label: 'สมุดเรื่อง', glow: '#c9b6ff', icon: ICON.eye });
 var ppSbTab = 'timeline', ppSbImg = '', ppSbBusy = false;
-const PP_SB_EVENTS = [
- 'มีเบอร์แปลกโทรมาผิดคน', 'ข่าวด่วนเด้งขึ้นมา คนในเมืองพูดถึงกันทั่ว', 'เพื่อนเก่าทักมาหลังหายไปนาน',
- 'พัสดุที่ไม่ได้สั่งมาส่งหน้าประตู', 'ฝนตกหนักจนสัญญาณเริ่มไม่เสถียร', 'แบตเตอรี่ใกล้หมดที่สุดตอนที่กำลังสำคัญ',
- 'มีคนแอบกดไลก์โพสต์เก่าเมื่อหลายปีก่อน', 'ได้รับอีเมลปริศนาไม่มีชื่อผู้ส่ง',
-];
 function ppSbEntries() {
  const rows = [];
  const roomName = k => { const c = getContacts().find(x => threadKey(x.id) === k || x.id === k); return c ? dname(c) : String(k); };
@@ -36226,7 +30296,7 @@ function ppSbEntries() {
  Object.keys(th).forEach(k => (th[k] || []).forEach(m => {
   if (m && m.type === 'summary' && m.text) rows.push({ ts: m.ts || 0, kind: 'summary', who: roomName(k), text: m.text, sub: m.range ? `ข้อความที่ ${m.range}` : '' });
  }));
- try { ppPxPlaces().forEach(p => { if (p.ts) rows.push({ ts: p.ts, kind: 'place', who: p.who, text: p.name + (p.note ? ` — ${p.note}` : ''), sub: 'สถานที่' }); }); } catch {}
+ try { ppPxPlaces().forEach(p => { if (p.ts) rows.push({ ts: p.ts, kind: 'place', who: p.who, text: p.name + (p.note ? ` — ${p.note}` : ''), sub: 'สถานที่' }); }); } catch (e) { ppSoft(e, 'ppSbEntries:ppPxPlaces'); }
  return rows.sort((a, b) => b.ts - a.ts).slice(0, 120);
 }
 function ppSbRender() {
@@ -36239,7 +30309,7 @@ function ppSbRender() {
   body = rows.map(r => {
    const day = new Date(r.ts).toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
    const head = day !== lastDay ? `<div class="sb-day">${esc(day)}</div>` : ''; lastDay = day;
-   return `${head}<article class="sb-item sb-${r.kind}"><small>${esc(new Date(r.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))} · ${esc(r.who)}${r.sub ? ' · ' + esc(r.sub) : ''}</small><p>${esc(r.text)}</p></article>`;
+   return `${head}<article class="sb-item sb-${esc(r.kind)}"><small>${esc(new Date(r.ts).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }))} · ${esc(r.who)}${r.sub ? ' · ' + esc(r.sub) : ''}</small><p>${esc(r.text)}</p></article>`;
   }).join('') || `<div class="pp-empty">ยังไม่มีเหตุการณ์ในไทม์ไลน์<br><span>เปิด "สรุปแชทอัตโนมัติ" ในตั้งค่า แล้วการ์ดสรุปจะมาอยู่ที่นี่</span></div>`;
  } else if (ppSbTab === 'events') {
   body = `<div class="sb-hint">กดเพื่อให้เหตุการณ์นั้นถูกส่งเข้าเนื้อเรื่องในข้อความถัดไป${getCfg().logToStory ? '' : ' · ตอนนี้ "ส่งบันทึกกิจกรรมเข้าเรื่อง" ปิดอยู่ ต้องเปิดก่อนในตั้งค่า'}</div>
@@ -36277,7 +30347,7 @@ function ppSbRender() {
    const url = String(r && (r.pipe || r.result) || '').trim();
    if (!/^(https?:|data:image|\/)/i.test(url)) throw new Error('ไม่ได้รับรูป ตรวจว่าตั้งค่า Image Generation แล้ว');
    ppSbImg = url;
-   try { ppLog('misc', `[ถ่ายรูป] ${getUserDisplayName()} ถ่ายรูป: ${prompt.slice(0, 120)}`); } catch {}
+   try { ppLog('misc', `[ถ่ายรูป] ${getUserDisplayName()} ถ่ายรูป: ${prompt.slice(0, 120)}`); } catch (e) { ppSoft(e, 'ppSbRender:ppLog'); }
   } catch (e) { ppAlert('สร้างรูปไม่สำเร็จ', esc((e && e.message) || e)); }
   ppSbBusy = false; ppSbRender();
  };
@@ -36345,7 +30415,7 @@ function ppA11yLabelPass() {
    const name = b.getAttribute('title') || b.dataset.label || b.dataset.px || b.dataset.nav || b.dataset.a || b.className.split(/\s+/).find(c => c.startsWith('pp-')) || '';
    if (name) b.setAttribute('aria-label', String(name).replace(/[-_]/g, ' '));
   });
- } catch {}
+ } catch (e) { ppSoft(e, 'ppA11yLabelPass:getElementById'); }
 }
 (() => {
  const prev = ppNav;
@@ -36353,308 +30423,7 @@ function ppA11yLabelPass() {
 })();
 
 
-// ══ DIARY V2 BEGIN ═══════════════════════════════════════════
-// ★ [2.62.0] ไดอารี่ 6 สไตล์: กระจกฝ้า(เดิม) · โอนิกซ์ · บันทึกเสียง · รถไฟฟ้า · จันทร์คืนนี้ · ไดอารี่.exe — เลือกที่ปุ่ม "สไตล์"
-// ★ [2.61.0] ไดอารี่ดิจิทัล — หน้าบันทึกในมือถือ · การ์ดกระจกฝ้า · ธีม 5 แบบ · เขียนสั้น 3-4 ย่อหน้า (ไม่มีอิโมจิ)
-// สมุดพลิกหน้า + ปฏิทิน · ของแนบ: ตั๋ว ใบเสร็จ รูปภาพ · หน้าผนึกแตะเพื่อปลดล็อก
-// เขียนทับ ppDiaryHTML / ppSecretPrompt('diary') / ppSecretRender('diary') ของเดิม (ประวัติการค้นหายังใช้ของเดิม)
-// ══════════════════════════════════════════════════════════════
-const PP_DV_PAPERS = ['กลางคืน', 'ม่วงหมอก', 'น้ำเงินลึก', 'ขาวสะอาด', 'เขียวป่า'];
-const PP_DV_FONTS = [['Prompt', 'Prompt:wght@300;400;500']];
-function ppDvHash(s) { let h = 2166136261; for (const ch of String(s)) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
-function ppDvRng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-function ppDvFont(cid) { return PP_DV_FONTS[ppDvHash(cid || '') % PP_DV_FONTS.length]; }
-function ppDvLoadFont(f) {
- try {
-  const id = 'pp-dv-font-' + f[0].replace(/\s/g, '');
-  if (document.getElementById(id)) return;
-  const l = document.createElement('link'); l.id = id; l.rel = 'stylesheet';
-  l.href = `https://fonts.googleapis.com/css2?family=${f[1]}&display=swap&subset=thai,latin`;
-  document.head.append(l);
- } catch {}
-}
-const ppDvNoEmoji = t => {
- let s = String(t == null ? '' : t);
- try { s = s.replace(/[\p{Extended_Pictographic}‍️⃣]/gu, ''); } catch {}
- try { if (typeof stripEmoji === 'function') s = stripEmoji(s); } catch {}
- return s;
-};
-
-// ── ของวาดมือ: ทุกชิ้นเป็นเส้น SVG ผ่านฟิลเตอร์เส้นสั่น (#dv-wob) ──
-const PP_DV_STICKERS = {
- star: { c: '#e8a928', d: 'M50 9C54 22 58 31 62 38C73 39 85 40 93 41C84 49 75 55 68 61C71 71 74 82 78 92C68 86 59 80 50 74C41 80 31 86 22 92C26 82 29 71 32 61C24 55 14 48 7 40C17 39 29 38 38 38C43 28 47 18 50 9Z', fill: 1 },
- heart: { c: '#d9455f', d: 'M50 86C20 62 10 42 22 27C33 15 47 22 50 34C54 21 68 14 79 26C91 42 78 63 50 86Z', fill: 1, extra: '<path d="M27 33C30 28 36 27 40 30" />' },
- arrow: { c: '#3b6fb5', d: 'M10 64C30 42 55 38 84 44M68 27C74 33 80 38 85 44C79 50 72 55 66 60', fill: 0 },
- flower: { c: '#d9708a', d: '', fill: 0, raw: '<g>' + [0, 1, 2, 3, 4].map(i => `<path transform="rotate(${i * 72} 50 50)" d="M50 41C40 22 47 10 50 12C55 10 61 24 50 41Z"/>`).join('') + '<circle cx="50" cy="50" r="7" fill="#f2c14e" stroke="#c98a12"/></g>' },
- sparkle: { c: '#8a63c9', d: 'M50 8C52 34 60 44 92 50C60 56 52 66 50 92C48 66 40 56 8 50C40 44 48 34 50 8Z', fill: 1 },
- cloud: { c: '#5f95b8', d: 'M24 68C9 68 7 47 24 45C24 28 47 22 55 37C67 27 87 37 79 53C93 55 91 69 77 69Z', fill: 1 },
- moon: { c: '#c79a2b', d: 'M62 12C38 17 25 40 33 62C41 83 66 90 85 79C60 75 49 52 62 12Z', fill: 1 },
- leaf: { c: '#4f9a5b', d: 'M15 85C14 48 40 18 86 14C88 58 58 86 15 85ZM15 85C35 62 52 44 70 30', fill: 1 },
-};
-function ppDvSticker(name, rnd) {
- const s = PP_DV_STICKERS[name] || PP_DV_STICKERS.star;
- const rot = Math.round((rnd() - 0.5) * 24), size = 62 + Math.round(rnd() * 26), al = ['l', 'c', 'r'][Math.floor(rnd() * 3)];
- const body = s.raw || `<path d="${s.d}" ${s.fill ? `fill="${s.c}" fill-opacity=".22"` : 'fill="none"'}/>${s.extra || ''}`;
- return `<div class="dv-obj dv-st dv-al-${al}"><svg viewBox="0 0 100 100" width="${size}" height="${size}" style="transform:rotate(${rot}deg);color:${s.c}" fill="none" stroke="${s.c}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#dv-wob)" aria-hidden="true">${body}</svg></div>`;
-}
-const PP_DV_SQUIGGLE = '<svg class="dv-squig" viewBox="0 0 200 12" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" filter="url(#dv-wob)" aria-hidden="true"><path d="M3 7C14 1 22 11 34 6C46 1 54 11 66 6C78 1 86 11 98 6C110 1 118 11 130 6C142 1 150 11 162 6C174 1 184 10 197 5"/></svg>';
-function ppDvTape() { return ''; } // ไดอารี่ดิจิทัลไม่มีเทป
-// รูปวาดมือสำหรับโพลารอยด์ที่ไม่มีรูปจริง
-function ppDvSketch(kind) {
- const k = kind % 3;
- const sc = {
-  0: '<circle cx="62" cy="26" r="11"/><path d="M62 8V12M62 40V44M44 26H48M76 26H80M49 13L52 16M72 36L75 39M75 13L72 16M52 36L49 39"/><path d="M6 78C24 52 40 58 56 70C70 56 84 54 100 70V92H6Z" fill="currentColor" fill-opacity=".1"/>',
-  1: '<path d="M26 44H70L66 82H30Z" fill="currentColor" fill-opacity=".1"/><path d="M70 52C84 50 86 70 68 72"/><path d="M38 36C34 28 42 28 38 20M52 36C48 28 56 28 52 20"/><path d="M14 86H82"/>',
-  2: '<path d="M52 88V52"/><path d="M52 56C30 56 22 34 36 24C42 10 64 10 68 24C82 28 76 52 52 56Z" fill="currentColor" fill-opacity=".1"/><path d="M12 88H92"/>',
- }[k];
- return `<svg viewBox="0 0 104 96" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" filter="url(#dv-wob)" aria-hidden="true">${sc}</svg>`;
-}
-// รอยบนกระดาษ
-function ppDvEffect(kind, rnd) {
- const x = 10 + Math.round(rnd() * 58), y = 8 + Math.round(rnd() * 70), r = Math.round(rnd() * 360);
- const pos = `left:${x}%;top:${y}%;transform:rotate(${r}deg)`;
- if (kind === 'tear') return `<svg class="dv-fx dv-tear" style="${pos}" viewBox="0 0 80 80" width="74" height="74" filter="url(#dv-wob)" aria-hidden="true"><path d="M40 8C58 26 66 40 62 54C58 68 42 72 32 66C20 60 16 44 24 32C30 22 36 14 40 8Z" fill="#7a8fa6" fill-opacity=".16" stroke="#6d84a0" stroke-opacity=".5" stroke-width="2"/><path d="M33 40C34 34 38 30 42 28" stroke="#fff" stroke-opacity=".6" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>`;
- if (kind === 'coffee') return `<svg class="dv-fx dv-coffee" style="${pos}" viewBox="0 0 110 110" width="104" height="104" filter="url(#dv-wob)" aria-hidden="true"><path d="M55 12C80 10 98 30 96 56C94 82 74 100 50 97C26 94 11 74 14 50C17 28 34 13 55 12Z" fill="#8b5a2b" fill-opacity=".07" stroke="#7a4a1f" stroke-opacity=".42" stroke-width="5"/><path d="M52 21C74 20 88 36 86 56C84 76 68 90 50 88" fill="none" stroke="#6b3d14" stroke-opacity=".3" stroke-width="2"/><circle cx="96" cy="98" r="3.5" fill="#7a4a1f" fill-opacity=".35"/></svg>`;
- if (kind === 'ink') return `<svg class="dv-fx dv-ink" style="${pos}" viewBox="0 0 100 100" width="92" height="92" filter="url(#dv-wob)" aria-hidden="true"><path d="M48 18C62 14 78 26 80 42C84 54 74 70 58 74C44 80 24 72 20 56C14 42 28 24 48 18Z" fill="#1d2c5e" fill-opacity=".2"/><circle cx="74" cy="22" r="5" fill="#1d2c5e" fill-opacity=".32"/><circle cx="84" cy="34" r="2.6" fill="#1d2c5e" fill-opacity=".3"/><circle cx="20" cy="78" r="3.4" fill="#1d2c5e" fill-opacity=".25"/></svg>`;
- return '';
-}
-const PP_DV_MOOD_FX = [[/ร้องไห้|น้ำตา|เสียใจ|เศร้า|คิดถึง|เหงา|ใจสลาย/, 'tear'], [/กาแฟ|ง่วง|ดึก|เหนื่อย|นอนไม่หลับ|อดนอน/, 'coffee'], [/โกรธ|โมโห|หงุดหงิด|เครียด|รำคาญ|ฉุนเฉียว/, 'ink']];
-
-function ppDvInk(raw) {
- return [['==', 'hl'], ['\\+\\+', 'pk'], ['~~', 'st'], ['__', 'ul'], ['\\^\\^', 'wv'], ['\\*\\*', 'big'], [',,', 'tiny'], ['\\|\\|', 'blk'], ['@@', 'circ']]
-  .reduce((t, [m, c]) => t.replace(new RegExp(m + '(.+?)' + m, 'g'), `<span class="d-${c}">$1</span>`), esc(ppDvNoEmoji(raw)));
-}
-/** แปลงข้อความไดอารี่เป็น HTML ของหน้ากระดาษ — ctx: { seed, photos:[{key,url}] } */
-function ppDvBody(text, ctx) {
- ctx = ctx || {};
- const rnd = ppDvRng(ctx.seed || 1);
- const fx = new Set();
- let sealed = false, objN = 0, polN = 0, mood = '', dur = 0;
- const kinds = { '##': 'title', '%%': 'stamp', '>>': 'margin', '!!': 'sticky', '--': 'ps', '[]': 'todo', '[x]': 'todo done', '**!': 'shout' };
- const photoPick = () => { const ph = ctx.photos || []; return ph.length ? ph[(ppDvHash(String(ctx.seed) + ':' + polN) + polN) % ph.length] : null; };
- const polaroid = cap => {
-  const ph = photoPick(); polN++;
-  const rot = Math.round((rnd() - 0.5) * 10);
-  const img = ph ? `<div class="dv-pol-img" ${ph.key ? `data-media="${esc(ph.key)}"` : ''} style="${ph.url ? `background-image:url('${esc(ph.url)}')` : ''}"></div>` : `<div class="dv-pol-img dv-pol-sk">${ppDvSketch(ppDvHash(cap + polN))}</div>`;
-  return `<figure class="dv-obj dv-pol dv-al-${['l', 'r', 'c'][polN % 3]}" style="transform:rotate(${rot}deg)">${ppDvTape(rnd)}${img}<figcaption>${ppDvInk(cap)}</figcaption></figure>`;
- };
- const rec = line => {
-  const secs = Math.max(3, Math.round(Array.from(line).length / 9)); dur += secs;
-  const bars = Array.from({ length: 34 }, (_, i) => `<s style="--h:${Math.round(16 + (0.35 + 0.65 * rnd()) * (0.4 + 0.6 * Math.sin(i / 33 * Math.PI)) * 84)}%;--i:${i}"></s>`).join('');
-  return `<div class="dv-rec" role="button" tabindex="0" aria-label="เล่นบันทึกเสียง"><span class="dv-play"><i></i></span><div class="dv-wv">${bars}</div><time>${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}</time></div>`;
- };
- const html = String(ppDvNoEmoji(text)).split('\n').map(line => {
-  const l = line.trim();
-  if (!l) return '';
-  if (l === '~lock~' && !sealed) { sealed = true; return '<button class="d-seal dv-seal">หน้าที่ผนึกไว้ แตะเพื่อแกะ</button><div class="d-hidden">'; }
-  const dm = l.match(/^\[\[\s*([a-z]+)\s*(.*?)\s*\]\]$/i);
-  if (dm) {
-   const k = dm[1].toLowerCase(), a = dm[2].split('|').map(v => v.trim());
-   if (['tear', 'coffee', 'ink', 'fold'].includes(k)) { fx.add(k); return ''; }
-   if (k === 'redo') return `<p class="dv-redo"><s>${ppDvInk(a[0] || '')}</s><em>${ppDvInk(a[1] || '')}</em></p>`;
-   if (k === 'sticker') return ''; // ดิจิทัล: ไม่ใช้สติกเกอร์วาดมือ (รับคำสั่งเดิมได้แต่ไม่แสดง)
-   if (objN >= 3) return '';
-   objN++;
-   if (k === 'photo') return polaroid(a[0] || '');
-   if (k === 'ticket') {
-    const rot = Math.round((rnd() - 0.5) * 8);
-    return `<div class="dv-obj dv-ticket dv-al-${['r', 'l', 'c'][objN % 3]}" style="transform:rotate(${rot}deg)">${ppDvTape(rnd)}<b>${ppDvInk(a[0] || 'ตั๋ว')}</b><span>${ppDvInk(a[1] || '')}</span><i>${ppDvInk(a[2] || '')}</i></div>`;
-   }
-   if (k === 'receipt') {
-    const rot = Math.round((rnd() - 0.5) * 7);
-    const rows = String(a[1] || '').split(/;|；/).map(r => r.trim()).filter(Boolean).slice(0, 7).map(r => { const [n, p] = r.split('='); return `<div><span>${ppDvInk(n)}</span><span>${ppDvInk(p || '')}</span></div>`; }).join('');
-    return `<div class="dv-obj dv-receipt dv-al-${['l', 'r', 'c'][objN % 3]}" style="transform:rotate(${rot}deg)">${ppDvTape(rnd)}<h6>${ppDvInk(a[0] || 'ใบเสร็จ')}</h6>${rows}</div>`;
-   }
-   return '';
-  }
-  if (l.startsWith('<> ')) { if (objN >= 3) return ''; objN++; return polaroid(l.slice(3)); }
-  const mark = Object.keys(kinds).find(k => l.startsWith(k + ' '));
-  if (mark) {
-   const val = l.slice(mark.length + 1);
-   if (kinds[mark] === 'stamp') { PP_DV_MOOD_FX.forEach(([re, f]) => { if (re.test(val)) fx.add(f); }); if (!mood) mood = val; }
-   if (kinds[mark] === 'title') return `<h3 class="d-title dv-title">${ppDvInk(val)}</h3>`;
-   const rot = ((rnd() - 0.5) * 1.2).toFixed(2);
-   return `<p class="d-${kinds[mark]}" style="--r:${rot}deg">${ppDvInk(val)}</p>`;
-  }
-  const rot = ((rnd() - 0.5) * 0.7).toFixed(2), dy = ((rnd() - 0.5) * 2).toFixed(1);
-  return (ctx.style === 2 ? rec(l) : '') + `<p class="dv-p" style="--r:${rot}deg;--dy:${dy}px">${ppDvInk(l)}</p>`;
- }).join('') + (sealed ? '</div>' : '');
- return { html, fx: [...fx], mood, dur };
-}
-const PP_DV_STYLES = [
- ['กระจกฝ้า (เดิม)', 'linear-gradient(160deg,#2d2150,#0e0d20)'],
- ['โอนิกซ์', 'linear-gradient(115deg,#0a0b0c,#2b261c 50%,#0a0b0c)'],
- ['บันทึกเสียง', 'linear-gradient(180deg,#eceff3 55%,#ff3b30 55% 63%,#eceff3 63%)'],
- ['รถไฟฟ้า', 'linear-gradient(90deg,#fff 38%,#f0a63c 38% 54%,#fff 54%)'],
- ['จันทร์คืนนี้', 'radial-gradient(circle at 50% 34%,#f3e7b8 0 13%,transparent 14%),linear-gradient(#141a4d,#080b22)'],
- ['ไดอารี่.exe', 'linear-gradient(#0a58d6 24%,#ece9d8 24% 82%,#62b83f 82%)'],
-];
-const PP_DV_SFONTS = { 1: [['Chonburi', 'Chonburi'], ['Taviraj', 'Taviraj:wght@300;400;500']], 2: [['IBM Plex Sans Thai', 'IBM+Plex+Sans+Thai:wght@200;400;600']], 3: [['Mitr', 'Mitr:wght@400;500'], ['Sarabun', 'Sarabun:wght@300;400;600']], 4: [['Pridi', 'Pridi:wght@200;300;400']], 5: [['Sarabun', 'Sarabun:wght@300;400;700']] };
-const PP_DV_MOODS = [[/ร้องไห้|น้ำตา|เสียใจ|เศร้า|คิดถึง|เหงา|ใจสลาย|ท้อ/, 'sad', '#5b82d0'], [/โกรธ|โมโห|หงุดหงิด|เครียด|รำคาญ|ฉุนเฉียว/, 'mad', '#d8534c'], [/ง่วง|เหนื่อย|ดึก|อดนอน|นอนไม่หลับ|เพลีย/, 'zzz', '#8277d0'], [/สุข|ดีใจ|ใจเต้น|รัก|ยิ้ม|ตื่นเต้น|อบอุ่น|เขิน|หัวใจ/, 'happy', '#e8912d']];
-function ppDvMood(t) { for (const [re, k, c] of PP_DV_MOODS) if (re.test(t)) return { k, c }; return { k: 'calm', c: '#2fa58a' }; }
-// ดวงจันทร์จริงตามวันที่ (อายุจันทร์จากข้างขึ้นวันที่ 6 ม.ค. 2000)
-function ppDvMoon(d) { const syn = 29.530588853, age = (((d.getTime() - Date.UTC(2000, 0, 6, 18, 14)) / 86400000) % syn + syn) % syn, p = age / syn; return { p, ill: (1 - Math.cos(2 * Math.PI * p)) / 2 }; }
-function ppDvMoonName(m) { return m.ill < 0.04 ? 'เดือนมืด' : m.ill > 0.96 ? 'วันเพ็ญ' : m.ill < 0.4 ? 'จันทร์เสี้ยว' : m.ill < 0.6 ? 'จันทร์ครึ่งดวง' : 'จันทร์ค่อนดวง'; }
-function ppDvMoonSVG(p) {
- const r = 48, c = 50, waxing = p < 0.5, q = waxing ? p : 1 - p, rx = Math.abs(Math.cos(2 * Math.PI * q)) * r;
- const lit = `M${c} ${c - r}A${r} ${r} 0 0 1 ${c} ${c + r}A${rx.toFixed(2)} ${r} 0 0 ${q < 0.25 ? 0 : 1} ${c} ${c - r}Z`;
- const id = 'dvm' + Math.round(p * 10000);
- return `<svg viewBox="0 0 100 100" aria-hidden="true"><defs><clipPath id="${id}"><path d="${lit}"/></clipPath></defs><circle cx="50" cy="50" r="48" fill="#1b2360" stroke="#f3e7b8" stroke-opacity=".22" stroke-width="1"/><g${waxing ? '' : ' transform="translate(100 0) scale(-1 1)"'}><path d="${lit}" fill="#f3e7b8"/><g clip-path="url(#${id})"><circle cx="62" cy="38" r="7" fill="#b8aa78" opacity=".5"/><circle cx="58" cy="64" r="10" fill="#b8aa78" opacity=".4"/><circle cx="74" cy="56" r="4" fill="#b8aa78" opacity=".45"/></g></g></svg>`;
-}
-function ppDvSky(rnd) {
- let o = ''; for (let i = 0; i < 46; i++) o += `<circle cx="${(rnd() * 400).toFixed(1)}" cy="${(rnd() * 320).toFixed(1)}" r="${(0.5 + rnd() * 1.1).toFixed(2)}" opacity="${(0.25 + rnd() * 0.6).toFixed(2)}"${i % 9 === 0 ? ` class="tw" style="animation-delay:${(rnd() * 4).toFixed(1)}s"` : ''}/>`;
- return `<svg class="dv-sky" viewBox="0 0 400 320" preserveAspectRatio="xMidYMin slice" aria-hidden="true">${o}</svg>`;
-}
-function ppDvVeins(rnd) {
- let o = ''; for (let i = 0; i < 4; i++) { const c = () => (rnd() * 400).toFixed(0); o += `<path vector-effect="non-scaling-stroke" d="M${c()} -10C${c()} 180 ${c()} 330 ${c()} 720" fill="none" stroke="${i ? '#d9b36c' : '#fff'}" stroke-opacity="${i ? '.3' : '.07'}" stroke-width="${i ? (0.5 + rnd() * 0.7).toFixed(2) : 7}"/>`; }
- return `<svg class="dv-vein" viewBox="0 0 400 700" preserveAspectRatio="none" aria-hidden="true">${o}</svg>`;
-}
-function ppDvPageHTML(page, ctx) {
- ctx = ctx || {};
- const seed = page.seed || (page.seed = (ppDvHash(String(page.ts)) || 1));
- const paper = Math.max(0, Math.min(PP_DV_PAPERS.length - 1, page.paper || 0));
- const style = Math.max(0, Math.min(PP_DV_STYLES.length - 1, ctx.style | 0));
- const body = ppDvBody(page.text, { seed, photos: ctx.photos, style });
- const d = new Date(page.ts), day = d.getDate();
- const wd = d.toLocaleDateString('th-TH', { weekday: 'long' });
- const full = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'long', year: 'numeric' });
- const tm = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
- const monL = d.toLocaleDateString('th-TH', { month: 'long' }), yr = d.toLocaleDateString('th-TH', { year: 'numeric' });
- const nm = String(ctx.name || '').trim() || 'ไดอารี่';
- const mo = ppDvMood(body.mood || ''), moodTxt = String(body.mood || '').replace(/([=+~_^*,|@])\1/g, '').trim() || 'สงบ';
- const plain = body.html.replace(/<[^>]+>/g, ' ').replace(/&[a-z]+;/g, ' ');
- let wc = 0; try { wc = [...new Intl.Segmenter('th', { granularity: 'word' }).segment(plain)].filter(x => x.isWordLike).length; } catch {}
- if (!wc) wc = Math.round(plain.replace(/\s/g, '').length / 4);
- const meta = `<div class="dv-meta">${ctx.number ? `<span>บันทึกที่ ${ctx.number}</span>` : ''}<span>${wc} คำ</span><span>อ่าน ${Math.max(1, Math.round(wc / 150))} นาที</span><span class="dv-mchip">${esc(moodTxt)}</span></div>`;
- const rnd = ppDvRng(seed + 7), fmt = s => Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0');
- const open = `<article class="dv-page ${style ? 'dv-s' + style : 'dv-s0 dv-paper' + paper}" data-i="${ctx.index == null ? '' : ctx.index}" style="--dv-font:'${ctx.font || 'Prompt'}', 'Prompt', 'Sarabun', sans-serif;--mc:${mo.c}">`;
- const content = `<div class="dv-content">${body.html}</div>`;
- if (style === 1) return `${open}${ppDvVeins(rnd)}<header class="dv-head"><b class="dv-foil">${day}</b><div class="dv-onr"><span>${esc(wd)}</span><b>${esc(monL)} ${esc(yr)}</b></div><span class="dv-plate">${esc(moodTxt)}</span></header>${content}${meta}</article>`;
- if (style === 2) return `${open}<header class="dv-head"><div class="dv-vm-top"><i class="dv-recdot"></i><span>${esc(nm)} · บันทึกเสียง</span><time>${esc(tm)}</time></div><div class="dv-vm-clock"><b>${fmt(body.dur)}</b><small>${esc(full)} · ${esc(moodTxt)}</small></div></header>${content}${meta}</article>`;
- if (style === 3) return `${open}<header class="dv-head"><div class="dv-mt-badge"><b>${day}</b></div><div class="dv-mt-info"><div class="dv-led"><span>ปลายทาง</span><b>${esc(moodTxt)}</b></div><small>${esc(wd)} ${esc(full)} · ออกเดินทาง ${esc(tm)}</small></div></header>${content}${meta}</article>`;
- if (style === 4) { const mn = ppDvMoon(d); return `${open}${ppDvSky(rnd)}<header class="dv-head"><div class="dv-moon">${ppDvMoonSVG(mn.p)}</div><b class="dv-phase">${ppDvMoonName(mn)}</b><small>${mn.p < 0.5 ? 'ข้างขึ้น' : 'ข้างแรม'} · สว่าง ${Math.round(mn.ill * 100)}%</small><small>${esc(wd)} ${esc(full)} · ${esc(tm)}</small></header>${content}${meta}</article>`; }
- if (style === 5) return `${open}<div class="dv-win"><div class="dv-tb"><i class="dv-ic"></i><span>${esc(nm)} - ${esc(full)}.txt - ไดอารี่</span><em><u></u><u></u><u class="x">×</u></em></div><div class="dv-menu"><span>ไฟล์</span><span>แก้ไข</span><span>รูปแบบ</span><span>มุมมอง</span><span>ช่วยเหลือ</span></div>${content}${meta}</div></article>`;
- return `${open}
-  <header class="dv-head"><div class="dv-dt"><small>${esc(wd)}</small><b>${esc(full)}</b></div><span class="dv-time">${esc(tm)}</span></header>
-  ${content}
-  <footer class="dv-foot"><span>บันทึกส่วนตัว</span><span>${ctx.number ? `หน้า ${ctx.number}` : ''}</span></footer>
- </article>`;
-}
-function ppDvCalendarHTML(pages, ym, curIdx) {
- const [Y, M] = ym; const first = new Date(Y, M, 1), days = new Date(Y, M + 1, 0).getDate();
- const has = {};
- pages.forEach((p, i) => { const d = new Date(p.ts); if (d.getFullYear() === Y && d.getMonth() === M && has[d.getDate()] == null) has[d.getDate()] = i; });
- const cells = []; for (let i = 0; i < first.getDay(); i++) cells.push('<span></span>');
- for (let n = 1; n <= days; n++) cells.push(has[n] != null ? `<button class="dv-cal-d on${has[n] === curIdx ? ' cur' : ''}" data-go="${has[n]}">${n}</button>` : `<span class="dv-cal-d">${n}</span>`);
- const title = first.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
- return `<div class="dv-cal"><div class="dv-cal-top"><button data-ym="-1" aria-label="เดือนก่อน">‹</button><b>${esc(title)}</b><button data-ym="1" aria-label="เดือนถัดไป">›</button></div>
-  <div class="dv-cal-w">${['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].map(x => `<span>${x}</span>`).join('')}</div><div class="dv-cal-g">${cells.join('')}</div></div>`;
-}
-const PP_DV_FILTER = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="dv-wob" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.2"/></filter></svg>';
-const PP_DV_CSS = `
-.dv-bar{display:flex;gap:8px;padding:10px 14px;align-items:center}.dv-bar select{flex:1;min-width:0}
-.dv-tools{display:flex;gap:6px;padding:0 14px 8px;flex-wrap:wrap}.dv-tools button{border:0;border-radius:14px;padding:6px 12px;background:var(--pp-surf,#0001);color:inherit;font:inherit;font-size:12.5px;cursor:pointer;min-height:32px}
-.dv-tools button.on{background:#8a63c9;color:#fff}.dv-papers{display:flex;gap:10px;padding:0 14px 10px;overflow-x:auto}
-.dv-sw{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:2px solid #ffffff44;cursor:pointer;padding:0;box-shadow:3px 3px 6px #0005,-2px -2px 5px #ffffff10,inset 0 1px 0 #ffffff33}.dv-sw.on{border-color:#c9bfff;box-shadow:0 0 0 2px #8a63c9,0 0 12px #8a63c9aa}
-.dv-sw.dv-paper0{background:linear-gradient(135deg,#2a2552,#0e0d20)}.dv-sw.dv-paper1{background:linear-gradient(135deg,#4a3a82,#221a3d)}.dv-sw.dv-paper2{background:linear-gradient(135deg,#2a5a9a,#0d1a2e)}.dv-sw.dv-paper3{background:linear-gradient(135deg,#ffffff,#d9d6f0)}.dv-sw.dv-paper4{background:linear-gradient(135deg,#2a6a55,#0f1f1a)}
-.dv-stage{flex:1;overflow-y:auto;padding:4px 12px 14px}
-.dv-nav{display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 14px 12px;font-size:13px}.dv-nav button{border:0;border-radius:50%;width:44px;height:44px;background:var(--pp-surf,#0001);color:inherit;font-size:19px;cursor:pointer;box-shadow:4px 4px 8px #0005,-3px -3px 6px #ffffff10,inset 0 1px 0 #ffffff26}.dv-nav button:active{box-shadow:inset 3px 3px 6px #0006,inset -2px -2px 5px #ffffff10}.dv-nav button:disabled{opacity:.3;cursor:default}
-.dv-page{--fg:#e8e6f5;--mut:#a29ec9;--line:#ffffff1f;--acc:#a99cff;--card:#ffffff0f;--bg:linear-gradient(160deg,#1a1636,#0e0d20);position:relative;font-family:var(--dv-font);font-weight:300;color:var(--fg);background:var(--bg);border:1px solid #ffffff1c;border-radius:22px;padding:18px 18px 16px;margin:0 auto 16px;max-width:440px;box-shadow:0 12px 28px #0006,inset 0 1px 0 #ffffff26;overflow:hidden;overflow-wrap:anywhere;font-size:15.5px;animation:dv-in .4s ease both}
-@keyframes dv-in{from{opacity:0;transform:translateY(10px)}}
-.dv-page:before{content:'';position:absolute;right:-60px;top:-60px;width:180px;height:180px;border-radius:50%;background:radial-gradient(circle,color-mix(in srgb,var(--acc) 35%,transparent),transparent 70%);pointer-events:none}
-.dv-paper1{--acc:#cfb2ff;--bg:linear-gradient(160deg,#2d2150,#1d1538)}
-.dv-paper2{--acc:#86b8ff;--bg:linear-gradient(160deg,#122a48,#0b1628)}
-.dv-paper3{--fg:#1d1b2e;--mut:#6a6788;--line:#1d1b2e1a;--acc:#6a4cff;--card:#1d1b2e08;--bg:linear-gradient(160deg,#ffffff,#eeecfa);border-color:#1d1b2e1a;box-shadow:0 10px 24px #0003,inset 0 1px 0 #fff}
-.dv-paper4{--acc:#80dcb4;--bg:linear-gradient(160deg,#143128,#0c1b16)}
-.dv-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}
-.dv-dt small{display:block;font-size:12.5px;letter-spacing:1.5px;color:var(--mut)}.dv-dt b{display:block;font-size:19px;font-weight:500;line-height:1.35}
-.dv-time{flex:0 0 auto;padding:4px 12px;border-radius:20px;border:1px solid var(--line);background:var(--card);font-size:13px;color:var(--mut);letter-spacing:.5px}
-.dv-content{position:relative;z-index:1}
-.dv-p,.d-ps,.d-todo,.d-shout,.d-margin,.d-sticky,.d-stamp,.dv-redo{margin:0 0 14px;line-height:1.85}
-.dv-title{margin:0 0 12px;font-size:22px;line-height:1.4;font-weight:500}
-.dv-page .d-stamp{display:inline-flex;align-items:center;gap:8px;padding:3px 14px 3px 10px;border-radius:30px;border:1px solid color-mix(in srgb,var(--acc) 60%,transparent);color:var(--acc);font-size:13.5px;line-height:1.6;margin-bottom:14px;background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.dv-page .d-stamp:before{content:'';width:7px;height:7px;border-radius:50%;background:var(--acc);box-shadow:0 0 8px var(--acc)}
-.dv-page .d-margin{margin-left:14px;padding:6px 12px;font-size:13px;line-height:1.6;color:var(--mut);border-left:2px solid var(--acc);background:var(--card);border-radius:0 12px 12px 0}
-.dv-page .d-sticky{padding:12px 14px;border-radius:14px;background:var(--card);border:1px dashed color-mix(in srgb,var(--acc) 60%,transparent);filter:blur(5px);transition:.35s;cursor:pointer;line-height:1.7}.dv-page .d-sticky.open{filter:none}
-.dv-page .d-todo:before{content:'';display:inline-block;width:17px;height:17px;border:1.5px solid var(--acc);border-radius:50%;margin-right:10px;vertical-align:-3px;box-sizing:border-box}
-.dv-page .done{color:var(--mut);text-decoration:line-through 1px}.dv-page .done:before{background:var(--acc);box-shadow:0 0 8px var(--acc)}
-.dv-page .d-ps{border-top:1px solid var(--line);padding-top:10px;font-size:13.5px;color:var(--mut)}
-.dv-page .d-shout{font-size:22px;line-height:1.5;font-weight:500;color:var(--acc);text-align:center;padding:6px 0}
-.dv-redo s{color:var(--mut);margin-right:10px;text-decoration:line-through 1px}.dv-redo em{font-style:normal;color:var(--acc)}
-.dv-page .d-hl{background:linear-gradient(transparent 60%,color-mix(in srgb,var(--acc) 45%,transparent) 60% 92%,transparent 92%)}
-.dv-page .d-pk{background:linear-gradient(transparent 60%,#ff8ec777 60% 92%,transparent 92%)}
-.dv-page .d-st{text-decoration:line-through 1px;color:var(--mut)}.dv-page .d-ul{text-decoration:underline 1px;text-underline-offset:4px;text-decoration-color:var(--acc)}.dv-page .d-wv{text-decoration:underline wavy var(--acc);text-underline-offset:4px}
-.dv-page .d-circ{display:inline-block;padding:0 9px;line-height:1.5;border:1px solid var(--acc);border-radius:50%;box-shadow:0 0 8px color-mix(in srgb,var(--acc) 40%,transparent)}.dv-page .d-big{font-size:19px;font-weight:500}.dv-page .d-tiny{font-size:11.5px;color:var(--mut)}
-.dv-page .d-blk{background:var(--fg);color:transparent;cursor:pointer;transition:.35s;border-radius:4px;padding:0 3px}.dv-page .d-blk.open{background:var(--card);color:inherit}
-.dv-seal{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;border:1px solid color-mix(in srgb,var(--acc) 55%,transparent);border-radius:16px;background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--fg);font-family:inherit;font-weight:300;font-size:14.5px;cursor:pointer;margin:0 0 14px;text-align:left;box-shadow:0 0 16px color-mix(in srgb,var(--acc) 25%,transparent),inset 0 1px 0 #ffffff26}
-.dv-seal:before{content:'';flex:0 0 auto;width:18px;height:18px;border-radius:50%;border:2px solid var(--acc);box-shadow:0 0 8px var(--acc)}.dv-seal.open{opacity:.5}
-.d-hidden{display:none}.dv-seal.open+.d-hidden{display:block;animation:dv-in .4s ease both}
-.dv-obj{position:relative;display:block;margin:4px 0 16px;transform:none!important}
-.dv-pol{width:74%;margin:4px auto 16px;padding:8px 8px 6px;border-radius:18px;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 18px #0004}
-.dv-pol-img{aspect-ratio:1/1;border-radius:12px;background:linear-gradient(160deg,color-mix(in srgb,var(--acc) 30%,#14122a),#14122a) center/cover no-repeat;overflow:hidden}.dv-paper3 .dv-pol-img{background:linear-gradient(160deg,#e4defc,#cfc6f5)}.dv-pol-sk{color:var(--fg);display:flex;align-items:center;justify-content:center;padding:8px}
-.dv-pol figcaption{text-align:center;font-size:13px;line-height:1.6;color:var(--mut);padding:7px 4px 3px}
-.dv-ticket{padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 22%,transparent),var(--card));border:1px solid var(--line);box-shadow:inset 0 1px 0 #ffffff22}
-.dv-ticket b{display:block;font-size:16.5px;font-weight:500;line-height:1.4;border-bottom:1px dashed var(--line);padding-bottom:6px;margin-bottom:6px}.dv-ticket span{display:block;font-size:14px;line-height:1.6;color:var(--mut)}.dv-ticket i{display:block;font-style:normal;font-size:12.5px;color:var(--acc);text-align:right;margin-top:2px}
-.dv-receipt{padding:12px 16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:14px;line-height:1.7}
-.dv-receipt h6{margin:0 0 6px;font-size:14px;font-weight:500;text-align:center;border-bottom:1px dotted var(--line);padding-bottom:6px;letter-spacing:.5px}.dv-receipt div{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dotted var(--line)}.dv-receipt div:last-child{border:0}
-.dv-foot{display:flex;justify-content:space-between;margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font-size:12px;letter-spacing:1px;color:var(--mut)}
-.dv-cal{background:var(--pp-surf,#fff2);border-radius:16px;padding:12px;margin:0 14px 10px}.dv-cal-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.dv-cal-top button{border:0;background:none;color:inherit;font-size:20px;cursor:pointer;padding:0 8px;min-height:36px}
-.dv-cal-w,.dv-cal-g{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;gap:3px;font-size:12px}.dv-cal-w{opacity:.55;margin-bottom:4px}
-.dv-cal-d{padding:6px 0;border-radius:50%;opacity:.4;border:0;background:none;color:inherit;font:inherit}.dv-cal-d.on{opacity:1;background:#8a63c966;cursor:pointer}.dv-cal-d.cur{background:#8a63c9;color:#fff}
-.dv-page:not(.dv-s0):before,.dv-page:not(.dv-s0) .d-stamp{display:none}
-.dv-meta{display:none;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--mut)}
-.dv-styles{display:flex;gap:10px;padding:0 14px 10px;overflow-x:auto}
-.dv-chip{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:5px;width:72px;padding:0;border:0;background:none;color:inherit;font:inherit;font-size:11.5px;line-height:1.3;text-align:center;cursor:pointer}
-.dv-chip i{display:block;width:58px;height:78px;border-radius:14px;border:2px solid #ffffff33;background:var(--c)}.dv-chip.on i{border-color:#c9bfff;box-shadow:0 0 0 2px #8a63c9,0 0 12px #8a63c9aa}.dv-chip.on{font-weight:500}
-.dv-page.dv-s1{--fg:#e9e2d0;--mut:#a39a84;--line:#d9b36c30;--acc:#d9b36c;--card:#ffffff08;font-family:'Taviraj','Pridi','Prompt',serif;font-weight:300;font-size:16px;border:0;border-radius:5px;padding:30px 26px 22px;background:radial-gradient(120% 55% at 85% -8%,#ffffff17,transparent 55%),linear-gradient(115deg,#0a0b0c 0%,#17191c 36%,#0a0b0c 50%,#14161a 76%,#0a0b0c 100%);box-shadow:0 0 0 1px #000,0 0 0 3px #d9b36c26,0 20px 44px #000b}
-.dv-s1:after{content:'';position:absolute;inset:8px;border:1px solid #d9b36c44;border-radius:3px;pointer-events:none}.dv-vein{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.dv-s1 .dv-head{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:18px;border:0;padding:0;margin:0 0 20px}
-.dv-s1 .dv-head:after{content:'';grid-column:1/-1;height:1px;margin-top:18px;background:linear-gradient(90deg,var(--acc),#d9b36c00)}
-.dv-foil,.dv-s1 .dv-title{background:linear-gradient(115deg,#8a6a2f 0%,#f7e6a8 28%,#b98a35 50%,#fff2c4 72%,#8a6a2f 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
-.dv-foil{grid-row:1/3;align-self:center;font-family:'Chonburi','Taviraj',serif;font-size:92px;line-height:1.05;font-weight:400}
-.dv-onr{align-self:end}.dv-onr span{display:block;font-size:14px;color:var(--mut);letter-spacing:.12em}.dv-onr b{display:block;font-size:20px;font-weight:400;margin-top:2px}
-.dv-plate{grid-column:2;align-self:start;justify-self:start;margin-top:10px;padding:3px 16px;font-size:13px;color:var(--acc);border:1px solid var(--acc);box-shadow:inset 0 0 0 3px #0a0b0c,inset 0 0 0 4px #d9b36c66}
-.dv-s1 .dv-content,.dv-s1 .dv-meta{position:relative;z-index:1}.dv-s1 .dv-p{line-height:2.05;margin-bottom:16px}
-.dv-s1 .dv-p+.dv-p:before{content:'';display:block;width:5px;height:5px;margin:0 0 15px 2px;background:var(--acc);transform:rotate(45deg)}
-.dv-s1 .dv-title{font-family:'Chonburi','Taviraj',serif;font-weight:400;font-size:21px;line-height:1.5;margin-bottom:16px}.dv-s1 .d-margin{border-left-color:var(--acc);border-radius:0;background:none;font-style:italic}
-.dv-s1 .dv-meta{display:flex;margin-top:10px;padding-top:14px;border-top:1px solid var(--line);letter-spacing:.06em}.dv-s1 .dv-mchip{display:none}.dv-s1 .dv-meta span+span:before{content:'';display:inline-block;width:4px;height:4px;margin:0 10px 2px 0;background:var(--acc);transform:rotate(45deg)}
-.dv-page.dv-s2{--fg:#16181d;--mut:#6d7480;--line:#16181d16;--acc:#ff3b30;--card:#16181d08;--bg:#eceff3;font-family:'IBM Plex Sans Thai','Prompt',sans-serif;font-weight:400;font-size:15px;border:0;border-radius:24px;padding:20px 20px 16px;box-shadow:0 12px 28px #0005}
-.dv-s2 .dv-head{display:block;border:0;padding:0 0 6px;margin:0}.dv-vm-top{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}.dv-vm-top time{margin-left:auto}
-.dv-recdot{width:9px;height:9px;border-radius:50%;background:var(--acc);animation:dv-rec 1.6s steps(1) infinite}@keyframes dv-rec{50%{opacity:.2}}
-.dv-vm-clock b{display:block;margin-top:14px;font-size:68px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.02em}.dv-vm-clock small{display:block;margin-top:6px;font-size:13px;color:var(--mut)}
-.dv-s2 .dv-title{font-size:19px;font-weight:600;margin:16px 0 4px}.dv-rec{display:flex;align-items:center;gap:12px;margin:14px 0 8px;padding-top:14px;border-top:1px solid var(--line);cursor:pointer}
-.dv-play{flex:0 0 auto;position:relative;width:34px;height:34px;border-radius:50%;background:var(--acc)}.dv-play i{position:absolute;left:13px;top:10px;border-left:12px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent}
-.dv-rec.playing .dv-play i{left:11px;top:11px;width:12px;height:12px;border:0;background:linear-gradient(90deg,#fff 0 36%,transparent 36% 64%,#fff 64%)}
-.dv-wv{flex:1;min-width:0;display:flex;align-items:center;gap:2px;height:36px}.dv-wv s{flex:1;max-width:5px;height:var(--h);border-radius:3px;background:#c3c9d3}
-.dv-rec.playing .dv-wv s{background:var(--acc);animation:dv-bar .9s ease-in-out infinite;animation-delay:calc(var(--i)*35ms)}@keyframes dv-bar{50%{transform:scaleY(.3)}}
-.dv-rec time{flex:0 0 auto;font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums}.dv-s2 .dv-p{margin:0 0 6px;line-height:1.8}.dv-s2 .dv-meta{display:flex;margin-top:12px}
-.dv-page.dv-s3{--fg:#1c2230;--mut:#6b7385;--line:#1c223018;--acc:var(--mc);--card:#1c223008;--bg:#fff;font-family:'Sarabun','Prompt',sans-serif;font-weight:400;font-size:15.5px;border:0;border-radius:22px;padding:18px 18px 16px;box-shadow:0 12px 28px #0005}
-.dv-s3 .dv-head{display:flex;gap:12px;border:0;padding:0 0 14px;margin:0 0 6px}.dv-mt-badge{flex:0 0 auto;width:62px;height:62px;border-radius:16px;background:var(--mc);color:#fff;display:flex;align-items:center;justify-content:center;font-family:'Mitr',sans-serif}.dv-mt-badge b{font-size:32px;font-weight:500}
-.dv-mt-info{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between}.dv-mt-info small{font-size:12px;color:var(--mut)}
-.dv-led{display:flex;align-items:baseline;gap:10px;padding:7px 12px;border-radius:8px;background:#15171c;color:#ffb21a;font-family:'Mitr',sans-serif;text-shadow:0 0 8px #ffb21a88}.dv-led span{font-size:11.5px;opacity:.75}.dv-led b{font-size:17px;font-weight:400}
-.dv-s3 .dv-content{position:relative;padding:0 0 22px 38px}.dv-s3 .dv-content:before{content:'';position:absolute;left:12px;top:14px;bottom:8px;width:8px;border-radius:4px;background:var(--mc)}
-.dv-s3 .dv-content:after{content:'';position:absolute;left:6px;bottom:0;width:20px;height:20px;border-radius:6px;background:var(--mc)}
-.dv-s3 .dv-p,.dv-s3 .dv-title{position:relative}.dv-s3 .dv-p:before,.dv-s3 .dv-title:before{content:'';position:absolute;left:-33px;top:.3em;box-sizing:border-box;width:22px;height:22px;border-radius:50%;background:#fff;border:5px solid var(--mc)}
-.dv-s3 .dv-title{font-family:'Mitr',sans-serif;font-weight:400;font-size:21px;margin-bottom:20px}.dv-s3 .dv-meta{display:flex;margin-top:6px;padding-top:12px;border-top:2px dashed var(--line)}.dv-s3 .dv-mchip{color:var(--mc);font-weight:600}
-.dv-page.dv-s4{--fg:#ece7d6;--mut:#9ca6dc;--line:#ffffff1c;--acc:#f3e7b8;--card:#ffffff0c;font-family:'Pridi','Prompt',serif;font-weight:300;font-size:16px;border:0;border-radius:28px;padding:26px 22px 20px;background:radial-gradient(90% 38% at 50% 0%,#2b3578 0%,#00000000 72%),linear-gradient(180deg,#141a4d 0%,#0c1032 55%,#080b22 100%);box-shadow:0 14px 34px #000a}
-.dv-sky{position:absolute;left:0;top:0;width:100%;height:330px;pointer-events:none}.dv-sky circle{fill:#fff}.dv-sky .tw{animation:dv-tw 4s ease-in-out infinite}@keyframes dv-tw{50%{opacity:.15}}
-.dv-s4 .dv-head{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center;border:0;padding:0 0 18px;margin:0 0 8px}.dv-moon{width:124px;height:124px;filter:drop-shadow(0 0 22px #f3e7b855)}.dv-moon svg{width:100%;height:100%}
-.dv-phase{margin-top:14px;font-size:22px;font-weight:300}.dv-s4 .dv-head small{font-size:12.5px;color:var(--mut);margin-top:3px}.dv-s4 .dv-content,.dv-s4 .dv-meta{position:relative;z-index:1}.dv-s4 .dv-p{line-height:2.1;margin-bottom:16px}
-.dv-s4 .dv-p+.dv-p:before{content:'';display:block;width:9px;height:9px;margin:0 auto 16px;background:var(--acc);opacity:.7;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
-.dv-s4 .dv-title{text-align:center;font-weight:300;font-size:21px;line-height:1.5;margin-bottom:18px}.dv-s4 .dv-meta{display:flex;justify-content:center;margin-top:6px}.dv-s4 .dv-mchip{color:var(--acc)}
-.dv-page.dv-s5{--fg:#111;--mut:#555;--line:#00000026;--acc:#0a58d6;--card:#0000000a;--bg:linear-gradient(#3a86ee 0,#a8d2ff 60%,#62b83f 60%,#3a8f28 100%);font-family:'Sarabun','Tahoma','Prompt',sans-serif;font-weight:400;font-size:15px;border:0;border-radius:16px;padding:16px 12px 18px;box-shadow:0 12px 28px #0005}
-.dv-win{position:relative;z-index:1;border:3px solid #0a4fc8;border-top:0;border-radius:10px 10px 4px 4px;background:#ece9d8;box-shadow:0 10px 22px #0008;overflow:hidden}
-.dv-tb{display:flex;align-items:center;gap:8px;height:34px;padding:0 5px 0 9px;color:#fff;font-weight:700;font-size:13.5px;text-shadow:1px 1px #0a2a7a;background:linear-gradient(#3d95ff 0,#0a5ad8 9%,#0a54cf 50%,#0845b8 92%,#063aa0 100%)}
-.dv-tb span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dv-ic{flex:0 0 auto;width:16px;height:18px;border:1px solid #6a8fd8;border-radius:2px;background-color:#fff;background-image:repeating-linear-gradient(#fff 0 3px,#4a7bd0 3px 4px)}
-.dv-tb em{display:flex;gap:3px;font-style:normal}.dv-tb u{position:relative;width:24px;height:24px;border:1px solid #fff;border-radius:4px;text-decoration:none;background:linear-gradient(135deg,#5b9bff,#1a5fe0)}
-.dv-tb u:before{content:'';position:absolute;left:6px;bottom:5px;width:9px;height:3px;background:#fff}.dv-tb u+u:before{left:5px;top:5px;bottom:auto;width:11px;height:10px;background:none;border:2px solid #fff;border-top-width:3px}
-.dv-tb u.x{background:linear-gradient(135deg,#f08a6a,#c8381a);display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1}.dv-tb u.x:before{display:none}
-.dv-menu{display:flex;gap:2px;padding:3px 4px;font-size:12.5px;color:#111;border-bottom:1px solid #aca899}.dv-menu span{padding:1px 7px}
-.dv-s5 .dv-content{margin:6px 4px;padding:14px 16px 8px;background:#fff;border:1px solid #7f9db9;min-height:200px}.dv-s5 .dv-p{line-height:1.8;margin-bottom:12px}.dv-s5 .dv-title{font-weight:700;font-size:17px;margin-bottom:10px}
-.dv-s5 .dv-meta{display:flex;gap:0;padding:3px 4px;background:#ece9d8;color:#111;font-size:12px}.dv-s5 .dv-meta span{padding:2px 10px;border-left:1px solid #aca899;box-shadow:inset 1px 0 #fff}.dv-s5 .dv-meta span:first-child{border-left:0;box-shadow:none}.dv-s5 .dv-mchip:before{content:'อารมณ์: '}
-@media (prefers-reduced-motion:reduce){.dv-recdot,.dv-sky .tw,.dv-rec.playing .dv-wv s{animation:none!important}}
-@media (prefers-reduced-motion:reduce){.dv-page,.d-hidden{animation:none!important}}
-`;
+// ══ DIARY V2 BEGIN ═══ ส่วนวาดหน้าไดอารี่ย้ายไป src/diary-view.js
 var ppDvView = 'book', ppDvIdx = 0, ppDvCalOn = false, ppDvYM = null, ppDvPaperOpen = false;
 function ppDvPhotoList(c) {
  try {
@@ -36707,7 +30476,7 @@ function ppDvRenderDiary() {
   <div class="dv-bar"><select class="pp-sel" aria-label="ตัวละคร">${list.map(x => `<option value="${esc(x.id)}"${x.id === c?.id ? ' selected' : ''}>${esc(dname(x))}</option>`).join('')}</select>
   <button class="pp-btn primary s-make">${ppSecretBusy ? 'กำลังเขียน...' : 'เขียนไดอารี่วันนี้'}</button></div>
   ${pages.length ? `<div class="dv-tools"><button data-v="book" class="${ppDvView === 'book' ? 'on' : ''}">สมุด</button><button data-v="list" class="${ppDvView === 'list' ? 'on' : ''}">รายการ</button><button data-cal class="${ppDvCalOn ? 'on' : ''}">ปฏิทิน</button><button data-paper class="${ppDvPaperOpen ? 'on' : ''}">สไตล์</button><button data-del>ลบหน้านี้</button></div>` : ''}
-  ${ppDvPaperOpen && cur ? `<div class="dv-styles">${PP_DV_STYLES.map((x, i) => `<button class="dv-chip${dvStyle === i ? ' on' : ''}" data-s="${i}" aria-label="สไตล์ ${esc(x[0])}"><i style="--c:${x[1]}"></i>${esc(x[0])}</button>`).join('')}</div>` : ''}
+  ${ppDvPaperOpen && cur ? `<div class="dv-styles">${PP_DV_STYLES.map((x, i) => `<button class="dv-chip${dvStyle === i ? ' on' : ''}" data-s="${i}" aria-label="สไตล์ ${esc(x[0])}"><i style="--c:${esc(x[1])}"></i>${esc(x[0])}</button>`).join('')}</div>` : ''}
   ${ppDvPaperOpen && cur && dvStyle === 0 ? `<div class="dv-papers">${PP_DV_PAPERS.map((n, i) => `<button class="dv-sw dv-paper${i}${(cur.paper || 0) === i ? ' on' : ''}" data-p="${i}" aria-label="กระดาษ ${esc(n)}" title="${esc(n)}"></button>`).join('')}</div>` : ''}
   ${ppDvCalOn && pages.length ? ppDvCalendarHTML(pages, ppDvYM, ppDvIdx) : ''}
   <div class="dv-stage s-body">${stage}</div>
