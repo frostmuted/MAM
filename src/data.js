@@ -1,6 +1,6 @@
 // MAM · ตารางข้อมูลคงที่ (ธีม ฟอนต์ ของในเกม รูปแบบต่าง ๆ)
 
-const PP_VERSION = '2.69.0';
+const PP_VERSION = '2.70.0';
 const MODULE_NAME = 'pocket-phone';
 // ── พื้นหลัง ──
 const WALLPAPERS = {
@@ -88,119 +88,17 @@ const GHOST_TAIL = ['_xx', 'jaa', '.zz', '2547', 'ff', '_official', 'nn', '_th',
 const PP_HANDLE_RX = /@([A-Za-z0-9_.\-\u0E00-\u0E7F]{1,40})/g;
 const PP_DRAMA_PROMPT_SAMPLE = `ALSO: this account has 1000 followers, so random strangers see this post too. Add 1-3 stranger comments — invent short Thai internet nicknames yourself. Format each on its own line EXACTLY: [GHOST]nickname|N "comment text". Strangers can be nosy, supportive, or start petty drama. Keep them SHORT.
 FINALLY, on the very last line, judge how Thai social media receives this post, format EXACTLY: [CLOUT] good|0-3|short reason  (use good / mid / bad ; second number = drama heat 0=none 3=full flame war). Thai netizens are quick to find something to argue about, so do not default to "good".`;
-function _ppTheme(id, name, sub, h, sat, mode) {
- const L = (l, a) => `hsl(${h} ${sat}% ${l}%${a != null ? ` / ${a}` : ''})`;
- if (mode === 'dark') return {
-  id, name, sub, dark: 1,
-  bg: `linear-gradient(178deg,${L(8)},${L(13)} 55%,${L(19)})`,
-  ink: L(70), cl: L(88),
-  surf: `hsl(${h} ${sat}% 100% / .12)`, soft: `hsl(${h} ${sat}% 100% / .06)`,
-  sh: `inset 0 0 0 .5px hsl(${h} ${sat}% 100% / .16)`,
- };
- return {
-  id, name, sub, dark: 0,
-  bg: `linear-gradient(176deg,${L(97)},${L(93)} 48%,${L(87)})`,
-  ink: L(42), cl: L(58),
-  surf: 'rgba(255,255,255,.88)', soft: 'rgba(255,255,255,.55)',
-  sh: `0 2px 8px ${L(60, .22)}`,
- };
-}
-// ธีมภาพ: ฉากวาดด้วยโค้ดล้วน + สีคู่ (a,b) ที่ใช้แต่งหน้าในแอพ
-const _scene = (body, h = 34) => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 200' preserveAspectRatio='none'>${body}</svg>`)}") center bottom / 100% ${h}% no-repeat`;
-const _dot = (x, y, r, c) => `radial-gradient(circle at ${x}% ${y}%, ${c} 0 ${r}px, transparent ${r + 1}px)`;
-const _stars = c => [[12,8,1.5],[78,6,1],[55,14,1],[90,22,1.5],[25,27,1],[68,34,1],[8,46,1],[94,52,1],[40,4,1]].map(s => _dot(...s, c));
-const _art = (id, name, sub, dark, a, b, ink, cl, layers) => ({
- id, name, sub, dark, ink, cl, art: { a, b }, bg: layers.join(','),
- surf: dark ? 'rgba(255,255,255,.14)' : 'rgba(255,255,255,.85)',
- soft: dark ? 'rgba(10,10,24,.34)' : 'rgba(255,255,255,.55)',
- sh: `0 6px 16px ${a}55`,
+// ★ [2.70.0] ธีมสำเร็จรูปเหลือ 4 แบบ
+const _t = (id, name, sub, dark, acc, glow, base, top, low, ink, cl) => ({
+ id, name, sub, dark, acc, ink, cl, top, low, base,
+ bg: `radial-gradient(90% 45% at 90% 0%, ${glow}, transparent 70%),radial-gradient(80% 40% at 0% 100%, ${glow}, transparent 70%),${base}`,
+ surf: top, soft: low, sh: dark ? '0 10px 24px rgba(0,0,0,.45)' : '0 8px 22px rgba(60,60,90,.14)',
 });
-const PP_ART_THEMES = [
- _art('art-aurora', 'แสงเหนือ', 'ภูเขาใต้ม่านแสง', 1, '#0f9f8f', '#6b4fd8', '#cfeee8', '#eafffb', [
-  ..._stars('#fff'),
-  _scene("<path d='M0 200V120L70 60l55 55 70-90 80 100 55-50 70 70v55z' fill='#0b2233'/><path d='M0 200v-50l90-40 80 55 100-60 130 70v25z' fill='#061420'/>"),
-  'radial-gradient(90% 34% at 20% 20%, rgba(46,230,190,.42), transparent 70%)',
-  'radial-gradient(80% 30% at 85% 36%, rgba(140,90,255,.45), transparent 70%)',
-  'linear-gradient(180deg,#050a1c,#0c2038 60%,#123349)']),
- _art('art-synth', 'ซินธ์เวฟ', 'พระอาทิตย์ยุค 80', 1, '#e0338f', '#7a3cf0', '#ffd3ee', '#fff0fa', [
-  _scene("<path d='M0 40H400M0 62H400M0 92H400M0 132H400M0 184H400M200 40V200M160 40L60 200M240 40l100 160M120 40L-80 200M280 40l200 160' stroke='#ff4fc3' stroke-width='1.5' fill='none' opacity='.7'/>", 30),
-  'repeating-linear-gradient(180deg, transparent 0 9px, rgba(32,8,62,.55) 9px 12px) center 62% / 46% 14% no-repeat',
-  'radial-gradient(circle at 50% 66%, #ffd36b 0 12%, #ff5fa2 19%, transparent 19.5%)',
-  ..._stars('#ffd3ee'),
-  'linear-gradient(180deg,#120628,#2c0c52 52%,#6b1d68 70%,#14041f 70.2%)']),
- _art('art-ink', 'จันทร์หมึก', 'จันทร์แดงกับขุนเขา', 1, '#c23b3b', '#8a5a2b', '#ecdcc8', '#fff6e8', [
-  _scene("<path d='M0 200v-70q50-10 85-70 30 60 75 75 45-20 70-45 50 70 100 55 40-5 70-35v90z' fill='#2a2630'/><path d='M0 200v-35q90-40 180 0t220-15v50z' fill='#141218'/>", 36),
-  'radial-gradient(circle at 76% 17%, #e2574c 0 34px, rgba(226,87,76,.28) 36px, transparent 90px)',
-  'linear-gradient(180deg,#17151c,#2b222a 55%,#4a3236)']),
- _art('art-deep', 'ใต้สมุทร', 'ลำแสงและฟองอากาศ', 1, '#0e8fc4', '#0b7a75', '#cdeeff', '#eefaff', [
-  _dot(14,70,7,'rgba(255,255,255,.22)'), _dot(84,62,11,'rgba(255,255,255,.14)'), _dot(70,82,5,'rgba(255,255,255,.25)'), _dot(30,44,4,'rgba(255,255,255,.2)'), _dot(92,34,3,'rgba(255,255,255,.3)'),
-  _scene("<path d='M0 200v-45q40-30 70 5 20-90 34 0 40-20 80 15 50-35 100-5 25-80 42-5 40-30 74-5v40z' fill='#04202c'/>", 24),
-  'repeating-linear-gradient(104deg, transparent 0 44px, rgba(150,230,255,.09) 44px 78px)',
-  'linear-gradient(180deg,#0d6f96,#084264 45%,#041a2e)']),
- _art('art-candy', 'ลูกกวาด', 'ฟองหวานสีพาสเทล', 0, '#e0528a', '#8a63d8', '#7a2e55', '#a12f68', [
-  _dot(10,12,26,'#ffd1e3'), _dot(92,20,40,'#d9ccff'), _dot(6,58,34,'#c6f0e4'), _dot(88,72,22,'#ffe6a8'), _dot(48,92,58,'#ffc4da'),
-  'radial-gradient(rgba(224,82,138,.22) 2px, transparent 3px) 0 0 / 24px 24px',
-  'linear-gradient(170deg,#fff5f9,#ffe9f3 50%,#efe8ff)']),
- _art('art-note', 'สมุดบันทึก', 'กระดาษเส้นติดเทป', 0, '#b9642c', '#4f7a5a', '#5a4534', '#3f2d20', [
-  'linear-gradient(-8deg, transparent 46%, rgba(240,180,90,.55) 46% 54%, transparent 54%) 100% 3% / 34% 7% no-repeat',
-  'linear-gradient(8deg, transparent 46%, rgba(120,170,140,.5) 46% 54%, transparent 54%) 0 96% / 38% 7% no-repeat',
-  'linear-gradient(90deg, transparent 26px, rgba(214,90,90,.5) 26px 27.5px, transparent 27.5px)',
-  'repeating-linear-gradient(180deg, transparent 0 27px, rgba(80,110,160,.2) 27px 28px)',
-  'linear-gradient(180deg,#fbf5e8,#f3e9d4)']),
-];
 const PP_THEMES = [
- ...PP_ART_THEMES,
- // ── โทนสว่าง ──
- _ppTheme('snow', 'หิมะเช้า', 'ฟ้าอ่อนนวลตา', 210, 62, 'light'),
- _ppTheme('milk', 'นมสตรอว์เบอร์รี', 'ชมพูหวาน', 342, 70, 'light'),
- _ppTheme('matcha', 'มัทฉะ', 'เขียวอ่อนสบายตา', 96, 40, 'light'),
- _ppTheme('lav', 'ลาเวนเดอร์', 'ม่วงอ่อนละมุน', 265, 55, 'light'),
- _ppTheme('peach', 'พีชอ่อน', 'ส้มอมชมพู', 20, 78, 'light'),
- _ppTheme('lemon', 'เลมอนโซดา', 'เหลืองสดใส', 48, 82, 'light'),
- _ppTheme('mint', 'มินต์เย็น', 'เขียวมิ้นต์', 165, 52, 'light'),
- _ppTheme('sky', 'ท้องฟ้าใส', 'ฟ้าสดชื่น', 195, 75, 'light'),
- _ppTheme('rose', 'กุหลาบแห้ง', 'ชมพูอมเทา', 355, 42, 'light'),
- _ppTheme('sand', 'ทรายทะเล', 'เบจอบอุ่น', 35, 45, 'light'),
- _ppTheme('grape', 'องุ่นขาว', 'ม่วงอมชมพู', 300, 48, 'light'),
- _ppTheme('sage', 'เสจ', 'เขียวหม่นสงบ', 120, 22, 'light'),
- _ppTheme('cotton', 'สำลี', 'ฟ้าอมม่วงจาง', 230, 45, 'light'),
- _ppTheme('coral', 'ปะการัง', 'ส้มแดงสด', 8, 72, 'light'),
- _ppTheme('honey', 'น้ำผึ้ง', 'เหลืองทองอุ่น', 38, 68, 'light'),
- _ppTheme('sea', 'ทะเลตื้น', 'ฟ้าเขียว', 180, 55, 'light'),
- _ppTheme('lilac', 'ไลแลค', 'ม่วงอ่อนหวาน', 280, 50, 'light'),
- _ppTheme('cherry', 'ซากุระบาน', 'ชมพูอ่อน', 330, 62, 'light'),
- _ppTheme('olive', 'มะกอก', 'เขียวอมเหลือง', 75, 38, 'light'),
- _ppTheme('denim', 'ยีนส์ฟอก', 'น้ำเงินหม่น', 215, 35, 'light'),
- _ppTheme('apricot', 'แอปริคอต', 'ส้มนวล', 28, 65, 'light'),
- _ppTheme('ice', 'น้ำแข็ง', 'ฟ้าเกือบขาว', 200, 30, 'light'),
- // ── โทนมืด ──
- _ppTheme('night', 'กลางคืน', 'มืดสนิท ถนอมตา', 225, 22, 'dark'),
- _ppTheme('ocean', 'ทะเลลึก', 'น้ำเงินเขียว สงบ', 192, 45, 'dark'),
- _ppTheme('saku', 'ซากุระคืนเดือน', 'ม่วงเข้มตัดชมพู', 320, 35, 'dark'),
- _ppTheme('coal', 'ถ่านกับส้ม', 'มืดตัดส้ม', 25, 30, 'dark'),
- _ppTheme('forest', 'ป่าดึก', 'เขียวเข้ม', 145, 32, 'dark'),
- _ppTheme('wine', 'ไวน์แดง', 'แดงเข้มหรู', 350, 40, 'dark'),
- _ppTheme('galaxy', 'กาแล็กซี', 'ม่วงน้ำเงินลึก', 258, 45, 'dark'),
- _ppTheme('ember', 'ถ่านไฟ', 'ส้มแดงอบอุ่น', 12, 45, 'dark'),
- _ppTheme('teal', 'เขียวมรกต', 'เขียวน้ำทะเลเข้ม', 172, 42, 'dark'),
- _ppTheme('plum', 'ลูกพลัม', 'ม่วงเข้ม', 295, 38, 'dark'),
- _ppTheme('steel', 'เหล็กกล้า', 'เทาน้ำเงิน', 205, 15, 'dark'),
- _ppTheme('moss', 'ตะไคร่', 'เขียวหม่นเข้ม', 100, 25, 'dark'),
- _ppTheme('dusk', 'พลบค่ำ', 'ม่วงอมส้ม', 275, 28, 'dark'),
- _ppTheme('cocoa', 'โกโก้', 'น้ำตาลเข้ม', 22, 28, 'dark'),
- _ppTheme('neon', 'นีออน', 'ชมพูสดตัดดำ', 315, 55, 'dark'),
- _ppTheme('abyss', 'ก้นบึ้ง', 'น้ำเงินเกือบดำ', 235, 40, 'dark'),
- // ── พิเศษ เขียนมือ ──
- { id: 'glass', name: 'กระจกฝ้า', sub: 'โปร่งแสง iGlassOS', dark: 0,
-   bg: 'radial-gradient(circle at 22% 18%,rgba(120,180,255,.5),transparent 46%),radial-gradient(circle at 78% 68%,rgba(255,150,200,.42),transparent 48%),linear-gradient(160deg,#e9ecf5,#dfe3ef)',
-   ink: '#5e6478', cl: '#4a5168', surf: 'rgba(255,255,255,.45)', soft: 'rgba(255,255,255,.32)', sh: 'inset 0 0 0 .5px rgba(255,255,255,.6)' },
- { id: 'paper', name: 'กระดาษสมุด', sub: 'เส้นบรรทัด', dark: 0,
-   bg: 'repeating-linear-gradient(0deg,transparent 0 13px,rgba(120,140,170,.13) 13px 14px),linear-gradient(#fdfbf5,#f6f1e6)',
-   ink: '#7a6a55', cl: '#6b5b46', surf: '#fffdf7', soft: 'rgba(255,255,255,.62)', sh: '0 1px 4px rgba(140,120,90,.2)' },
- { id: 'mono', name: 'ขาวมินิมอล', sub: 'เรียบสุด', dark: 0,
-   bg: '#fafafa', ink: '#8a8a8f', cl: '#1c1c1e', surf: '#ffffff', soft: '#f0f0f2', sh: 'inset 0 0 0 .5px rgba(0,0,0,.09)' },
- { id: 'inkblack', name: 'หมึกดำ', sub: 'ดำสนิทตัดขาว', dark: 1,
-   bg: '#000000', ink: '#8e8e93', cl: '#ffffff', surf: 'rgba(255,255,255,.09)', soft: 'rgba(255,255,255,.05)', sh: 'inset 0 0 0 .5px rgba(255,255,255,.14)' },
+ _t('onyx', 'นิลม่วง', 'ดำลึก ขอบแสงม่วง', 1, '#9d7cff', 'rgba(124,84,255,.22)', '#08080c', '#1d1c26', '#131219', '#9996a8', '#f4f2fb'),
+ _t('porcelain', 'กระเบื้องขาว', 'สว่าง นุ่ม มีเงา', 0, '#3b5bdb', 'rgba(90,120,255,.16)', '#eceef4', '#ffffff', '#f5f6fa', '#656a7c', '#171a24'),
+ _t('abyss', 'ทะเลดึก', 'น้ำเงินเขียวสงบ', 1, '#3fd0c0', 'rgba(32,170,180,.22)', '#06121a', '#142a35', '#0d1d26', '#8fadb8', '#ecf9fb'),
+ _t('garnet', 'ทับทิม', 'แดงเข้มอุ่น', 1, '#ff6b81', 'rgba(220,50,90,.22)', '#120709', '#2a1519', '#1c0d11', '#b99ba1', '#fff0f2'),
 ];
 const PP_LAYOUTS = [
  { id: 'classic', name: 'คลาสสิก', sub: '4 คอลัมน์ ระยะมาตรฐาน', cols: 4, lab: 1 },
@@ -477,10 +375,12 @@ const PET_SHOP = {
  ],
 };
 const PP_SET_GROUPS = [
- { name: 'การคุย', keys: ['chat', 'style', 'memory', 'bridge'] },
- { name: 'หน้าตาและเสียง', keys: ['deco', 'glass', 'look', 'sound', 'phone'] },
- { name: 'ตัวคุณและขอบเขต', keys: ['me', 'scope', 'drama'] },
- { name: 'เครื่องมือ', keys: ['tools'] },
+ { name: 'บัญชีของคุณ', keys: ['me', 'scope'] },
+ { name: 'หน้าตาเครื่อง', keys: ['look', 'deco', 'lockfx', 'glass', 'era'] },
+ { name: 'แชทและตัวละคร', keys: ['chat', 'style', 'drama', 'life'] },
+ { name: 'เชื่อมกับเนื้อเรื่อง', keys: ['bridge', 'memory'] },
+ { name: 'โทรและเสียง', keys: ['phone', 'sound'] },
+ { name: 'ระบบ', keys: ['tools'] },
 ];
 const PP_SYNC_FRAME_START = '[[POCKET_PHONE_SYNC_V2]]';
 const PP_SYNC_FRAME_END = '[[/POCKET_PHONE_SYNC_V2]]';
@@ -827,4 +727,4 @@ const PP_SB_EVENTS = [
  'มีคนแอบกดไลก์โพสต์เก่าเมื่อหลายปีก่อน', 'ได้รับอีเมลปริศนาไม่มีชื่อผู้ส่ง',
 ];
 
-export { PP_VERSION, MODULE_NAME, WALLPAPERS, CHAT_BGS, STORY_BGS, POST_BGS, HIST_LIMIT, HIST_PAGE, BOT_WALLET_DEFAULT, LS_MIRROR, PP_CMD_RX, PP_CMD_LINE_RX, TH_DAYS, TH_MONTHS, TH_MONTHS_FULL, PP_GX_FX_WORDS, PP_CURRENCIES, PP_MARK_RX, PP_HIDDEN_RX, PP_GROUP_RX, PERIOD_SYMPTOMS, PERIOD_MOODS, PERIOD_FLOWS, NOTE_TTL, STORY_TTL, GHOST_SURNAME, GHOST_TAIL, PP_HANDLE_RX, PP_DRAMA_PROMPT_SAMPLE, _ppTheme, PP_THEMES, PP_LAYOUTS, PP_SHAPES, PP_CLOCKS, PP_WIDGETS, PP_TAILS, PP_ICONSETS, PP_DECOSLOTS, PP_PATTERNS, PP_LISTSTYLES, PP_GLYPH_PATHS, PP_FONTS, PP_FREE_ELEMS, PP_BOARD_ROOMS, PP_ERR_KEY, PP_ERR_MAX, PP_CRUMB_MAX, PP_NO_LARGETITLE, CATCH_ITEMS, PP_DEV_CODE, MEMORY_ICONS, MEMORY_LEVELS, FISH_LOOT, BUBBLE_KINDS, MOUSE_KINDS, PP_BAVATAR_HUES, PP_CROP_RATIOS, PP_TZ_CITIES, PP_WX_CITIES, PET_SHOP, PP_SET_GROUPS, PP_SYNC_FRAME_START, PP_SYNC_FRAME_END, PP_LEGACY_SYNC_START_RX, PP_LEGACY_SYNC_DONE_G, PP_ECHO_KILL, PP_FIELD_ALIAS, PP_TYPE_ALIAS, PP_KEY_RE_ONE, PP_WRAP_RE_G, PP_PX_SPEED, PP_PX_FOCUS, PP_PX_INSPECT_RX, PP_PX_SHOP, PP_PX_FEE, PP_PX_SWITCHES, PP_ERA_ALL_APPS, PP_ERAS, ppEraRule, PP_BR_DROP_ORDER, PP_GENRES, PP_CH_TYPES, PP_CH_FILTERS, PP_FD_CROWD, PP_CL_FACE_WORDS, PP_CL_FACES, PP_WD_WX, PP_WD_RUMOR_TPL, PP_LK_ERA_LABELS, PP_LK_TONES, PP_LK_FONTS, PP_DT_APP, PP_FULL_KEY, PP_LOOK_KEYS, PP_LIFE_PLAN, PP_MOODS, PP_SB_EVENTS };
+export { PP_VERSION, MODULE_NAME, WALLPAPERS, CHAT_BGS, STORY_BGS, POST_BGS, HIST_LIMIT, HIST_PAGE, BOT_WALLET_DEFAULT, LS_MIRROR, PP_CMD_RX, PP_CMD_LINE_RX, TH_DAYS, TH_MONTHS, TH_MONTHS_FULL, PP_GX_FX_WORDS, PP_CURRENCIES, PP_MARK_RX, PP_HIDDEN_RX, PP_GROUP_RX, PERIOD_SYMPTOMS, PERIOD_MOODS, PERIOD_FLOWS, NOTE_TTL, STORY_TTL, GHOST_SURNAME, GHOST_TAIL, PP_HANDLE_RX, PP_DRAMA_PROMPT_SAMPLE, PP_THEMES, PP_LAYOUTS, PP_SHAPES, PP_CLOCKS, PP_WIDGETS, PP_TAILS, PP_ICONSETS, PP_DECOSLOTS, PP_PATTERNS, PP_LISTSTYLES, PP_GLYPH_PATHS, PP_FONTS, PP_FREE_ELEMS, PP_BOARD_ROOMS, PP_ERR_KEY, PP_ERR_MAX, PP_CRUMB_MAX, PP_NO_LARGETITLE, CATCH_ITEMS, PP_DEV_CODE, MEMORY_ICONS, MEMORY_LEVELS, FISH_LOOT, BUBBLE_KINDS, MOUSE_KINDS, PP_BAVATAR_HUES, PP_CROP_RATIOS, PP_TZ_CITIES, PP_WX_CITIES, PET_SHOP, PP_SET_GROUPS, PP_SYNC_FRAME_START, PP_SYNC_FRAME_END, PP_LEGACY_SYNC_START_RX, PP_LEGACY_SYNC_DONE_G, PP_ECHO_KILL, PP_FIELD_ALIAS, PP_TYPE_ALIAS, PP_KEY_RE_ONE, PP_WRAP_RE_G, PP_PX_SPEED, PP_PX_FOCUS, PP_PX_INSPECT_RX, PP_PX_SHOP, PP_PX_FEE, PP_PX_SWITCHES, PP_ERA_ALL_APPS, PP_ERAS, ppEraRule, PP_BR_DROP_ORDER, PP_GENRES, PP_CH_TYPES, PP_CH_FILTERS, PP_FD_CROWD, PP_CL_FACE_WORDS, PP_CL_FACES, PP_WD_WX, PP_WD_RUMOR_TPL, PP_LK_ERA_LABELS, PP_LK_TONES, PP_LK_FONTS, PP_DT_APP, PP_FULL_KEY, PP_LOOK_KEYS, PP_LIFE_PLAN, PP_MOODS, PP_SB_EVENTS };
