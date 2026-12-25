@@ -1,6 +1,6 @@
 // ทดสอบตรรกะ ppHeavy* โดยดึงบล็อกออกจาก index.js แล้วรันกับ mock
 const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const src = fs.readFileSync(process.argv[2], 'utf8');
+const src = fs.readFileSync(process.argv[2] || require('path').join(__dirname, '..', 'index.js'), 'utf8');
 const a = src.indexOf('const ppHeavy ='), b = src.indexOf('function getCfg()');
 assert(a > 0 && b > a, 'block not found');
 const block = src.slice(a, b);
@@ -15,7 +15,7 @@ function run({ legacy, stored, failWrite }) {
   let saved = 0;
   const cx = { extensionSettings: ext, saveSettingsDebounced: () => saved++ };
   const sandbox = { window: { addEventListener() {} , SillyTavern: { libs: { localforage: lf } } }, document: { addEventListener() {} },
-    console, setTimeout, clearTimeout, SillyTavern: { libs: { localforage: lf } },
+    console, ppSoft: () => {}, setTimeout, clearTimeout, SillyTavern: { libs: { localforage: lf } },
     ctx: () => cx, __ext: ext, __cx: cx };
   vm.createContext(sandbox);
   vm.runInContext(block + "\nfunction getCfg(){const c=__ext['pocket-phone'];ppHeavyAttach(c);return c;}\nfunction saveCfg(){ppHeavySchedule();__cx.saveSettingsDebounced();}\nthis.H=ppHeavy;this.init=ppHeavyInit;this.flush=ppHeavyFlush;this.getCfg=getCfg;", sandbox);

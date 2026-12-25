@@ -1,9 +1,8 @@
 // ทดสอบโมดูลไดอารี่ v2 (ดึงบล็อกออกจาก index.js)
-const fs = require('fs'), vm = require('vm'), assert = require('assert');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const blk = src.slice(src.indexOf('// ══ DIARY V2 BEGIN'), src.indexOf('// ══ DIARY V2 END'));
-const sb = { esc: s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'), document: {}, console };
-vm.createContext(sb); vm.runInContext(blk + '\nthis.B=ppDvBody;this.P=ppDvPageHTML;this.C=ppDvCalendarHTML;this.N=ppDvNoEmoji;', sb);
+const assert = require('assert'), load = require('./load');
+// ใช้ตัวกรอง esc ของจริงจาก src/util.js ไม่ใช้ตัวจำลอง
+const d = load(['src/util.js', 'src/diary-view.js'], { document: {}, console });
+const sb = { B: d.ppDvBody, P: d.ppDvPageHTML, C: d.ppDvCalendarHTML, N: d.ppDvNoEmoji };
 assert.strictEqual(sb.N('สุข😀ใจ❤️'), 'สุขใจ');                               // ตัดอิโมจิ
 let r = sb.B('วันนี้ 😀 ดี\n[[sticker heart]]\n[[tear]]\n%% คิดถึงมาก', { seed: 5 });
 assert(!/😀/.test(r.html)); assert(!r.html.includes('dv-st')); assert(r.fx.includes('tear'));  // ดิจิทัลไม่แสดงสติกเกอร์ · ยังอ่านรอยอารมณ์ได้
