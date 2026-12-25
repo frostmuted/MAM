@@ -33,46 +33,16 @@
 import { esc, stripEmoji, ppSoft, ppSoftReport } from './src/util.js';
 import { PP_VERSION, MODULE_NAME, WALLPAPERS, CHAT_BGS, STORY_BGS, POST_BGS, HIST_PAGE, BOT_WALLET_DEFAULT, LS_MIRROR, PP_CMD_RX, PP_CMD_LINE_RX, TH_DAYS, TH_MONTHS, TH_MONTHS_FULL, PP_GX_FX_WORDS, PP_CURRENCIES, PP_MARK_RX, PP_HIDDEN_RX, PP_GROUP_RX, PERIOD_SYMPTOMS, PERIOD_MOODS, PERIOD_FLOWS, NOTE_TTL, STORY_TTL, GHOST_SURNAME, GHOST_TAIL, PP_HANDLE_RX, PP_DRAMA_PROMPT_SAMPLE, PP_THEMES, PP_LAYOUTS, PP_SHAPES, PP_CLOCKS, PP_WIDGETS, PP_TAILS, PP_ICONSETS, PP_DECOSLOTS, PP_PATTERNS, PP_LISTSTYLES, PP_GLYPH_PATHS, PP_FONTS, PP_FREE_ELEMS, PP_BOARD_ROOMS, PP_ERR_KEY, PP_ERR_MAX, PP_CRUMB_MAX, PP_NO_LARGETITLE, CATCH_ITEMS, PP_DEV_CODE, MEMORY_ICONS, MEMORY_LEVELS, FISH_LOOT, BUBBLE_KINDS, MOUSE_KINDS, PP_BAVATAR_HUES, PP_CROP_RATIOS, PP_TZ_CITIES, PP_WX_CITIES, PET_SHOP, PP_SET_GROUPS, PP_SYNC_FRAME_START, PP_SYNC_FRAME_END, PP_LEGACY_SYNC_START_RX, PP_LEGACY_SYNC_DONE_G, PP_ECHO_KILL, PP_FIELD_ALIAS, PP_TYPE_ALIAS, PP_KEY_RE_ONE, PP_WRAP_RE_G, PP_PX_SPEED, PP_PX_FOCUS, PP_PX_INSPECT_RX, PP_PX_SHOP, PP_PX_FEE, PP_PX_SWITCHES, PP_ERAS, PP_BR_DROP_ORDER, PP_GENRES, PP_CH_TYPES, PP_CH_FILTERS, PP_FD_CROWD, PP_CL_FACE_WORDS, PP_CL_FACES, PP_WD_WX, PP_WD_RUMOR_TPL, PP_LK_ERA_LABELS, PP_LK_TONES, PP_LK_FONTS, PP_DT_APP, PP_FULL_KEY, PP_LOOK_KEYS, PP_LIFE_PLAN, PP_MOODS, PP_SB_EVENTS } from './src/data.js';
 import { PP_STYLE_WLW, PP_STYLE_LIFE, PP_PX_CSS, PP_ERA_CSS, PP_BR_CSS, PP_CH_CSS, PP_FD_CSS, PP_CL_CSS, PP_WD_CSS, PP_LK_CSS, PP_DT_CSS } from './src/styles.js';
+import { ppCreatePetLoader } from './src/pet-loader.js';
+import { renderCalcApp, ppCalcOp } from './src/calc.js';
 import { PP_CHANGELOG } from './src/changelog.js';
 import { _THOUGHT_TAGS, cleanReply } from './src/clean-reply.js';
 import { PP_DV_CSS, PP_DV_FILTER, ppDvFont, ppDvLoadFont, PP_DV_STYLES, PP_DV_SFONTS, ppDvPageHTML, PP_DV_PAPERS, ppDvCalendarHTML, ppDvNoEmoji, ppDvBody } from './src/diary-view.js';
 
 
-// ══════════════════════════════════════════════════════════
-// ★ [2.48.1] โหลด pet-assets.js เอง — ไม่พึ่ง manifest.json array
-// หา <script src> ของ index.js ตัวเอง (document.currentScript ใช้ได้แค่ตอนรันซิงโครนัส
-// รอบแรกของสคริปต์เท่านั้น เลยต้องอยู่บนสุดของไฟล์ ก่อนโค้ดอื่น) แล้วต่อ path เป็น
-// pet-assets.js ในโฟลเดอร์เดียวกัน ไม่ผูกกับชื่อโฟลเดอร์ตายตัว จึงย้ายโฟลเดอร์ได้อย่างปลอดภัย
-// ══════════════════════════════════════════════════════════
-window.ppPetAssetsReady = window.ppPetAssetsReady || false;
-window.ppPetAssetsWaiters = window.ppPetAssetsWaiters || [];
-function ppOnPetAssetsReady(fn) {
- if (window.ppPetAssetsReady) { try { fn(); } catch (e) { console.error('[pocket-phone]', e); } return; }
- window.ppPetAssetsWaiters.push(fn);
-}
-(function ppLoadPetAssets() {
- if (window.ppPetAssetsReady || window.PET_G2) { window.ppPetAssetsReady = true; return; }
- try {
-  let selfSrc = document.currentScript && document.currentScript.src;
-  if (!selfSrc) {
-   // fallback เผื่อ currentScript ใช้ไม่ได้ (บาง runtime): หา <script> ตัวสุดท้ายที่ src ลงท้าย index.js
-   const scripts = Array.from(document.getElementsByTagName('script'));
-   const found = [...scripts].reverse().find(s => /\/index\.js(\?.*)?$/.test(s.src || ''));
-   selfSrc = found && found.src;
-  }
-  if (!selfSrc) { console.error('[pocket-phone] หาตำแหน่งไฟล์ index.js ตัวเองไม่เจอ เลยโหลด pet-assets.js ไม่ได้'); return; }
-  const baseUrl = selfSrc.replace(/index\.js(\?.*)?$/, '');
-  const s = document.createElement('script');
-  s.src = baseUrl + 'pet-assets.js';
-  s.onload = () => {
-   window.ppPetAssetsReady = true;
-   const waiters = window.ppPetAssetsWaiters.splice(0);
-   waiters.forEach(fn => { try { fn(); } catch (e) { console.error('[pocket-phone]', e); } });
-  };
-  s.onerror = () => console.error('[pocket-phone] โหลด pet-assets.js ไม่สำเร็จ — เช็กว่าไฟล์อยู่โฟลเดอร์เดียวกับ index.js บน GitHub');
-  document.head.appendChild(s);
- } catch (e) { console.error('[pocket-phone] ppLoadPetAssets error', e); }
-})();
+// ★ [2.69.0] pet-assets.js (~3.8 MB) โหลดตอนต้องใช้ครั้งแรก (แอพสัตว์เลี้ยง หรือเกมในเบราว์เซอร์)
+// ใช้ import.meta.url หาโฟลเดอร์ของตัวเอง จึงย้ายโฟลเดอร์ได้ ตัวโหลดอยู่ที่ src/pet-loader.js
+const ppPetAssets = ppCreatePetLoader(new URL('./pet-assets.js', import.meta.url).href, window, document);
 
 function ctx() {
  try { return SillyTavern.getContext(); } catch { return null; }
@@ -4900,6 +4870,9 @@ function ppApplyDeco() {
  // ★ 2.11.0 ทาชุดสีสำเร็จรูป
  const th = PP_THEMES.find(x => x.id === d.theme);
  f.classList.toggle('pp-themed', !!th);
+ f.classList.toggle('pp-art', !!th?.art);
+ ['a', 'b'].forEach(k => th?.art ? f.style.setProperty('--art-' + k, th.art[k]) : f.style.removeProperty('--art-' + k));
+ f.style.setProperty('--pp-accent', th?.art?.a || getCfg().accent || '#0a84ff');
  if (th) {
   f.style.setProperty('--ppt-bg', th.bg);
   f.style.setProperty('--ppt-ink', th.ink);
@@ -5626,7 +5599,7 @@ function injectCSS() {
   const own = [...document.getElementsByTagName('script')].map(x => x.src).find(u => /(pocket|MAM)[^?]*\/index\.js/i.test(u))
     || [...document.getElementsByTagName('script')].reverse().map(x => x.src).find(u => /third-party\/.*\/index\.js/.test(u));
   if (!own) console.error('[pocket-phone] หา injected.css ไม่เจอ');
-  else s.href = own.replace(/index\.js(\?.*)?$/, 'injected.css');
+  else s.href = own.replace(/index\.js(\?.*)?$/, 'injected.css') + '?v=' + PP_VERSION + '-ui6';
  document.head.appendChild(s);
 }
 
@@ -5986,7 +5959,7 @@ function buildPhone() {
 <dialog id="pp-dialog">
  <div id="pp-frame" class="dark">
  <div id="pp-statusbar">
- <span class="pp-sb-left pp-clock">9:41</span>
+ <span class="pp-sb-left"><span class="pp-clock">9:41</span><button id="pp-eye-btn" title="แสงถนอมสายตา" aria-label="แสงถนอมสายตา"><svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.500 10.500z"/></svg></button></span>
  <div id="pp-island"></div>
  <span class="pp-sb-right">${ICON.signal}${ICON.wifi}<span id="pp-sb-focus"></span><span id="pp-sb-batt">${ICON.battery}</span>
  <button id="pp-close-btn" title="ปิด">${ICON.close}</button></span>
@@ -6012,6 +5985,7 @@ function buildPhone() {
  </div>
  </div>
  <div class="pp-grid" id="pp-appgrid">${grid}</div>
+ <div class="pp-home-greet" data-nav="messages"><span class="pp-greet-ic">${ICON.messages}</span><span class="pp-greet-tx"><b id="pp-greet-title">สวัสดี</b><i id="pp-greet-sub">แตะเพื่อเปิดข้อความ</i></span>${ICON.chevron}</div>
  <div class="pp-home-bar"></div>
  </div>
 
@@ -6812,7 +6786,7 @@ function applyTheme() {
  if (!frame) return;
  const cfg = getCfg();
  frame.classList.toggle('light', cfg.theme === 'light');
- frame.style.setProperty('--pp-accent', cfg.accent || '#0a84ff');
+ frame.style.setProperty('--pp-accent', PP_THEMES.find(x => x.id === ppDeco().theme)?.art?.a || cfg.accent || '#0a84ff');
 }
 function applyIsland() {
  const island = document.getElementById('pp-island');
@@ -6824,6 +6798,7 @@ async function applyWallpaper() {
  const cfg = getCfg();
  el.style.filter = `blur(${cfg.homeBlur ?? 6}px)`;
  const wp = cfg.wallpaper || 'aurora';
+ document.getElementById('pp-frame')?.classList.toggle('pp-wp-default', wp === 'aurora');
  if (wp === 'custom') {
  const img = await loadMedia('home-wp');
  if (img) { el.style.background = '#000 center/cover no-repeat'; el.style.backgroundImage = `url(${img})`; return; }
@@ -6832,6 +6807,14 @@ async function applyWallpaper() {
  el.style.background = WALLPAPERS[wp] || WALLPAPERS.aurora;
 }
 function updateHomeWidgets() {
+ try {
+  const h = parseInt(ppNow(), 10);
+  const [t, sub] = h >= 5 && h < 11 ? ['อรุณสวัสดิ์', 'เริ่มวันใหม่ ทักใครสักคนไหม'] : h >= 11 && h < 17 ? ['สวัสดีตอนบ่าย', 'พักสักนิด แล้วเช็กข้อความ']
+   : h >= 17 && h < 21 ? ['สวัสดีตอนเย็น', 'วันนี้เป็นยังไงบ้าง'] : ['ดึกแล้วนะ', 'ยังมีใครรอคุยอยู่หรือเปล่า'];
+  const a = document.getElementById('pp-greet-title'), b = document.getElementById('pp-greet-sub');
+  if (a) a.textContent = t;
+  if (b) b.textContent = sub;
+ } catch (e) { ppSoft(e, 'updateHomeWidgets:greet'); }
  const info = periodTodayInfo();
  const pm = document.getElementById('pp-w-period');
  const ps = document.getElementById('pp-w-period-sub');
@@ -12926,7 +12909,14 @@ let ppGameRaf = 0; // [2.40.0] เดิมไม่เคยประกาศ�
 function ppGameBest() { return +(getCfg().gameBest || 0) || 0; }
 /** ★ 2.37.0 → [2.40.0] เปิดเกมเต็มจอ ต้องกดเข้ามาเอง
  * รื้อเป็นเครื่องเกมพกพาสไตล์ยุค 90 มีปุ่มกดจริงด้านล่างจอ */
+function ppOpenGameWhenReady() { if (ppCurrentScreen === 'browser' || ppCurrentScreen === 'pet') ppOpenGame(); }
+function ppGameAssetsFail() { ppToast('โหลดรูปเกมไม่สำเร็จ แตะอีกครั้งเพื่อลองใหม่'); }
 function ppOpenGame() {
+ if (!ppPetAssets.ready()) {
+  ppToast('กำลังโหลดเกม...');
+  ppPetAssets.need(ppOpenGameWhenReady, ppGameAssetsFail);
+  return;
+ }
  document.getElementById('pp-gamewrap')?.remove();
  const f = document.getElementById('pp-frame');
  if (!f) return;
@@ -17189,57 +17179,6 @@ function ppRingAlarm(a) {
 }
 
 /* ══════════════════════════════════════════════════════════
- * [2.39.0] แอพเครื่องคิดเลข
- * ══════════════════════════════════════════════════════════ */
-let ppCalc = { cur: '0', prev: null, op: null, reset: false, hist: [] };
-function renderCalcApp() {
- const grid = document.getElementById('pp-calc-grid');
- if (!grid) return;
- const keys = [['AC', '±', '%', '÷'], ['7', '8', '9', '×'], ['4', '5', '6', '−'], ['1', '2', '3', '+'], ['0', '.', '=']];
- grid.innerHTML = keys.map(row => `<div class="pp-calc-row">${row.map(k => {
-  const wide = k === '0';
-  const isOp = ['÷', '×', '−', '+', '='].includes(k);
-  const isFn = ['AC', '±', '%'].includes(k);
-  return `<button class="pp-calc-key${isOp ? ' op' : ''}${isFn ? ' fn' : ''}${wide ? ' wide' : ''}" data-calc="${esc(k)}">${esc(k)}</button>`;
- }).join('')}</div>`).join('');
- ppCalcRenderDisplay();
-}
-function ppCalcRenderDisplay() {
- const d = document.getElementById('pp-calc-display');
- if (d) { d.textContent = ppCalc.cur; d.classList.toggle('shrink', ppCalc.cur.replace('-', '').length > 8); }
- const h = document.getElementById('pp-calc-hist');
- if (h) h.textContent = ppCalc.hist.length ? ppCalc.hist[ppCalc.hist.length - 1] : '';
-}
-function fmtCalcNum(n) { return Number.isFinite(n) ? (Math.abs(n) >= 1e12 ? n.toExponential(4) : String(n)) : '0'; }
-function ppCalcOp(k, btn) {
- const c = ppCalc;
- if (btn) { btn.classList.add('press'); setTimeout(() => btn.classList.remove('press'), 150); }
- if (k === 'AC') { c.cur = '0'; c.prev = null; c.op = null; c.reset = false; }
- else if (k === '±') { c.cur = String(parseFloat(c.cur || '0') * -1); }
- else if (k === '%') { c.cur = String(parseFloat(c.cur || '0') / 100); }
- else if (['÷', '×', '−', '+'].includes(k)) {
-  if (c.op && !c.reset) ppCalcEquals();
-  c.prev = parseFloat(c.cur); c.op = k; c.reset = true;
- } else if (k === '=') { ppCalcEquals(); }
- else if (k === '.') { if (c.reset) { c.cur = '0.'; c.reset = false; } else if (!c.cur.includes('.')) c.cur += '.'; }
- else { if (c.reset || c.cur === '0') { c.cur = k; c.reset = false; } else if (c.cur.replace('-', '').replace('.', '').length < 12) c.cur += k; }
- ppCalcRenderDisplay();
-}
-function ppCalcEquals() {
- const c = ppCalc;
- if (c.op == null || c.prev == null) return;
- const b = parseFloat(c.cur);
- let r = c.prev;
- if (c.op === '+') r = c.prev + b; else if (c.op === '−') r = c.prev - b;
- else if (c.op === '×') r = c.prev * b; else if (c.op === '÷') r = b === 0 ? NaN : c.prev / b;
- r = Math.round(r * 1e9) / 1e9;
- c.hist.push(`${fmtCalcNum(c.prev)} ${c.op} ${fmtCalcNum(b)} = ${fmtCalcNum(r)}`);
- if (c.hist.length > 20) c.hist.shift();
- c.cur = isNaN(r) ? 'Error' : String(r);
- c.op = null; c.prev = null; c.reset = true;
-}
-
-/* ══════════════════════════════════════════════════════════
  * [2.39.0] แอพโน้ต
  * ══════════════════════════════════════════════════════════ */
 function ppNotesData() {
@@ -17732,15 +17671,28 @@ function ppPetSetFather(p) {
  });
 }
 
+function ppPetAssetsShow() { if (ppCurrentScreen === 'pet') renderPetApp(); }
+function ppPetAssetsFail() {
+ const body = document.getElementById('pp-pet-body');
+ if (!body || ppCurrentScreen !== 'pet') return;
+ body.innerHTML = `<div class="pp-pet-empty">
+  <div class="pp-pet-empty-t">โหลดรูปไม่สำเร็จ</div>
+  <div class="pp-pet-empty-s">เช็กอินเทอร์เน็ตแล้วลองอีกครั้ง</div>
+  <button class="pp-btn primary wide" id="pp-pet-retry">ลองใหม่</button>
+ </div>`;
+ const retry = document.getElementById('pp-pet-retry');
+ if (retry) retry.onclick = () => renderPetApp();
+}
+
 function renderPetApp() {
  const body = document.getElementById('pp-pet-body');
  if (!body) return;
- if (!window.ppPetAssetsReady) {
+ if (!ppPetAssets.ready()) {
   body.innerHTML = `<div class="pp-pet-empty">
    <div class="pp-pet-empty-t">กำลังโหลด...</div>
    <div class="pp-pet-empty-s">กำลังโหลดข้อมูลรูปสัตว์เลี้ยง รอสักครู่</div>
   </div>`;
-  ppOnPetAssetsReady(() => { if (ppCurrentScreen === 'pet') renderPetApp(); });
+  ppPetAssets.need(ppPetAssetsShow, ppPetAssetsFail);
   return;
  }
  ppPetTickAll();
@@ -29638,15 +29590,16 @@ window.PP_LOADED = 'parsed';
   const toHome = ppCurrentScreen === 'home';
   const _fr = document.getElementById('pp-frame'); _fr?.classList.add('pp-moving');
   const _done = () => _fr?.classList.remove('pp-moving');
+  const dir = back ? -1 : 1;
   const out = old.animate([
    { opacity: 1, transform: 'none' },
-   { opacity: 0, transform: toHome ? 'scale(.6)' : `translateX(${back ? 60 : -25}%)` }
-  ], { duration: toHome ? 260 : 240, easing: EASE, fill: 'forwards' });
+   { opacity: 0, transform: toHome ? 'scale(.94)' : `translateX(${-22 * dir}px)` }
+  ], { duration: 100, easing: 'ease-out', fill: 'forwards' });
   out.onfinish = () => { old.classList.remove('pp-leaving'); out.cancel(); };
   now.animate([
-   { opacity: 0, transform: toHome ? 'scale(1.06)' : `translateX(${back ? -25 : 60}%)` },
+   { opacity: 0, transform: toHome ? 'scale(1.035)' : `translateX(${36 * dir}px)` },
    { opacity: 1, transform: 'none' }
-  ], { duration: 340, easing: EASE }).onfinish = _done;
+  ], { duration: 300, delay: 70, easing: EASE, fill: 'backwards' }).onfinish = _done;
   setTimeout(_done, 600); // กันค้าง: ถ้าอนิเมชันถูกยกเลิกกลางทาง คืนเบลอให้เสมอ
  };
 
@@ -29742,19 +29695,6 @@ function ppOwnApiDialog() {
   const out = render(...args);
   return out;
  };
- // ธีม C ดำเรียบหรู
- const st = document.createElement('style');
- const f = '#pp-frame#pp-frame:not(.light)';
- const glass = 'background:rgba(255,255,255,.08)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 8px 24px rgba(0,0,0,.5)!important;';
- const bg = 'background:radial-gradient(circle at 50% 0%,#2b2e38,#08080a 65%)!important;';
- st.id = 'pp-theme-c';
- st.textContent = `${f}{${bg}}${f} #pp-home-wp{${bg}}
- ${f} :is(.pp-icon,.pp-widget,.pp-dock){${glass}border:0!important;}
- ${f} .pp-icon{border-radius:50%!important;color:#f4f4f6!important;}
- ${f} .pp-icon::after{display:none;}
- ${f} .pp-widget{border-radius:40px!important;}
- ${f} .pp-home-clock{font-weight:300!important;}`;
- document.head.appendChild(st);
 })();
 
 // ══ ตัวช่วยผู้ใช้ใหม่ ══
@@ -30523,3 +30463,23 @@ if (typeof ppSecretRender === 'function') {
 }
 ppDiaryHTML = function (text) { return ppDvBody(text, { seed: 1 }).html; }; // เผื่อมีโค้ดอื่นเรียกตัวเดิม
 // ══ DIARY V2 END ═════════════════════════════════════════════
+
+// ══ แสงถนอมสายตา: ปุ่มพระจันทร์ข้างนาฬิกา จำค่าไว้ในเครื่อง ══
+(() => {
+ const read = () => { try { return localStorage.getItem('pp_warm') === '1'; } catch { return false; } };
+ let warm = read();
+ const apply = () => {
+  document.getElementById('pp-frame')?.classList.toggle('pp-warm', warm);
+  document.getElementById('pp-eye-btn')?.setAttribute('aria-pressed', String(warm));
+ };
+ document.addEventListener('click', e => {
+  if (e.target.closest?.('#pp-eye-btn')) {
+   e.stopPropagation();
+   warm = !warm;
+   try { localStorage.setItem('pp_warm', warm ? '1' : '0'); } catch (err) { ppSoft(err, 'ppWarm:save'); }
+   ppToast(warm ? 'เปิดแสงถนอมสายตา' : 'ปิดแสงถนอมสายตา');
+  }
+  apply();
+ }, true);
+ setTimeout(apply, 800);
+})();

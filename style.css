@@ -330,7 +330,7 @@ input[type=range] { accent-color: var(--pp-accent); }
 body #pp-frame#pp-frame { --pp-accent:#d9d9de; font-family:'Noto Sans Thai',-apple-system,sans-serif;
   background:radial-gradient(ellipse at 50% 0,#232427,#08090a 65%); }
 body #pp-frame#pp-frame.light { background:radial-gradient(ellipse at 50% 0,#fff,#d9d9de 70%); --pp-accent:#3a3a3f; }
-body #pp-frame .pp-app .pp-icon, body #pp-frame #pp-dock, body #pp-frame .pp-widget, body #pp-frame .pp-inputbar .pp-input {
+body #pp-frame:not(.pp-art) .pp-app .pp-icon, body #pp-frame:not(.pp-art) #pp-dock, body #pp-frame:not(.pp-art) .pp-widget, body #pp-frame:not(.pp-art) .pp-inputbar .pp-input {
   background:linear-gradient(150deg,rgba(34,34,37,.88),rgba(16,16,18,.88)) !important;
   color:#eeeef1 !important;
   border:1px solid rgba(120,120,125,.3) !important; border-top-color:rgba(235,235,240,.45) !important;
