@@ -1,0 +1,20 @@
+// รูปสัตว์เลี้ยงต้องโหลดเมื่อมีคนขอเท่านั้น โหลดครั้งเดียว และลองใหม่ได้เมื่อพลาด
+const assert = require('assert'), load = require('./load');
+const added = [], win = {};
+const doc = { createElement: () => ({ remove() {} }), head: { appendChild: s => added.push(s) } };
+const { ppCreatePetLoader } = load(['src/util.js', 'src/pet-loader.js'], { console: { error() {} } });
+const L = ppCreatePetLoader('pet-assets.js', win, doc);
+let ok = 0, bad = 0;
+const done = () => ok++, fail = () => bad++;
+assert.strictEqual(added.length, 0);
+L.need(done, fail); L.need(done, fail);
+assert.strictEqual(added.length, 1);
+added[0].onerror();
+assert.deepStrictEqual([ok, bad], [0, 1]);
+L.need(done, fail);
+assert.strictEqual(added.length, 2);
+win.PET_G2 = {}; added[1].onload();
+assert.deepStrictEqual([ok, bad], [1, 1]);
+L.need(done, fail);
+assert.deepStrictEqual([ok, added.length], [2, 2]);
+console.log('pet-loader tests passed');
